@@ -222,9 +222,14 @@ internal static partial class Server
         }
         if (Js.Get(body, "font") is { } font)
         {
-            if (!Js.IsString(font, out var name) || name is not ("nunito" or "system" or "torus"))
+            if (!Js.IsString(font, out var name) || name is not ("nunito" or "system" or "torus" or "custom"))
             {
-                await Json(context, new { error = "font must be nunito, system or torus" }, 400);
+                await Json(context, new { error = "font must be nunito, system, torus or custom" }, 400);
+                return;
+            }
+            if (name == "custom" && CustomFont.Url(opts.Config["customFont"]) is null)
+            {
+                await Json(context, new { error = "choose a font file first" }, 400);
                 return;
             }
             patch["font"] = font;
@@ -426,6 +431,48 @@ internal static partial class Server
         }
         opts.Events.Broadcast("identity", new { kind });
         await Json(context, ImageAnswer(opts, profileId));
+    }
+
+    /// <summary>
+    /// A font file for Settings -> Appearance -> Font -> Custom: a raw PUT, its type sniffed, kept
+    /// as the only one and chosen at once. <c>?name=</c> is the file's own name, for the font list.
+    /// </summary>
+    private static async Task PutCustomFont(HttpContext context, ServerOptions opts)
+    {
+        if (await ReadUpload(context, CustomFont.MaxBytes, "that font is too large (32MB max)") is not { } bytes) return;
+        string? saved;
+        try
+        {
+            saved = CustomFont.Save(opts.Paths.DataDir, bytes);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            await Json(context, new { error = e.Message }, 500);
+            return;
+        }
+        if (saved is null)
+        {
+            await Json(context, new { error = "that file is not a TTF, OTF, WOFF or WOFF2 font" }, 400);
+            return;
+        }
+        var shown = CustomFont.DisplayName(context.Request.Query["name"].FirstOrDefault()) ?? saved;
+        AppConfig.Update(opts.Paths.DataDir, current =>
+        {
+            foreach (var (key, value) in new[]
+            {
+                ("font", JsonText.From("custom")),
+                ("customFont", JsonText.From(saved)),
+                ("customFontName", JsonText.From(shown)),
+                ("customFontVariable", JsonText.From(CustomFont.IsVariable(bytes))),
+            })
+            {
+                current[key] = value;
+                opts.Config[key] = value;
+            }
+        });
+        var config = opts.Config.PageView();
+        opts.Events.Broadcast("app-config", config);
+        await Json(context, new { ok = true, config });
     }
 
     /// <summary>An image pasted or dropped into the me! editor, named by its content and served back by that name.</summary>

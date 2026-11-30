@@ -498,6 +498,8 @@
   "installSettings.fontNunito": "Nunito",
   "installSettings.fontSystem": "システムフォント",
   "installSettings.fontTorus": "Torus（インストール済みの場合）",
+  "installSettings.fontCustom": "カスタム…",
+  "installSettings.fontUnreadable": "フォントファイルを読み込めませんでした。",
   "judgement.banana": "バナナ",
   "judgement.bonus": "ボーナス",
   "judgement.drumTick": "ドラムティック",

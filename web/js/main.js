@@ -3510,7 +3510,10 @@ function fillInstallSettings() {
   $('otherClientModsSetting').checked = app.config?.otherClientMods === true;
   $('rankTiersSetting').checked = app.config?.rankTiers !== false;
   $('lowerGradesSetting').value = ['off', 'always'].includes(app.config?.lowerGrades) ? app.config.lowerGrades : 'hover';
-  $('fontSetting').value = pageFont();
+  const customName = app.config?.customFont ? app.config.customFontName ?? '' : '';
+  $('fontCustomOption').textContent = customName;
+  $('fontCustomOption').hidden = !app.config?.customFont;
+  $('fontSetting').value = pageFont() === 'custom' && !app.config?.customFont ? 'nunito' : pageFont();
   $('ppDecimalsSetting').value = String(app.config?.ppDecimals ?? 0);
   $('autoUpdateSetting').checked = app.config?.autoUpdate === true;
 }
@@ -3771,7 +3774,37 @@ $('scoreBackgroundsSetting').addEventListener('change', () => {
 // The typeface. Switching it restyles the page at once.
 $('fontSetting').onchange = () => {
   const font = $('fontSetting').value;
+  if (font === 'choose') {
+    // Custom... only asks for a file: the list shows what is in use until one is chosen.
+    fillInstallSettings();
+    $('customFontFile').value = '';
+    $('customFontFile').click();
+    return;
+  }
   if (setPageFont(font)) void saveInstallSetting({ font }, { redraw: false });
+};
+
+// A font file, tried in this browser first: one it cannot draw is never sent.
+$('customFontFile').onchange = async () => {
+  const file = $('customFontFile').files?.[0];
+  if (!file) return;
+  try {
+    await new FontFace('osu! local profiles probe', await file.arrayBuffer()).load();
+  } catch {
+    settingsHint(t('installSettings.fontUnreadable'), true);
+    return;
+  }
+  try {
+    const r = await fetch(`/api/custom-font?name=${encodeURIComponent(file.name)}`, { method: 'PUT', body: file });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error ?? t('common.uploadFailed'));
+    app = { ...app, config: d.config };
+    applyConfigFont(app.config);
+    fillInstallSettings();
+    settingSaved();
+  } catch (err) {
+    settingsHint(err.message, true);
+  }
 };
 
 /* ------------------------------------------------------------ score actions */

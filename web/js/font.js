@@ -1,7 +1,8 @@
 /**
  * The page's typeface: Nunito, which ships with the app (web/css/fonts.css), the system's
- * own font at osu-web's weights as asked, or Torus where it is installed (Nunito where it is
- * not). Settings -> Appearance -> Font.
+ * own font at osu-web's weights as asked, Torus where it is installed (Nunito where it is
+ * not), or a font file the player chose (`custom`, served by the app from data/fonts/).
+ * Settings -> Appearance -> Font.
  *
  * Kept the way the language and original-language metadata are (web/js/metadata.js):
  * `localStorage`, so the page starts in it before the app has answered anything, and
@@ -11,9 +12,16 @@
  */
 
 const STORAGE_KEY = 'osu-local-profiles.font';
+const CUSTOM_KEY = 'osu-local-profiles.customFont';
 
 /** The choices, the first being the default. */
-export const FONTS = ['nunito', 'system', 'torus'];
+export const FONTS = ['nunito', 'system', 'torus', 'custom'];
+
+/** The family the chosen file is loaded as, first in web/css/tokens.css's `custom` stack. */
+export const CUSTOM_FAMILY = 'osu! local profiles custom';
+
+/** Only ever the app's own address for the file, which is all a stylesheet is written with. */
+const CUSTOM_URL = /^\/api\/custom-font\/[0-9a-f]{16}\.(?:woff2|woff|ttf|otf)$/;
 
 const clean = (font) => (FONTS.includes(font) ? font : FONTS[0]);
 
@@ -21,6 +29,8 @@ const clean = (font) => (FONTS.includes(font) ? font : FONTS[0]);
 // imported binding would be a snapshot of whatever this was when the page loaded.
 let current = read();
 apply();
+const savedFace = readCustom();
+if (savedFace) applyCustomFace(savedFace);
 
 function read() {
   try {
@@ -35,7 +45,41 @@ function apply() {
   document.documentElement.dataset.font = current;
 }
 
-/** The typeface in use, `nunito`, `system` or `torus`. */
+/** The chosen file as this browser last heard of it, so the page starts in it. */
+function readCustom() {
+  try {
+    return JSON.parse(localStorage.getItem(CUSTOM_KEY) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The @font-face for the chosen file, or none. A variable font is declared for every weight, so
+ * it draws them itself; a single weight is left for the browser to embolden.
+ */
+export function customFaceCss(face) {
+  if (!face || typeof face.url !== 'string' || !CUSTOM_URL.test(face.url)) return '';
+  const weight = face.variable === true ? ' font-weight: 1 1000;' : '';
+  return `@font-face { font-family: "${CUSTOM_FAMILY}"; src: url("${face.url}"); font-display: block;${weight} }`;
+}
+
+function applyCustomFace(face) {
+  const css = customFaceCss(face);
+  let style = document.getElementById('customFontFace');
+  if (!css) {
+    style?.remove();
+    return;
+  }
+  if (!style) {
+    style = document.createElement('style');
+    style.id = 'customFontFace';
+    document.head.append(style);
+  }
+  if (style.textContent !== css) style.textContent = css;
+}
+
+/** The typeface in use, `nunito`, `system`, `torus` or `custom`. */
 export function pageFont() {
   return current;
 }
@@ -96,6 +140,17 @@ export function torusCheck(config, installed = fontInstalled) {
  * config.json) leaves this browser's answer alone.
  */
 export function applyConfigFont(config) {
+  // An older app, and a shared copy, say nothing of a file: leave this browser's alone.
+  if (config && 'customFont' in config) {
+    const face = config.customFont ? { url: config.customFont, variable: config.customFontVariable === true } : null;
+    applyCustomFace(face);
+    try {
+      if (face) localStorage.setItem(CUSTOM_KEY, JSON.stringify(face));
+      else localStorage.removeItem(CUSTOM_KEY);
+    } catch {
+      /* site data blocked */
+    }
+  }
   const wanted = config?.font;
   if (FONTS.includes(wanted)) setPageFont(wanted);
 }

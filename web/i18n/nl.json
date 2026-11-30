@@ -498,6 +498,8 @@
   "installSettings.fontNunito": "Nunito",
   "installSettings.fontSystem": "Systeemlettertype",
   "installSettings.fontTorus": "Torus (indien geïnstalleerd)",
+  "installSettings.fontCustom": "Aangepast…",
+  "installSettings.fontUnreadable": "Het lettertypebestand kon niet worden gelezen.",
   "judgement.banana": "banaan",
   "judgement.bonus": "bonus",
   "judgement.drumTick": "drumtick",

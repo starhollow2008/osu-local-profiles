@@ -78,7 +78,12 @@ internal static partial class AppReset
             // A new install's database has nothing in it to reset.
             return [App];
         }
-        if (parts.Contains(Settings)) AppConfig.ResetToDefaults(dataDir);
+        if (parts.Contains(Settings))
+        {
+            AppConfig.ResetToDefaults(dataDir);
+            // The custom font's file, kept for config.json's font choice, which is now Nunito.
+            DeleteDir(NodePath.Join(dataDir, CustomFont.Dir));
+        }
         if (parts.Contains(Profiles))
         {
             foreach (var file in TopFiles(dataDir).Where(name => ProfilePicture().IsMatch(name))) DeleteFile(NodePath.Join(dataDir, file));

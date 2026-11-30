@@ -498,6 +498,8 @@
   "installSettings.fontNunito": "Nunito",
   "installSettings.fontSystem": "Järjestelmän fontti",
   "installSettings.fontTorus": "Torus (jos asennettu)",
+  "installSettings.fontCustom": "Oma…",
+  "installSettings.fontUnreadable": "Fonttitiedostoa ei voitu lukea.",
   "judgement.banana": "banaani",
   "judgement.bonus": "bonus",
   "judgement.drumTick": "rummun tikki",

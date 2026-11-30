@@ -160,6 +160,15 @@
     system-ui, "Helvetica Neue", Tahoma, Arial, sans-serif;
 }
 
+/*
+ * Settings -> Appearance -> Font -> Custom: the file the player chose, loaded as this family by
+ * web/js/font.js. Nunito where it has no letter, and in a shared copy, which carries no file.
+ */
+:root[data-font="custom"] {
+  --font-default: "osu! local profiles custom", "Nunito", "Inter", "Segoe UI Variable Text", "Segoe UI",
+    system-ui, "Helvetica Neue", Tahoma, Arial, sans-serif;
+}
+
 /* osu-web's "desktop" breakpoint. */
 @media (min-width: 900px) {
   :root {

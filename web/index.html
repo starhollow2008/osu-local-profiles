@@ -1015,8 +1015,12 @@
                 <option value="nunito" data-i18n="installSettings.fontNunito">Nunito</option>
                 <option value="system" data-i18n="installSettings.fontSystem">System font</option>
                 <option value="torus" data-i18n="installSettings.fontTorus">Torus (if installed)</option>
+                <!-- The file chosen last, by its own name, and Custom..., which asks for one. -->
+                <option value="custom" id="fontCustomOption" hidden></option>
+                <option value="choose" data-i18n="installSettings.fontCustom">Custom…</option>
               </select>
             </label>
+            <input type="file" id="customFontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
           </div>
           <!--
             The same switch as the one in the flag menu, and the same stored answer. Here as well

@@ -498,6 +498,8 @@
   "installSettings.fontNunito": "Nunito",
   "installSettings.fontSystem": "Fonte do sistema",
   "installSettings.fontTorus": "Torus (se instalada)",
+  "installSettings.fontCustom": "Personalizada…",
+  "installSettings.fontUnreadable": "Não foi possível ler o arquivo de fonte.",
   "judgement.banana": "banana",
   "judgement.bonus": "bônus",
   "judgement.drumTick": "tick do tambor",

@@ -573,7 +573,18 @@ first. Torus is named only there: it used to lead every list, so with it install
 anything (#55). So that a player who had it keeps seeing it, the page checks once for an installed
 Torus by measuring text drawn in it (`fontInstalled`, `torusCheck` in `web/js/font.js`), makes it the
 choice if found, and saves `fontTorusChecked` so the choice is theirs from then on. A config from before
-the check lacks the key and reads as unchecked, as does a new install or Reset settings. The score page asks `/api/app-config` for it,
+the check lacks the key and reads as unchecked, as does a new install or Reset settings.
+
+`data-font="custom"` is a font file the player chose (Custom… in the list). The page tries it with
+`FontFace` before sending it, the server sniffs its type and keeps it alone in `data/fonts/`, named
+by its content (`CustomFont`, `PUT /api/custom-font`), and `config.json` holds its name, the file's
+own name for the list, and whether it has an `fvar` table (`customFontVariable`): a variable font is
+declared for weights 1-1000 so it draws them, a single weight is left for the browser to embolden.
+`web/js/font.js` writes the `@font-face` into a `<style>` of its own, never a stylesheet, so Share's
+copy never carries the file (a font's licence rarely allows passing it on) and falls back to Nunito.
+It is the install's, like the rest of `config.json`: a backup leaves it out and Reset settings
+deletes it. The browser can't list installed fonts without a permission prompt, so a file is the
+only way in. The score page asks `/api/app-config` for it,
 so a score screenshot, rendered in a browser with no storage, agrees. Both pages wait for
 `document.fonts.ready` before telling the screenshot renderer they're done, since Nunito's text isn't
 drawn at all until it loads (`font-display: block`). A saved copy carries the font files, once per

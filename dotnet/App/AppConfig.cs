@@ -286,8 +286,12 @@ internal sealed class AppConfig
         ["sharedFavorites"] = this["sharedFavorites"],
         ["language"] = this["language"],
         ["originalMetadata"] = this["originalMetadata"],
-        // A hand-edited value that is neither is Nunito, the default.
-        ["font"] = Js.IsString(this["font"], out var font) && font is "system" or "torus" ? font : "nunito",
+        // A hand-edited value that is none of them is Nunito, the default, and so is Custom with no file.
+        ["font"] = Js.IsString(this["font"], out var font) && (font is "system" or "torus" || (font == "custom" && CustomFont.Url(this["customFont"]) is not null)) ? font : "nunito",
+        // The font file chosen for Custom, and the name it had where it was chosen (CustomFont).
+        ["customFont"] = CustomFont.Url(this["customFont"]),
+        ["customFontName"] = CustomFont.Url(this["customFont"]) is not null && Js.IsString(this["customFontName"], out var fontName) ? fontName : null,
+        ["customFontVariable"] = CustomFont.Url(this["customFont"]) is not null && this["customFontVariable"] is { ValueKind: JsonValueKind.True },
         ["fontTorusChecked"] = this["fontTorusChecked"] is { ValueKind: JsonValueKind.True },
         ["starRating"] = this["starRating"] is { ValueKind: JsonValueKind.True },
         ["starRatingBadge"] = this["starRatingBadge"] is { ValueKind: JsonValueKind.True },

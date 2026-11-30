@@ -179,8 +179,8 @@ public sealed class WriteApiTests : IAsyncLifetime
 
         Assert.Equal("openBrowser must be true or false", Error((await Post("/api/app-config", new { openBrowser = "no" })).Body));
         Assert.Equal("openBrowser must be true or false", Error((await Post("/api/app-config", new { port = 80 })).Body));
-        Assert.Equal("font must be nunito, system or torus", Error((await Post("/api/app-config", new { font = "comic sans" })).Body));
-        Assert.Equal("font must be nunito, system or torus", Error((await Post("/api/app-config", new { font = true })).Body));
+        Assert.Equal("font must be nunito, system, torus or custom", Error((await Post("/api/app-config", new { font = "comic sans" })).Body));
+        Assert.Equal("font must be nunito, system, torus or custom", Error((await Post("/api/app-config", new { font = true })).Body));
         Assert.Equal("torus", (await Post("/api/app-config", new { font = "torus" })).Body.GetProperty("config").GetProperty("font").GetString());
         // The one-time Torus check (#55): unchecked until the page says it has looked.
         Assert.False((await client.GetFromJson("/api/app-config")).GetProperty("config").GetProperty("fontTorusChecked").GetBoolean());
@@ -626,6 +626,45 @@ public sealed class WriteApiTests : IAsyncLifetime
         var url = about.GetProperty("url").GetString()!;
         Assert.Matches($"^/api/about-image/{data.ProfileId}/[0-9a-f]{{16}}\\.png$", url);
         Assert.Equal(Png(), await client.GetByteArrayAsync(url));
+    }
+
+    /// <summary>The smallest bytes that sniff as a font of each type.</summary>
+    private static byte[] Font(string tag) => [.. Encoding.Latin1.GetBytes(tag), 0, 1, 2, 3, 4, 5, 6, 7, (byte)tag.Length];
+
+    /// <summary>A TrueType file's first bytes: version 1.0, which is not text.</summary>
+    private static byte[] TrueType() => [0, 1, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 4];
+
+    [Fact]
+    public async Task A_custom_font_is_sniffed_kept_alone_chosen_and_served()
+    {
+        Assert.Equal("choose a font file first", Error((await Post("/api/app-config", new { font = "custom" })).Body));
+        Assert.Equal("that file is not a TTF, OTF, WOFF or WOFF2 font", Error((await Put("/api/custom-font", Png())).Body));
+        Assert.Equal("that file is not a TTF, OTF, WOFF or WOFF2 font", Error((await Put("/api/custom-font", Font("ttcf"))).Body));
+        var (tooLarge, _) = await Put("/api/custom-font", new byte[CustomFont.MaxBytes + 1]);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, tooLarge);
+        Assert.False(Directory.Exists(Path.Combine(DataDir, CustomFont.Dir)) && Directory.EnumerateFiles(Path.Combine(DataDir, CustomFont.Dir)).Any());
+
+        var (status, first) = await Put("/api/custom-font?name=" + Uri.EscapeDataString(@"C:\Fonts\My Font.ttf"), TrueType());
+        Assert.Equal(HttpStatusCode.OK, status);
+        var config = first.GetProperty("config");
+        Assert.Equal("custom", config.GetProperty("font").GetString());
+        Assert.Equal("My Font.ttf", config.GetProperty("customFontName").GetString());
+        var url = config.GetProperty("customFont").GetString()!;
+        Assert.Matches(@"^/api/custom-font/[0-9a-f]{16}\.ttf$", url);
+        Assert.Equal(TrueType(), await client.GetByteArrayAsync(url));
+
+        // A second file replaces the first, which is no longer served.
+        var (_, second) = await Put("/api/custom-font", Font("wOF2"));
+        var next = second.GetProperty("config").GetProperty("customFont").GetString()!;
+        Assert.EndsWith(".woff2", next);
+        Assert.Single(Directory.EnumerateFiles(Path.Combine(DataDir, CustomFont.Dir)));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(url)).StatusCode);
+
+        // Switching away keeps the file, and switching back needs no upload.
+        Assert.Equal("nunito", (await Post("/api/app-config", new { font = "nunito" })).Body.GetProperty("config").GetProperty("font").GetString());
+        var back = (await Post("/api/app-config", new { font = "custom" })).Body.GetProperty("config");
+        Assert.Equal("custom", back.GetProperty("font").GetString());
+        Assert.Equal(next, back.GetProperty("customFont").GetString());
     }
 
     [Fact]

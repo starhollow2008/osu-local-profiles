@@ -513,6 +513,12 @@ internal static partial class Server
             return;
         }
 
+        if (pathname == "/api/custom-font" && method == "PUT")
+        {
+            await PutCustomFont(context, opts);
+            return;
+        }
+
         if (pathname == "/api/pp-source")
         {
             await PpSourceRoute(context, opts);
@@ -790,6 +796,26 @@ internal static partial class Server
             context.Response.StatusCode = 200;
             context.Response.ContentType = aboutImage.Mime;
             // Named by their content's hash, so a name never comes to mean another image.
+            context.Response.Headers.CacheControl = "max-age=31536000, immutable";
+            await context.Response.Body.WriteAsync(bytes);
+            return;
+        }
+
+        // The font file chosen in Settings, named by its content as a me! image is.
+        if (method is "GET" or "HEAD" && CustomFont.Find(opts.Paths.DataDir, pathname) is { } customFont)
+        {
+            byte[] bytes;
+            try
+            {
+                bytes = await File.ReadAllBytesAsync(customFont.File);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                await Text(context, 404, "not found", "text/plain");
+                return;
+            }
+            context.Response.StatusCode = 200;
+            context.Response.ContentType = customFont.Mime;
             context.Response.Headers.CacheControl = "max-age=31536000, immutable";
             await context.Response.Body.WriteAsync(bytes);
             return;

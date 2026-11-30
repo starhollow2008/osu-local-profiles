@@ -668,6 +668,14 @@ font** uses your computer's own font (Segoe UI on Windows) instead. **Torus** us
 you have it installed, and Nunito if you don't. If Torus is installed, the page switches to it the first
 time it opens, and after that keeps whatever you choose.
 
+**Custom…** asks for a font file (.ttf, .otf, .woff or .woff2) and uses it. The app keeps a copy in
+`data/fonts/`, and the file then appears in the list by its name, so you can switch back to it
+without choosing it again. Choosing another file replaces it. A font file usually holds one weight,
+and the browser makes its own bold from it; a variable font has every weight and looks as intended.
+Installed fonts are in `C:\Windows\Fonts` on Windows, or `/Library/Fonts` and `~/Library/Fonts`
+on macOS. A backup doesn't include the font, as it doesn't include your settings, and a page saved
+with **Share** uses Nunito.
+
 ### pp calculator
 
 Says which osu! release's calculator prices your scores. After osu! reworks pp, a new version of this

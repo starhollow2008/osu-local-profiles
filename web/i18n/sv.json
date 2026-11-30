@@ -498,6 +498,8 @@
   "installSettings.fontNunito": "Nunito",
   "installSettings.fontSystem": "Systemets typsnitt",
   "installSettings.fontTorus": "Torus (om installerat)",
+  "installSettings.fontCustom": "Anpassat…",
+  "installSettings.fontUnreadable": "Teckensnittsfilen kunde inte läsas.",
   "judgement.banana": "banan",
   "judgement.bonus": "bonus",
   "judgement.drumTick": "trumtick",

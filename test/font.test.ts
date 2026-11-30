@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 // font.js marks <html> with the font as it loads, so it gets just enough of a page to do that.
 (globalThis as { document?: unknown }).document = { documentElement: { dataset: {} } };
-const { torusCheck } = await import('../web/js/font.js');
+const { torusCheck, customFaceCss, CUSTOM_FAMILY } = await import('../web/js/font.js');
 
 const installed = () => true;
 const missing = () => false;
@@ -35,4 +35,28 @@ test('a config already checked is left alone, so Nunito can be chosen with Torus
 test('no config, or one from an app that does not know the check, does nothing', () => {
   assert.equal(torusCheck(null, installed), null);
   assert.equal(torusCheck({ font: 'nunito' }, installed), null);
+});
+
+/*
+ * Settings -> Appearance -> Font -> Custom: the file the app serves, loaded as one family. A
+ * stylesheet is only ever written with the app's own address for it.
+ */
+
+test('a custom font file is declared at its address, every weight when it is variable', () => {
+  const url = '/api/custom-font/0123456789abcdef.ttf';
+  assert.equal(customFaceCss({ url }), `@font-face { font-family: "${CUSTOM_FAMILY}"; src: url("${url}"); font-display: block; }`);
+  assert.match(customFaceCss({ url: '/api/custom-font/0123456789abcdef.woff2', variable: true }), /font-weight: 1 1000;/);
+});
+
+test('anything but the app address for a font file declares nothing', () => {
+  for (const url of [
+    'https://example.com/a.woff2',
+    '/api/custom-font/0123456789abcdef.ttf"); } body { color: red',
+    '/api/custom-font/0123456789abcdef.svg',
+    '/api/custom-font/../config.json',
+    42,
+  ]) {
+    assert.equal(customFaceCss({ url }), '');
+  }
+  assert.equal(customFaceCss(null), '');
 });

@@ -484,6 +484,8 @@
   "installSettings.fontNunito": "Nunito",
   "installSettings.fontSystem": "System font",
   "installSettings.fontTorus": "Torus (if installed)",
+  "installSettings.fontCustom": "Custom…",
+  "installSettings.fontUnreadable": "That font file could not be read.",
   "installSettings.judgements": "Show judgements and combo on scores",
   "installSettings.lowerGrades": "B, C and D grade counts",
   "installSettings.lowerGradesAlways": "Always shown",

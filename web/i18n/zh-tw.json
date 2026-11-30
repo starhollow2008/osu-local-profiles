@@ -498,6 +498,8 @@
   "installSettings.fontNunito": "Nunito",
   "installSettings.fontSystem": "系統字型",
   "installSettings.fontTorus": "Torus（如已安裝）",
+  "installSettings.fontCustom": "自訂…",
+  "installSettings.fontUnreadable": "無法讀取字型檔案。",
   "judgement.banana": "香蕉",
   "judgement.bonus": "獎勵",
   "judgement.drumTick": "鼓點",

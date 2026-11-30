@@ -81,11 +81,16 @@ public sealed class AppResetTests : IDisposable
     public void Reset_settings_puts_every_setting_back_and_keeps_the_profiles_and_who_they_are()
     {
         var (first, _) = Install();
+        var font = CustomFont.Save(dir, [(byte)'w', (byte)'O', (byte)'F', (byte)'2', 0, 0, 0, 0, 0, 0, 0, 0])!;
+        AppConfig.Update(dir, c => c["customFont"] = JsonText.From(font));
         AppReset.Stage(dir, [AppReset.Settings]);
         Start();
 
         var config = AppConfig.Load(dir);
         Assert.Equal("nunito", config["font"]!.Value.GetString());
+        // The custom font's file goes with its setting.
+        Assert.Null(config["customFont"]);
+        Assert.False(Directory.Exists(At(CustomFont.Dir)));
         Assert.Equal(0, config["ppDecimals"]!.Value.GetInt32());
         Assert.False(config["autoUpdate"]!.Value.GetBoolean());
         Assert.Empty(config.Strings("installRoots"));

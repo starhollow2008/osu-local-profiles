@@ -498,6 +498,8 @@
   "installSettings.fontNunito": "Nunito",
   "installSettings.fontSystem": "Police du système",
   "installSettings.fontTorus": "Torus (si installée)",
+  "installSettings.fontCustom": "Personnalisée…",
+  "installSettings.fontUnreadable": "Impossible de lire ce fichier de police.",
   "judgement.banana": "banane",
   "judgement.bonus": "bonus",
   "judgement.drumTick": "tick de tambour",

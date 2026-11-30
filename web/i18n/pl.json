@@ -502,6 +502,8 @@
   "installSettings.fontNunito": "Nunito",
   "installSettings.fontSystem": "Czcionka systemowa",
   "installSettings.fontTorus": "Torus (jeśli zainstalowany)",
+  "installSettings.fontCustom": "Własna…",
+  "installSettings.fontUnreadable": "Nie udało się odczytać pliku czcionki.",
   "judgement.banana": "banan",
   "judgement.bonus": "bonus",
   "judgement.drumTick": "tick bębna",

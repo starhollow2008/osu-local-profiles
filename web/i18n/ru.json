@@ -498,6 +498,8 @@
   "installSettings.fontNunito": "Nunito",
   "installSettings.fontSystem": "Системный шрифт",
   "installSettings.fontTorus": "Torus (если установлен)",
+  "installSettings.fontCustom": "Свой…",
+  "installSettings.fontUnreadable": "Не удалось прочитать файл шрифта.",
   "judgement.banana": "банан",
   "judgement.bonus": "бонус",
   "judgement.drumTick": "тик барабана",
