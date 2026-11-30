@@ -56,7 +56,7 @@ import {
   setLanguageMenuOpen,
 } from './language-picker.js';
 import { original, preferOriginalMetadata, setPreferOriginalMetadata } from './metadata.js';
-import { applyConfigFont, pageFont, setPageFont } from './font.js';
+import { applyConfigFont, pageFont, setPageFont, torusCheck } from './font.js';
 import { bindOsuFolders, loadOsuFolders } from './osu-folders.js';
 import { bbcodeHtml } from './bbcode.js';
 import { buildInteractiveHtml } from './share-copy.js';
@@ -1143,6 +1143,7 @@ async function loadState() {
   void applyConfigLanguage();
   applyConfigOriginalMetadata();
   applyConfigFont(app.config);
+  checkInstalledTorus();
   $('footerVersion').textContent = app.version
     ? `osu! local profiles v${app.version}`
     : 'osu! local profiles';
@@ -3067,7 +3068,7 @@ function settingControl(f) {
     const stored = new Set(settings[f.key] ?? []);
     // `invert`: the setting lists the boxes left unticked.
     const ticked = (value) => stored.has(value) !== Boolean(f.invert);
-    return `<div class="checkgroup" id="${id}">${f.options
+    return `<div class="checkgroup" id="${id}" role="group" aria-labelledby="${id}-title">${f.options
       .map(
         ([value, label]) =>
           `<label class="checkgroup__item">
@@ -3148,15 +3149,17 @@ function applySettingDependencies() {
 }
 
 function renderSettingsFields() {
-  // A `rows` field holds a label of its own (All at once), and labels cannot nest.
-  const wrapper = (f) => (f.type === 'rows' ? 'div' : 'label');
+  // `rows` and `checkboxes` hold labels of their own, and labels cannot nest: an outer one
+  // sends a click on its title, or between the boxes, to the first box inside it (#61).
+  const group = (f) => f.type === 'rows' || f.type === 'checkboxes';
+  const wrapper = (f) => (group(f) ? 'div' : 'label');
   // Every one of these is kept per profile, which the tag says; the rest of the dialog is the install's.
   const scope = `<span class="setting__scope">${escapeHtml(t('settings.thisProfile'))}</span>`;
   for (const f of SETTINGS_FIELDS) {
     const slot = document.querySelector(`#settingsModal [data-setting="${f.key}"]`);
     if (!slot) continue;
     slot.innerHTML = `<${wrapper(f)} class="field${f.type === 'checkboxes' ? ' field--stacked' : ''}">
-        <span>${escapeHtml(f.label())}${scope}</span>
+        <span id="set-${f.key}-title">${escapeHtml(f.label())}${scope}</span>
         ${settingControl(f)}
       </${wrapper(f)}>
       <div class="setting__hint">${escapeHtml(f.hint?.() ?? '')}</div>`;
@@ -3623,6 +3626,22 @@ $('settingsPages').addEventListener('change', async (e) => {
     renderSettingsFields();
   }
 });
+
+/** Whether this page has run the one-time Torus check (`torusCheck` in web/js/font.js). */
+let torusChecked = false;
+
+/** An installed Torus becomes the font once, saved for every tab and browser (#55). */
+function checkInstalledTorus() {
+  if (isStatic || torusChecked) return;
+  const patch = torusCheck(app.config);
+  if (!patch) return;
+  torusChecked = true;
+  if (patch.font) setPageFont(patch.font);
+  postJson('/api/app-config', patch)
+    .then((c) => (app = { ...app, config: c.config }))
+    // Not saved: the next start checks again.
+    .catch(() => {});
+}
 
 /**
  * An install setting, saved to data/config.json as it is changed. `redraw` reloads the page's

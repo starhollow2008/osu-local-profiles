@@ -77,6 +77,10 @@ internal sealed class AppConfig
         ["language"] = JsonText.From(""),
         ["originalMetadata"] = JsonText.From(false),
         ["font"] = JsonText.From("nunito"),
+        // Whether the page has looked for an installed Torus yet (#55). Every font list used to begin with
+        // Torus, so where it is installed the page switches to it once, as it always showed, and leaves
+        // the choice alone after that. Missing from an older config.json, so read as false there too.
+        ["fontTorusChecked"] = JsonText.From(false),
         ["starRating"] = JsonText.From(false),
         // A score row's star rating as osu!'s badge and its beatmap's background (issue #38), and its judgements (issue #37).
         ["starRatingBadge"] = JsonText.From(false),
@@ -283,7 +287,8 @@ internal sealed class AppConfig
         ["language"] = this["language"],
         ["originalMetadata"] = this["originalMetadata"],
         // A hand-edited value that is neither is Nunito, the default.
-        ["font"] = Js.IsString(this["font"], out var font) && font == "system" ? "system" : "nunito",
+        ["font"] = Js.IsString(this["font"], out var font) && font is "system" or "torus" ? font : "nunito",
+        ["fontTorusChecked"] = this["fontTorusChecked"] is { ValueKind: JsonValueKind.True },
         ["starRating"] = this["starRating"] is { ValueKind: JsonValueKind.True },
         ["starRatingBadge"] = this["starRatingBadge"] is { ValueKind: JsonValueKind.True },
         ["judgements"] = this["judgements"] is { ValueKind: JsonValueKind.True },

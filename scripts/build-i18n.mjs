@@ -70,8 +70,16 @@ function innerHtml(source, from, name) {
   return source.slice(from);
 }
 
-export function stringsFromHtml(source) {
+export function stringsFromHtml(source, conflicts = []) {
   const out = new Map();
+  // One key holds one string, so a key given two texts shows the wrong one everywhere but
+  // once (#60: ten toolbar buttons that all said "Font Size").
+  const set = (key, value) => {
+    if (out.has(key) && out.get(key) !== value) {
+      conflicts.push(`"${key}" is given two texts: ${JSON.stringify(out.get(key))} and ${JSON.stringify(value)}`);
+    }
+    out.set(key, value);
+  };
 
   for (const m of source.matchAll(/<([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>])*)>/g)) {
     const [whole, name, attrs] = m;
@@ -81,7 +89,7 @@ export function stringsFromHtml(source) {
       const [attr, key] = pair.split(':').map((s) => s.trim());
       if (!attr || !key) continue;
       const value = new RegExp(`\\b${attr}="([^"]*)"`).exec(attrs)?.[1];
-      if (value !== undefined) out.set(key, collapse(decodeEntities(value)));
+      if (value !== undefined) set(key, collapse(decodeEntities(value)));
     }
 
     const textKey = /\bdata-i18n="([^"]+)"/.exec(attrs)?.[1];
@@ -91,8 +99,8 @@ export function stringsFromHtml(source) {
     const inner = innerHtml(source, m.index + whole.length, name);
     // `data-i18n` becomes textContent, so entities are resolved; `data-i18n-html` becomes
     // innerHTML, where they are still source and must be left exactly as written.
-    if (textKey) out.set(textKey, collapse(decodeEntities(inner)));
-    if (htmlKey) out.set(htmlKey, collapse(inner));
+    if (textKey) set(textKey, collapse(decodeEntities(inner)));
+    if (htmlKey) set(htmlKey, collapse(inner));
   }
 
   return out;
@@ -129,8 +137,14 @@ export function localesFromJs(source = readWeb(path.join('js', 'i18n.js'))) {
 
 function collect() {
   const html = new Map();
+  const conflicts = [];
   for (const file of HTML_FILES) {
-    for (const [key, value] of stringsFromHtml(readWeb(file))) html.set(key, value);
+    for (const [key, value] of stringsFromHtml(readWeb(file), conflicts)) {
+      if (html.has(key) && html.get(key) !== value) {
+        conflicts.push(`"${key}" is given two texts: ${JSON.stringify(html.get(key))} and ${JSON.stringify(value)} (${file})`);
+      }
+      html.set(key, value);
+    }
   }
 
   const js = new Map();
@@ -146,7 +160,7 @@ function collect() {
       if (!js.has(key)) js.set(key, `dotnet/App/Export/${file}`);
     }
   }
-  return { html, js };
+  return { html, js, conflicts };
 }
 
 /** Every key the export asks its translator for: a literal `T("key")`, as on the page. */
@@ -155,9 +169,9 @@ export function keysFromCs(source) {
 }
 
 export function check() {
-  const { html, js } = collect();
+  const { html, js, conflicts } = collect();
   const en = JSON.parse(fs.readFileSync(path.join(i18nDir, 'en.json'), 'utf8'));
-  const problems = [];
+  const problems = [...conflicts];
 
   for (const [key, value] of html) {
     if (!(key in en)) problems.push(`en.json has no "${key}" (the page declares it)`);

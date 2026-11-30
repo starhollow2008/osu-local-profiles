@@ -127,12 +127,12 @@
   --fs-new-header-title: 30px;
 
   /*
-   * osu! sets everything in Torus, which is commercially licensed and cannot be
-   * shipped with this project. Leaving it first means a locally installed copy is
-   * picked up automatically. Next is Nunito, which ships with the app (web/css/fonts.css)
-   * and is the closest free face to Torus; everything behind it needs no network.
+   * Nunito, which ships with the app (web/css/fonts.css) and is the closest free face to
+   * Torus, osu!'s own, which is commercially licensed and cannot be shipped. Everything
+   * behind it needs no network. Torus is used only when Settings -> Appearance -> Font asks
+   * for it (#55: it used to be named first here, so an installed copy could not be avoided).
    */
-  --font-default: "Torus", "Torus Pro", "Nunito", "Inter", "Segoe UI Variable Text", "Segoe UI",
+  --font-default: "Nunito", "Inter", "Segoe UI Variable Text", "Segoe UI",
     system-ui, "Helvetica Neue", Tahoma, Arial, sans-serif;
 
   /*
@@ -150,7 +150,13 @@
  * at osu-web's weights as asked, since only Nunito's faces are drawn heavier.
  */
 :root[data-font="system"] {
-  --font-default: "Torus", "Torus Pro", "Inter", "Segoe UI Variable Text", "Segoe UI",
+  --font-default: "Inter", "Segoe UI Variable Text", "Segoe UI",
+    system-ui, "Helvetica Neue", Tahoma, Arial, sans-serif;
+}
+
+/* Settings -> Appearance -> Font -> Torus: osu!'s own face where it is installed, Nunito where it is not. */
+:root[data-font="torus"] {
+  --font-default: "Torus", "Torus Pro", "Nunito", "Inter", "Segoe UI Variable Text", "Segoe UI",
     system-ui, "Helvetica Neue", Tahoma, Arial, sans-serif;
 }
 

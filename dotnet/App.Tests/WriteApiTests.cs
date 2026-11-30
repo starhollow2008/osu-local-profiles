@@ -179,8 +179,13 @@ public sealed class WriteApiTests : IAsyncLifetime
 
         Assert.Equal("openBrowser must be true or false", Error((await Post("/api/app-config", new { openBrowser = "no" })).Body));
         Assert.Equal("openBrowser must be true or false", Error((await Post("/api/app-config", new { port = 80 })).Body));
-        Assert.Equal("font must be nunito or system", Error((await Post("/api/app-config", new { font = "comic sans" })).Body));
-        Assert.Equal("font must be nunito or system", Error((await Post("/api/app-config", new { font = true })).Body));
+        Assert.Equal("font must be nunito, system or torus", Error((await Post("/api/app-config", new { font = "comic sans" })).Body));
+        Assert.Equal("font must be nunito, system or torus", Error((await Post("/api/app-config", new { font = true })).Body));
+        Assert.Equal("torus", (await Post("/api/app-config", new { font = "torus" })).Body.GetProperty("config").GetProperty("font").GetString());
+        // The one-time Torus check (#55): unchecked until the page says it has looked.
+        Assert.False((await client.GetFromJson("/api/app-config")).GetProperty("config").GetProperty("fontTorusChecked").GetBoolean());
+        Assert.Equal("fontTorusChecked must be true or false", Error((await Post("/api/app-config", new { fontTorusChecked = "yes" })).Body));
+        Assert.True((await Post("/api/app-config", new { fontTorusChecked = true })).Body.GetProperty("config").GetProperty("fontTorusChecked").GetBoolean());
         Assert.Equal("xx is not a language this app has", Error((await Post("/api/app-config", new { language = "xx" })).Body));
         Assert.Equal("[object Object] is not a language this app has", Error((await Post("/api/app-config", """{"language":{}}""")).Body));
 

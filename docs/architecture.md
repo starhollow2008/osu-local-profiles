@@ -568,7 +568,12 @@ name, which comes out a little heavier than osu!'s.
 
 Settings -> Appearance -> Font can switch to the system's own font instead (`config.font`, `web/js/font.js`),
 kept in `config.json` and `localStorage` like the language: `data-font="system"` on `<html>` brings
-back the old font list at osu-web's weights as asked. The score page asks `/api/app-config` for it,
+back the old font list at osu-web's weights as asked, and `data-font="torus"` puts an installed Torus
+first. Torus is named only there: it used to lead every list, so with it installed no choice changed
+anything (#55). So that a player who had it keeps seeing it, the page checks once for an installed
+Torus by measuring text drawn in it (`fontInstalled`, `torusCheck` in `web/js/font.js`), makes it the
+choice if found, and saves `fontTorusChecked` so the choice is theirs from then on. A config from before
+the check lacks the key and reads as unchecked, as does a new install or Reset settings. The score page asks `/api/app-config` for it,
 so a score screenshot, rendered in a browser with no storage, agrees. Both pages wait for
 `document.fonts.ready` before telling the screenshot renderer they're done, since Nunito's text isn't
 drawn at all until it loads (`font-display: block`). A saved copy carries the font files, once per

@@ -4442,6 +4442,8 @@
 .checkgroup__item {
   display: flex;
   align-items: center;
+  /* As wide as the box and its name, not the column: a click beside the name is not on it (#61). */
+  justify-self: start;
   gap: 7px;
   padding: 3px 0;
   cursor: pointer;

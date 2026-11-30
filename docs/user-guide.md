@@ -664,8 +664,9 @@ first launch and in the language menu.
 
 **Nunito** by default, which comes with the app and is the closest free font to the one osu! uses.
 It's drawn a little heavier than normal so small text looks as solid as on osu!'s site. **System
-font** uses your computer's own font (Segoe UI on Windows) instead. If you have osu!'s own font,
-Torus, installed, the page uses that either way.
+font** uses your computer's own font (Segoe UI on Windows) instead. **Torus** uses osu!'s own font if
+you have it installed, and Nunito if you don't. If Torus is installed, the page switches to it the first
+time it opens, and after that keeps whatever you choose.
 
 ### pp calculator
 

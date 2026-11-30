@@ -158,7 +158,7 @@ internal static partial class Server
         });
     }
 
-    private static readonly string[] AppConfigSwitches = ["openBrowser", "sharedFavorites", "originalMetadata", "starRating", "starRatingBadge", "judgements", "scoreBackgrounds", "otherClientMods", "otherClientModsNote", "rankTiers", "autoUpdate", "scoreThumbnails"];
+    private static readonly string[] AppConfigSwitches = ["openBrowser", "sharedFavorites", "originalMetadata", "starRating", "starRatingBadge", "judgements", "scoreBackgrounds", "otherClientMods", "otherClientModsNote", "rankTiers", "autoUpdate", "scoreThumbnails", "fontTorusChecked"];
 
     /// <summary>
     /// The install's own options. Only these keys, each only to a value of the right type: this
@@ -222,9 +222,9 @@ internal static partial class Server
         }
         if (Js.Get(body, "font") is { } font)
         {
-            if (!Js.IsString(font, out var name) || name is not ("nunito" or "system"))
+            if (!Js.IsString(font, out var name) || name is not ("nunito" or "system" or "torus"))
             {
-                await Json(context, new { error = "font must be nunito or system" }, 400);
+                await Json(context, new { error = "font must be nunito, system or torus" }, 400);
                 return;
             }
             patch["font"] = font;
@@ -281,7 +281,7 @@ internal static partial class Server
                 current[key] = value;
                 opts.Config[key] = value;
             }
-            foreach (var key in new[] { "openBrowser", "language", "originalMetadata", "font", "starRating", "starRatingBadge", "judgements", "scoreBackgrounds", "otherClientMods", "otherClientModsNote", "rankTiers", "lowerGrades", "ppDecimals", "scoreBackgroundDim", "scoreBackgroundBlur", "scoreThumbnails", "sharedFavorites" })
+            foreach (var key in new[] { "openBrowser", "language", "originalMetadata", "font", "starRating", "starRatingBadge", "judgements", "scoreBackgrounds", "otherClientMods", "otherClientModsNote", "rankTiers", "lowerGrades", "ppDecimals", "scoreBackgroundDim", "scoreBackgroundBlur", "scoreThumbnails", "sharedFavorites", "fontTorusChecked" })
             {
                 if (patch.TryGetValue(key, out var value)) Set(key, value);
             }
