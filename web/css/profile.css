@@ -2155,10 +2155,11 @@
 
 /*
  * The beatmap's cover behind the whole row (issues #38, #45 and #46), one picture rather than a
- * box behind each part: the row's own parts go see-through, and the pp's notch with them. Over it
- * is the page's darkest colour at Settings' dim (the row's own grey washed the art's colours out),
- * fading into the row's own colour towards the pp, as the pp calculator fades its beatmaps the
- * other way. The cover is blurred as Settings says, and grown by the blur so its soft edge falls
+ * box behind each part: the row's own parts go see-through. Over it is the page's darkest colour
+ * at Settings' dim (the row's own grey washed the art's colours out), darkening gradually into the
+ * row's own colour across the whole row, so the art still shows faintly at the right. On a wide
+ * page the pp block keeps a mostly solid colour, with its chevron notch cut out so the art points
+ * into it. The cover is blurred as Settings says, and grown by the blur so its soft edge falls
  * outside the row.
  */
 .play-detail.play-detail--cover,
@@ -2194,7 +2195,11 @@
 .play-detail--cover::after {
   z-index: -1;
   inset: 0;
-  background: linear-gradient(to right, hsla(var(--hsl-b6), var(--cover-alpha)) 20%, hsl(var(--cover-fade)) 85%);
+  background: linear-gradient(
+    to right,
+    hsla(var(--hsl-b6), var(--cover-alpha)) 25%,
+    hsla(var(--cover-fade), calc(var(--cover-alpha) + (1 - var(--cover-alpha)) * 0.9)) 100%
+  );
 }
 
 .play-detail--cover .play-detail__group--top {
@@ -2329,6 +2334,19 @@
     top: 0;
     background-color: var(--bg-main);
     clip-path: polygon(0% 0%, 100% 50%, 0% 100%);
+  }
+
+  /*
+   * Over a cover the notch is cut out of the pp block instead of painted on it, so the art
+   * itself is the arrow. A little of the art shows through the block too.
+   */
+  .play-detail--cover .play-detail__pp {
+    background: hsla(var(--cover-fade), 0.85);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 10px 50%);
+  }
+
+  .play-detail--cover .play-detail__pp::before {
+    content: none;
   }
 }
 
