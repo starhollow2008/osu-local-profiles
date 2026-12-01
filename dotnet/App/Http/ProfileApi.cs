@@ -104,7 +104,9 @@ internal static class ProfileApi
                 e.CountUnsubmitted,
                 // Priced by the player's own osu! source rather than a release: the one departure from
                 // osu! that is about the formula itself, so the note has to say it.
-                ppSource = opts.PpSource is { } service && service.State().Source.Length > 0 ? opts.CalculatorVersion : null,
+                // A rosu-pp rework (#66) prices osu!standard alone, so the other modes are osu!'s as ever.
+                ppSource = opts.PpSource is { } service && service.State().Source is { Length: > 0 } inUse
+                    && (Calc.RosuHelper.Rework(inUse) is null || mode == 0) ? opts.CalculatorVersion : null,
             },
             rank = Ranks.Estimate(stats.TotalPp, mode),
             // Players: what the page divides the rank by for its tier, as osu-web does (issue #30).

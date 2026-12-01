@@ -1123,5 +1123,20 @@
   "heading.guestBeatmaps": "Als Gast beigetragene Beatmaps",
   "heading.pendingBeatmaps": "Ausstehende Beatmaps",
   "heading.graveyardBeatmaps": "Begrabene Beatmaps",
-  "heading.nominatedBeatmaps": "Nominierte Ranked Beatmaps"
+  "heading.nominatedBeatmaps": "Nominierte Ranked Beatmaps",
+  "ppRosu.title": "rosu-pp-Reworks",
+  "ppRosu.hint": "osu!standard-pp, wie jeder Rework von 2014 bis 2026 sie berechnete, aus rosu-pp. Wird auf diesem Computer mit Rust gebaut. Taiko, Catch und Mania behalten die pp von osu!.",
+  "ppRosu.rework": "Rework",
+  "ppRosu.use": "Verwenden",
+  "ppRosu.inUseShort": "In Verwendung",
+  "ppRosu.getRust": "Rust holen",
+  "ppRosu.build": "rosu-pp bauen",
+  "ppRosu.buildAgain": "Erneut bauen",
+  "ppRosu.building": "rosu-pp wird gebaut. Der erste Build lädt es herunter und dauert ein paar Minuten.",
+  "ppRosu.needsRust": "Zum Bauen wird Rust benötigt, das nicht installiert ist.",
+  "ppRosu.outdated": "Von einer früheren Version dieser App gebaut. Baue es erneut.",
+  "ppRosu.inUse": "osu!standard-pp werden vom rosu-pp-Rework von {rework} berechnet, die der anderen Modi von osu!s eigenem Rechner.",
+  "note.rework": "osu!standard-pp werden vom rosu-pp-Rework von {rework} berechnet, nicht von einer osu!-Version.",
+  "rank.fromRework": "Der Rang vergleicht sie mit heutigen pp, solange osu!standard-pp aus einem Rework stammen, sagt er also wenig.",
+  "ppRosu.failed": "Das hat nicht geklappt: {error}"
 }

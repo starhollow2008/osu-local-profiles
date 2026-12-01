@@ -1123,5 +1123,20 @@
   "heading.guestBeatmaps": "Beatmaps met gastdeelname",
   "heading.pendingBeatmaps": "Afwachtende Beatmaps",
   "heading.graveyardBeatmaps": "Beatmaps in het kerkhof",
-  "heading.nominatedBeatmaps": "Genomineerde Ranked Beatmaps"
+  "heading.nominatedBeatmaps": "Genomineerde Ranked Beatmaps",
+  "ppRosu.title": "rosu-pp-reworks",
+  "ppRosu.hint": "osu!standard-pp zoals elke rework van 2014 tot 2026 die berekende, uit rosu-pp. Gebouwd op deze computer met Rust. Taiko, catch en mania houden de pp van osu!.",
+  "ppRosu.rework": "Rework",
+  "ppRosu.use": "Gebruiken",
+  "ppRosu.inUseShort": "In gebruik",
+  "ppRosu.getRust": "Rust ophalen",
+  "ppRosu.build": "rosu-pp bouwen",
+  "ppRosu.buildAgain": "Opnieuw bouwen",
+  "ppRosu.building": "rosu-pp wordt gebouwd. De eerste build downloadt het en duurt een paar minuten.",
+  "ppRosu.needsRust": "Bouwen vereist Rust, dat niet is geïnstalleerd.",
+  "ppRosu.outdated": "Gebouwd door een eerdere versie van deze app. Bouw het opnieuw.",
+  "ppRosu.inUse": "osu!standard-pp wordt berekend door de rosu-pp-rework van {rework}, die van de andere modi door osu!s eigen calculator.",
+  "note.rework": "osu!standard-pp wordt berekend door de rosu-pp-rework van {rework}, niet door een osu!-versie.",
+  "rank.fromRework": "De rang vergelijkt het met de pp van nu, dus zolang osu!standard-pp uit een rework komt, zegt hij weinig.",
+  "ppRosu.failed": "Dat is niet gelukt: {error}"
 }

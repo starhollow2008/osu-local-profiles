@@ -111,6 +111,15 @@ fs.copyFileSync(
   path.join(out, 'tools', 'PpCalculator', 'Program.cs'),
 );
 
+/*
+ * The rosu-pp wrapper's source, the same way (dotnet/App/Calc/RosuHelper.cs, #66): Settings builds it
+ * on the player's machine, where cargo fetches rosu-pp. Never rosu-pp itself, built or not.
+ */
+for (const file of ['Cargo.toml', 'Cargo.lock', path.join('src', 'main.rs')]) {
+  fs.mkdirSync(path.dirname(path.join(out, 'tools', 'RosuCalculator', file)), { recursive: true });
+  fs.copyFileSync(path.join(root, 'tools', 'RosuCalculator', file), path.join(out, 'tools', 'RosuCalculator', file));
+}
+
 /* ------------------------------------------------------------ 2. the page */
 
 console.log('  copying the page...');

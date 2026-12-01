@@ -1,14 +1,25 @@
+//! rosu-pp's osu!standard pp reworks, for Settings -> Calculator (dotnet/App/Calc/RosuHelper.cs).
+//!
+//! Never shipped with the app: a player who wants a rework builds this on their own machine, and
+//! cargo fetches rosu-pp and its older versions then. It runs as one process for a whole session,
+//! asked one score per line on stdin, so a recalculation costs no process start per score.
+//!
+//! A request is tab-separated: the rework (`2019-02`), the beatmap's path, then twelve numbers --
+//! mod bits, combo, 300s, 100s, 50s, misses, lazer (0/1), slider ends, large ticks, small ticks,
+//! stable's total score, Classic (0/1). The answer is one line: `ok` and seven numbers (pp, stars,
+//! aim, speed, accuracy, flashlight and reading pp), or `error` and why.
+
 use rosu_pp::{Beatmap, model::mode::GameMode};
 use rosu_pp_older::*;
-use std::{env, error::Error};
+use std::error::Error;
+use std::io::{BufRead, Write};
 
-fn calculate() -> Result<(), Box<dyn Error>> {
-    let mut args = env::args_os().skip(1);
+/// What the app checks it is talking to; bumped whenever a request or an answer changes.
+const PROTOCOL: &str = "rosu-reworks-2";
+
+fn calculate(request: &str) -> Result<String, Box<dyn Error>> {
+    let mut args = request.split('\t');
     let version = args.next().ok_or("missing rework")?;
-    if version == "--check" {
-        println!("rosu-reworks-1");
-        return Ok(());
-    }
     let bytes = std::fs::read(args.next().ok_or("missing map")?)?;
     let map = Beatmap::from_bytes(&bytes)?;
     map.check_suspicion()?;
@@ -16,12 +27,7 @@ fn calculate() -> Result<(), Box<dyn Error>> {
         return Err("rosu reworks require an osu!standard map".into());
     }
     let mut number = || -> Result<u32, Box<dyn Error>> {
-        Ok(args
-            .next()
-            .ok_or("missing score field")?
-            .into_string()
-            .map_err(|_| "invalid number")?
-            .parse()?)
+        Ok(args.next().ok_or("missing score field")?.trim().parse()?)
     };
     let mods = number()?;
     let combo = number()?;
@@ -63,10 +69,10 @@ fn calculate() -> Result<(), Box<dyn Error>> {
     macro_rules! output {
         ($a:expr, $reading:expr) => {{
             let a = $a;
-            println!(
+            format!(
                 "{} {} {} {} {} {} {}",
                 a.pp, a.difficulty.stars, a.pp_aim, a.pp_speed, a.pp_acc, a.pp_flashlight, $reading
-            );
+            )
         }};
     }
     macro_rules! old {
@@ -74,7 +80,7 @@ fn calculate() -> Result<(), Box<dyn Error>> {
             output!(score!($m::OsuPP::new(&map)).calculate(), 0)
         };
     }
-    match version.to_str().ok_or("invalid rework")? {
+    Ok(match version {
         "2014-05" => old!(osu_2014_may),
         "2014-07" => old!(osu_2014_july),
         "2015-02" => old!(osu_2015_february),
@@ -110,16 +116,28 @@ fn calculate() -> Result<(), Box<dyn Error>> {
             output!(result, reading)
         }
         _ => return Err("unknown rework".into()),
-    }
-    Ok(())
+    })
 }
 
-fn main() -> std::process::ExitCode {
-    match calculate() {
-        Ok(()) => std::process::ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("{e}");
-            std::process::ExitCode::FAILURE
+fn main() {
+    // `--check`: which protocol this build speaks, and nothing else.
+    if std::env::args().nth(1).as_deref() == Some("--check") {
+        println!("{PROTOCOL}");
+        return;
+    }
+    let stdout = std::io::stdout();
+    let mut out = stdout.lock();
+    let _ = writeln!(out, "ready {PROTOCOL}");
+    let _ = out.flush();
+    for line in std::io::stdin().lock().lines() {
+        let Ok(line) = line else { break };
+        let answer = match calculate(line.trim_end_matches('\r')) {
+            Ok(values) => format!("ok {values}"),
+            // One line whatever the error says, so the next answer is still the next request's.
+            Err(e) => format!("error {}", e.to_string().replace(['\r', '\n'], " ")),
+        };
+        if writeln!(out, "{answer}").and_then(|_| out.flush()).is_err() {
+            break;
         }
     }
 }

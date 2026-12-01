@@ -22,7 +22,8 @@ internal sealed record OfficialResult(
     string[] Mods,
     double? Pp,
     bool Stripped,
-    List<PpPart> Breakdown);
+    List<PpPart> Breakdown,
+    bool Reworked = false);
 
 /// <summary>
 /// osu!'s own difficulty and performance calculators, in-process (docs/csharp-port.md, phase 3).
@@ -53,8 +54,30 @@ internal sealed class OfficialCalculator : IDisposable
     /// <summary>The separate helper answering in place of the in-process code; null for osu!'s release.</summary>
     private readonly HelperProcess? helper;
 
-    /// <summary>The osu! release whose calculators these are: the ppy.osu.Game package version.</summary>
+    /// <summary>
+    /// The osu! release whose calculators these are: the ppy.osu.Game package version. With a rosu-pp
+    /// rework (#66), the rework's label, which osu!standard's pp carries.
+    /// </summary>
     public string? Version { get; }
+
+    /// <summary>
+    /// What taiko, catch and mania's pp carry: osu!'s release even while a rosu-pp rework prices
+    /// osu!standard, since the rework prices nothing else. <see cref="Version"/> otherwise.
+    /// </summary>
+    public string? OtherModesVersion { get; private init; }
+
+    /// <summary>A rosu-pp rework (#66): the process answering it, and how osu!'s code asks it.</summary>
+    private RosuProcess? rosu;
+    private Func<string, long[], double[]>? rework;
+
+    /// <summary>What a score priced by this calculator is labelled: by the rework, or by osu!.</summary>
+    public string? VersionFor(bool reworked) => reworked ? Version : OtherModesVersion;
+
+    /// <summary>
+    /// What a recalculation after an update is recorded as done for: the release, and the rework
+    /// beside it when there is one, so a new osu! release still reprices taiko, catch and mania.
+    /// </summary>
+    public string? RecalculationKey => Version == OtherModesVersion ? Version : $"{Version} + {OtherModesVersion}";
 
     /// <summary>The last failure, kept so it is reported rather than silently producing no pp.</summary>
     public string? LastError { get; private set; }
@@ -62,7 +85,27 @@ internal sealed class OfficialCalculator : IDisposable
     private OfficialCalculator(string? version, HelperProcess? helper = null)
     {
         Version = version;
+        OtherModesVersion = version;
         this.helper = helper;
+    }
+
+    /// <summary>
+    /// osu!'s calculator, in-process, with a rosu-pp rework (#66) pricing osu!standard: the build in
+    /// <c>data/rosu-pp/</c>, started once. Null with the reason when there is none, or it won't start;
+    /// never osu!'s alone in its place.
+    /// </summary>
+    public static (OfficialCalculator? Calculator, string? Problem) CreateRework(string rework, string dataDir)
+    {
+        if (RosuHelper.Built(dataDir) is not { } built) return (null, "rosu-pp has not been built on this computer");
+        var (release, problem) = Create();
+        if (release is null) return (null, problem);
+        if (RosuProcess.Start(built.Binary) is not { } process) return (null, "the rosu-pp calculator would not start; build it again");
+        return (new OfficialCalculator(RosuHelper.Label(rework))
+        {
+            OtherModesVersion = release.Version,
+            rosu = process,
+            rework = (beatmap, fields) => process.Calculate(rework, beatmap, fields),
+        }, null);
     }
 
     /// <summary>The calculator, or null with the reason when osu!'s code cannot be loaded.</summary>
@@ -96,8 +139,20 @@ internal sealed class OfficialCalculator : IDisposable
         return process is null ? null : new OfficialCalculator(version ?? process.Version, process);
     }
 
-    /// <summary>Stops a separate helper; nothing to stop in-process.</summary>
-    public void Dispose() => helper?.Dispose();
+    /// <summary>osu!'s calculator with <paramref name="rework"/> answering as a rosu-pp build would: for the tests.</summary>
+    internal static OfficialCalculator WithRework(string label, Func<string, long[], double[]> rework)
+    {
+        var (release, problem) = Create();
+        if (release is null) throw new InvalidOperationException(problem);
+        return new OfficialCalculator(label) { OtherModesVersion = release.Version, rework = rework };
+    }
+
+    /// <summary>Stops a separate helper, or a rework's process; nothing to stop in-process.</summary>
+    public void Dispose()
+    {
+        helper?.Dispose();
+        rosu?.Dispose();
+    }
 
     /// <summary>One request answered, as the helper's pipe answered it: <c>{ ok: false }</c> on any failure.</summary>
     private async Task<JsonElement> Send(object request)
@@ -107,7 +162,7 @@ internal sealed class OfficialCalculator : IDisposable
         {
             var line = JsonSerializer.Serialize(request, RequestOptions);
             if (helper is not null) return await helper.Ask(line, RequestTimeout);
-            var answer = Task.Run(() => OsuLocalProfiles.PpCalculator.Program.Respond(line));
+            var answer = Task.Run(() => OsuLocalProfiles.PpCalculator.Program.Respond(line, rework));
             if (await Task.WhenAny(answer, Task.Delay(RequestTimeout)) != answer)
             {
                 return JsonText.From(new { ok = false, error = "calculator timed out" });
@@ -164,7 +219,8 @@ internal sealed class OfficialCalculator : IDisposable
             Js.Get(response, "mods") is { ValueKind: JsonValueKind.Array } list ? [.. list.EnumerateArray().Select(m => m.GetString() ?? "")] : [],
             NumberOrNull(response, "pp"),
             Js.Get(response, "stripped") is { ValueKind: JsonValueKind.True },
-            breakdown);
+            breakdown,
+            Js.Get(response, "rework") is { ValueKind: JsonValueKind.True });
     }
 
     /// <summary>

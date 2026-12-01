@@ -1123,5 +1123,20 @@
   "heading.guestBeatmaps": "客串制作的谱面",
   "heading.pendingBeatmaps": "待定 (Pending) 谱面",
   "heading.graveyardBeatmaps": "已停更的谱面",
-  "heading.nominatedBeatmaps": "提名并上架 (Ranked) 的谱面"
+  "heading.nominatedBeatmaps": "提名并上架 (Ranked) 的谱面",
+  "ppRosu.title": "rosu-pp 重做版本",
+  "ppRosu.hint": "2014 至 2026 年各次 pp 重做时计算的 osu!standard pp，来自 rosu-pp。在这台电脑上用 Rust 构建。太鼓、接水果和 mania 保持 osu! 的 pp。",
+  "ppRosu.rework": "重做版本",
+  "ppRosu.use": "使用",
+  "ppRosu.inUseShort": "使用中",
+  "ppRosu.getRust": "获取 Rust",
+  "ppRosu.build": "构建 rosu-pp",
+  "ppRosu.buildAgain": "重新构建",
+  "ppRosu.building": "正在构建 rosu-pp。第一次构建会下载它，需要几分钟。",
+  "ppRosu.needsRust": "构建需要 Rust，但尚未安装。",
+  "ppRosu.outdated": "由较早版本的应用构建。请重新构建。",
+  "ppRosu.inUse": "osu!standard 的 pp 由 rosu-pp 的 {rework} 重做版本计算，其他模式由 osu! 自己的计算器计算。",
+  "note.rework": "osu!standard 的 pp 由 rosu-pp 的 {rework} 重做版本计算，而不是 osu! 的发行版本。",
+  "rank.fromRework": "排名是与现在的 pp 比较，因此 osu!standard 的 pp 来自重做版本时意义不大。",
+  "ppRosu.failed": "没有成功：{error}"
 }

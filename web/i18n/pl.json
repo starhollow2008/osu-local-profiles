@@ -1135,5 +1135,20 @@
   "heading.guestBeatmaps": "Współtworzone beatmapy",
   "heading.pendingBeatmaps": "Oczekujące beatmapy",
   "heading.graveyardBeatmaps": "Porzucone beatmapy",
-  "heading.nominatedBeatmaps": "Nominowane beatmapy do sekcji rankingowej"
+  "heading.nominatedBeatmaps": "Nominowane beatmapy do sekcji rankingowej",
+  "ppRosu.title": "Reworki rosu-pp",
+  "ppRosu.hint": "pp w osu!standard tak, jak liczył je każdy rework od 2014 do 2026, z rosu-pp. Budowane na tym komputerze za pomocą Rusta. Taiko, catch i mania zachowują pp osu!.",
+  "ppRosu.rework": "Rework",
+  "ppRosu.use": "Użyj",
+  "ppRosu.inUseShort": "W użyciu",
+  "ppRosu.getRust": "Pobierz Rusta",
+  "ppRosu.build": "Zbuduj rosu-pp",
+  "ppRosu.buildAgain": "Zbuduj ponownie",
+  "ppRosu.building": "Budowanie rosu-pp. Pierwsza kompilacja pobiera je i trwa kilka minut.",
+  "ppRosu.needsRust": "Do zbudowania potrzebny jest Rust, który nie jest zainstalowany.",
+  "ppRosu.outdated": "Zbudowane przez wcześniejszą wersję aplikacji. Zbuduj ponownie.",
+  "ppRosu.inUse": "pp w osu!standard liczy rework rosu-pp z {rework}, a w innych trybach własny kalkulator osu!.",
+  "note.rework": "pp w osu!standard liczy rework rosu-pp z {rework}, a nie wydanie osu!.",
+  "rank.fromRework": "Ranga porównuje je z dzisiejszymi pp, więc dopóki pp w osu!standard pochodzą z reworku, niewiele znaczy.",
+  "ppRosu.failed": "Nie udało się: {error}"
 }

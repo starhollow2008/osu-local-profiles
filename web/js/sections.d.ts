@@ -15,7 +15,11 @@ export function countingNoteText(counting: {
   includeUnrankedMods?: boolean;
   preferStrippedPp?: boolean;
   extraMapStatuses?: readonly number[];
+  ppSource?: string | null;
 } | null | undefined): string;
+
+/** A rosu-pp rework (#66) by the month it went live, in the page's language. */
+export function reworkName(version: string): string;
 
 /** How Settings asks score rows to look, as `playRow` options. */
 export interface RowLooks {

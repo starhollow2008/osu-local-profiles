@@ -190,7 +190,11 @@ if (checkOnly)
  */
 var ppSource = Js.IsString(config["ppSource"], out var source) ? source : "";
 var (calculator, calculatorProblem) = await PpSource.StartupCalculator(ppSource, paths.DataDir);
-if (calculator is not null && ppSource.Length > 0)
+if (calculator is not null && OsuLocalProfiles.Calc.RosuHelper.Rework(ppSource) is not null)
+{
+    Console.WriteLine($"\n  pp: osu!standard by {calculator.Version}, the rest by osu!'s official calculator ({calculator.OtherModesVersion})");
+}
+else if (calculator is not null && ppSource.Length > 0)
 {
     Console.WriteLine($"\n  pp: osu!'s calculator from your osu! source at {ppSource} ({calculator.Version})");
 }

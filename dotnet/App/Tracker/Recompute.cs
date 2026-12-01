@@ -115,19 +115,30 @@ internal static class Recompute
             a.Ranked ? 1 : 0, official.Version ?? "unknown", Status.AwardsPp(Pricing.StatusOf(row["map_status"])) && a.Ranked ? 1 : 0, row["id"]);
     }
 
-    /// <summary>Every score a recalculation would reprice, in batches by profile: all, or those another osu! release priced.</summary>
-    public static List<RecalculateBatch> Batches(Database db, string? outdatedFor) => ToBatches(outdatedFor is null
+    /// <summary>
+    /// Whether a score was priced by something other than what prices its ruleset now: <c>?</c> is the
+    /// label osu!standard's pp carries, then the one the other rulesets' does, which differ only while
+    /// a rosu-pp rework is in use (#66).
+    /// </summary>
+    public const string PricedByOtherSql = "(s.pp_version IS NULL OR s.pp_version <> CASE WHEN s.mode = 0 THEN ? ELSE ? END)";
+
+    /// <summary>
+    /// Every score a recalculation would reprice, in batches by profile: all, or those something else
+    /// priced than what prices their ruleset now (<paramref name="outdatedFor"/>, and <paramref name="otherModes"/>
+    /// for taiko, catch and mania when it differs).
+    /// </summary>
+    public static List<RecalculateBatch> Batches(Database db, string? outdatedFor, string? otherModes = null) => ToBatches(outdatedFor is null
         ? db.All("""
             SELECT id, profile_id FROM scores
              WHERE replay_path IS NOT NULL AND imported_at IS NULL
              ORDER BY profile_id, played_at
             """, r => (r.Long("id"), r.Long("profile_id")))
-        : db.All("""
+        : db.All($"""
             SELECT s.id, s.profile_id FROM scores s
              WHERE s.replay_path IS NOT NULL AND s.imported_at IS NULL AND s.pp IS NOT NULL
-               AND (s.pp_version IS NULL OR s.pp_version <> ?)
+               AND {PricedByOtherSql}
              ORDER BY s.profile_id, s.played_at
-            """, r => (r.Long("id"), r.Long("profile_id")), outdatedFor));
+            """, r => (r.Long("id"), r.Long("profile_id")), outdatedFor, otherModes ?? outdatedFor));
 
     /// <summary>Scores priced while their beatmap was not found, whose file the index has since.</summary>
     public static List<(long Id, long ProfileId)> FoundBeatmapIds(Database db) => db.All("""

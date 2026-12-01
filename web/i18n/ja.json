@@ -1123,5 +1123,20 @@
   "heading.guestBeatmaps": "ゲスト難易度のビートマップ",
   "heading.pendingBeatmaps": "Pendingのビートマップ",
   "heading.graveyardBeatmaps": "Graveyardのビートマップ",
-  "heading.nominatedBeatmaps": "ノミネートしたRankedビートマップ"
+  "heading.nominatedBeatmaps": "ノミネートしたRankedビートマップ",
+  "ppRosu.title": "rosu-pp のリワーク",
+  "ppRosu.hint": "2014年から2026年までの各リワークが計算した osu!standard の pp（rosu-pp）。このコンピューターで Rust を使ってビルドします。Taiko、Catch、Mania は osu! の pp のままです。",
+  "ppRosu.rework": "リワーク",
+  "ppRosu.use": "使用",
+  "ppRosu.inUseShort": "使用中",
+  "ppRosu.getRust": "Rust を入手",
+  "ppRosu.build": "rosu-pp をビルド",
+  "ppRosu.buildAgain": "再ビルド",
+  "ppRosu.building": "rosu-pp をビルド中です。初回のビルドはダウンロードを含み、数分かかります。",
+  "ppRosu.needsRust": "ビルドには Rust が必要ですが、インストールされていません。",
+  "ppRosu.outdated": "このアプリの以前のバージョンでビルドされています。再ビルドしてください。",
+  "ppRosu.inUse": "osu!standard の pp は rosu-pp の {rework} のリワークで、他のモードは osu! 自身の計算機で計算されます。",
+  "note.rework": "osu!standard の pp は rosu-pp の {rework} のリワークで計算されており、osu! のリリースではありません。",
+  "rank.fromRework": "ランクは現在の pp と比較するため、osu!standard の pp がリワーク由来の間はあまり意味がありません。",
+  "ppRosu.failed": "うまくいきませんでした：{error}"
 }

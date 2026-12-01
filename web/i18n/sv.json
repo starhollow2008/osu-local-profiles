@@ -1123,5 +1123,20 @@
   "heading.guestBeatmaps": "Gästdeltagande Beatmaps",
   "heading.pendingBeatmaps": "Väntande beatmaps",
   "heading.graveyardBeatmaps": "Beatmaps på kyrkogården",
-  "heading.nominatedBeatmaps": "Nominerade rankade beatmaps"
+  "heading.nominatedBeatmaps": "Nominerade rankade beatmaps",
+  "ppRosu.title": "rosu-pp-omarbetningar",
+  "ppRosu.hint": "osu!standard-pp som varje omarbetning från 2014 till 2026 räknade ut dem, från rosu-pp. Byggs på den här datorn med Rust. Taiko, catch och mania behåller osu!:s pp.",
+  "ppRosu.rework": "Omarbetning",
+  "ppRosu.use": "Använd",
+  "ppRosu.inUseShort": "Används",
+  "ppRosu.getRust": "Hämta Rust",
+  "ppRosu.build": "Bygg rosu-pp",
+  "ppRosu.buildAgain": "Bygg igen",
+  "ppRosu.building": "Bygger rosu-pp. Första bygget laddar ner det och tar några minuter.",
+  "ppRosu.needsRust": "Att bygga det kräver Rust, som inte är installerat.",
+  "ppRosu.outdated": "Byggt av en tidigare version av appen. Bygg det igen.",
+  "ppRosu.inUse": "osu!standard-pp räknas ut av rosu-pp:s omarbetning från {rework}, och de andra lägenas av osu!:s egen räknare.",
+  "note.rework": "osu!standard-pp räknas ut av rosu-pp:s omarbetning från {rework}, inte av en osu!-version.",
+  "rank.fromRework": "Rangen jämför med dagens pp, så medan osu!standard-pp kommer från en omarbetning säger den lite.",
+  "ppRosu.failed": "Det fungerade inte: {error}"
 }

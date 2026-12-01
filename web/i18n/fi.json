@@ -1123,5 +1123,20 @@
   "heading.guestBeatmaps": "Vierasyhteisön rytmikartat",
   "heading.pendingBeatmaps": "Vireillä olevat rytmikartat",
   "heading.graveyardBeatmaps": "Haudatut rytmikartat",
-  "heading.nominatedBeatmaps": "Ehdollepannut rankatut rytmikartat"
+  "heading.nominatedBeatmaps": "Ehdollepannut rankatut rytmikartat",
+  "ppRosu.title": "rosu-pp-uudistukset",
+  "ppRosu.hint": "osu!standardin pp sellaisena kuin kukin uudistus vuosina 2014–2026 sen laski, rosu-pp:stä. Käännetään tällä tietokoneella Rustilla. Taiko, catch ja mania pitävät osu!:n pp:n.",
+  "ppRosu.rework": "Uudistus",
+  "ppRosu.use": "Käytä",
+  "ppRosu.inUseShort": "Käytössä",
+  "ppRosu.getRust": "Hanki Rust",
+  "ppRosu.build": "Käännä rosu-pp",
+  "ppRosu.buildAgain": "Käännä uudelleen",
+  "ppRosu.building": "Käännetään rosu-pp:tä. Ensimmäinen käännös lataa sen ja kestää muutaman minuutin.",
+  "ppRosu.needsRust": "Kääntäminen vaatii Rustin, jota ei ole asennettu.",
+  "ppRosu.outdated": "Sovelluksen aiemman version kääntämä. Käännä se uudelleen.",
+  "ppRosu.inUse": "osu!standardin pp:n laskee rosu-pp:n uudistus ({rework}), ja muiden tilojen osu!:n oma laskin.",
+  "note.rework": "osu!standardin pp:n laskee rosu-pp:n uudistus ({rework}), ei osu!-julkaisu.",
+  "rank.fromRework": "Sijoitus vertaa sitä nykyiseen pp:hen, joten kun osu!standardin pp tulee uudistuksesta, se kertoo vähän.",
+  "ppRosu.failed": "Se ei onnistunut: {error}"
 }

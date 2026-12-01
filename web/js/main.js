@@ -104,6 +104,7 @@ import {
   MAX_COVER_BLUR,
   playList,
   reconcileSectionOrder,
+  reworkName,
   rowLooks,
   showMore,
 } from './sections.js';
@@ -711,7 +712,9 @@ function renderRank(data) {
       '. ' +
       t('rank.approximate') +
       // The ladder is release pp; pp from the player's own source is measured against it anyway.
-      (data.counting?.ppSource ? ` ${t('rank.fromSource')}` : '')
+      (data.counting?.ppSource
+        ? ` ${data.counting.ppSource.startsWith('rosu-pp ') ? t('rank.fromRework') : t('rank.fromSource')}`
+        : '')
     : stats?.totalPp > 0
       ? t('rank.noCurve')
       : t('rank.noPp');
@@ -4374,9 +4377,12 @@ function offerRecompute() {
 function renderPpCalculator() {
   const v = ppCalculator.version;
   $('footerPp').hidden = $('footerPpSep').hidden = v === null;
-  $('footerPp').textContent = v ? `pp: osu! ${v}` : '';
+  // A rosu-pp rework (#66) is named as itself, not as an osu! release.
+  $('footerPp').textContent = v ? (v.startsWith('rosu-pp ') ? `pp: ${v}` : `pp: osu! ${v}`) : '';
   $('ppCalculatorVersion').textContent = !v
     ? t('recompute.noCalculator')
+    : v.startsWith('rosu-pp ')
+      ? t('ppRosu.inUse', { rework: reworkName(v) })
     : v.startsWith('source ')
       ? t('ppSource.inUse', { version: sourceCommit(v) })
       : t('recompute.calculatorVersion', { version: v });
@@ -4417,6 +4423,7 @@ async function loadPpSource() {
     ppSourceNow = d.now ?? null;
     ppSourceOutdated = d.outdated === true;
     ppSourceBuilds = Array.isArray(d.builds) ? d.builds : [];
+    ppRosu = d.rosu ?? null;
     renderPpSource();
   } catch {
     /* the panel shows what it already had */
@@ -4427,7 +4434,9 @@ function renderPpSource() {
   const s = ppCalculator.source;
   $('ppSource').hidden = !s;
   if (!s) return;
-  const inUse = s.source !== '';
+  // A rosu-pp rework in use is not a folder: the folder box is for a source.
+  const rework = s.source.startsWith('rosu-pp:');
+  const inUse = s.source !== '' && !rework;
   const path = $('ppSourcePath');
   // The folder in use, unless the player is typing another one in.
   if (inUse && document.activeElement !== path && !path.value) path.value = s.source;
@@ -4437,7 +4446,8 @@ function renderPpSource() {
   let text = '';
   if (s.building) {
     text = t('ppSource.building', { source: s.building.source });
-  } else if (s.error) {
+  } else if (s.error && !rosuAsked) {
+    // A rosu-pp build or switch says why it failed in its own section, not as the source's.
     text = t('ppSource.failed', { error: s.error });
   } else if (inUse && ppSourceNow && s.version && ppSourceNow !== s.version) {
     // What is in use is said above, by the calculator's own line; this is only what is new.
@@ -4463,10 +4473,81 @@ function renderPpSource() {
   // In use and unchanged: there is nothing to build.
   button.disabled = busy || path.value.trim() === ''
     || (same && (!ppSourceNow || ppSourceNow === s.version) && !ppSourceOutdated && !s.error);
-  $('ppSourceRelease').hidden = !inUse;
+  $('ppSourceRelease').hidden = s.source === '';
   $('ppSourceRelease').disabled = busy;
   renderPpSourceBuilds(busy);
+  renderPpRosu(s, busy);
 }
+
+/*
+ * rosu-pp's osu!standard reworks (#66): built on this computer with Rust, never shipped. Get Rust
+ * when cargo isn't here, Build, then a rework to Use, which recalculates every score as a source does.
+ */
+let ppRosu = null;
+
+function renderPpRosu(s, busy) {
+  const r = ppRosu;
+  $('ppRosu').hidden = !r;
+  if (!r) return;
+  const building = s.building?.source === 'rosu-pp';
+  const current = s.source.startsWith('rosu-pp:') ? s.source.slice('rosu-pp:'.length) : null;
+
+  $('ppRosuGetRust').hidden = r.cargo;
+  $('ppRosuBuild').hidden = !r.cargo;
+  $('ppRosuBuild').disabled = busy;
+  if ($('ppRosuBuild').dataset.armed !== '1') {
+    $('ppRosuBuild').textContent = r.built ? t('ppRosu.buildAgain') : t('ppRosu.build');
+  }
+
+  const status = $('ppRosuStatus');
+  const failed = !building && rosuAsked && Boolean(s.error);
+  status.classList.toggle('is-error', failed);
+  let text = '';
+  if (building) text = t('ppRosu.building');
+  else if (failed) text = t('ppRosu.failed', { error: s.error });
+  else if (!r.cargo) text = t('ppRosu.needsRust');
+  else if (r.built && r.outdated) text = t('ppRosu.outdated');
+  status.hidden = text === '';
+  status.textContent = text;
+  if (building && s.building.line) {
+    const line = document.createElement('span');
+    line.className = 'pp-source__line';
+    line.textContent = s.building.line;
+    status.append(line);
+  }
+
+  const select = $('ppRosuRework');
+  if (select.options.length !== r.reworks.length) {
+    // Newest first, by the month each went live.
+    select.innerHTML = [...r.reworks].reverse().map((date) => `<option value="${escapeHtml(date)}">${escapeHtml(reworkName(date))}</option>`).join('');
+    if (current) select.value = current;
+  }
+  $('ppRosuPick').hidden = !r.built || r.outdated;
+  const use = $('ppRosuUse');
+  if (use.dataset.armed !== '1') use.textContent = select.value === current ? t('ppRosu.inUseShort') : t('ppRosu.use');
+  use.disabled = busy || select.value === current;
+}
+
+/** Whether this page asked for the last rosu-pp build or switch, so its failure is this page's to say. */
+let rosuAsked = false;
+
+$('ppRosuRework').onchange = () => renderPpSource();
+
+$('ppRosuBuild').onclick = async () => {
+  rosuAsked = true;
+  try {
+    const d = await postJson('/api/pp-source', { buildRosu: true }, 'could not build rosu-pp');
+    ppCalculator = { ...ppCalculator, source: d };
+  } catch (err) {
+    ppCalculator = { ...ppCalculator, source: { ...ppCalculator.source, error: err.message } };
+  }
+  renderPpSource();
+};
+
+$('ppRosuUse').onclick = () => {
+  rosuAsked = true;
+  void switchPpSource($('ppRosuUse'), `rosu-pp:${$('ppRosuRework').value}`, t('ppSource.confirmUse'));
+};
 
 /** The builds kept (#54), from the last time Settings asked: switched to or deleted with a second press. */
 let ppSourceBuilds = [];
@@ -4505,6 +4586,7 @@ $('ppSourceBuildList').onclick = async (e) => {
   if (!button || button.disabled) return;
   // Switching recalculates every score, and deleting can't be undone: each takes a second press.
   if (!armed(button, use ? t('ppSource.confirmUse') : t('removed.deleteConfirm'))) return;
+  rosuAsked = false;
   button.disabled = true;
   try {
     if (use) {
@@ -4546,9 +4628,15 @@ async function switchPpSource(button, source, question) {
   renderPpSource();
 }
 
-$('ppSourceUse').onclick = () =>
-  switchPpSource($('ppSourceUse'), $('ppSourcePath').value.trim(), t('ppSource.confirmUse'));
-$('ppSourceRelease').onclick = () => switchPpSource($('ppSourceRelease'), '', t('ppSource.confirmRelease'));
+// The source's own buttons: what fails next is the source's to say.
+$('ppSourceUse').onclick = () => {
+  rosuAsked = false;
+  void switchPpSource($('ppSourceUse'), $('ppSourcePath').value.trim(), t('ppSource.confirmUse'));
+};
+$('ppSourceRelease').onclick = () => {
+  rosuAsked = false;
+  void switchPpSource($('ppSourceRelease'), '', t('ppSource.confirmRelease'));
+};
 
 $('ppRecalculate').onclick = () => {
   if (ppCalculator.recalculationStoppable === true) {

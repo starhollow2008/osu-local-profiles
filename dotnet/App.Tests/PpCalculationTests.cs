@@ -66,6 +66,39 @@ public sealed class PpCalculationTests : IDisposable
 
     private static Task<CalculatedPlay> Calculate(EntryDeps deps, object input) => PpCalculation.Calculate(deps, JsonText.From(input));
 
+    /// <summary>
+    /// A rosu-pp rework (#66) prices osu!standard alone: osu!'s code reads the play and hands the rework its
+    /// numbers, and every other ruleset is osu!'s as ever, each labelled by what priced it.
+    /// </summary>
+    [Fact]
+    public async Task A_rework_prices_osu_standard_and_the_other_rulesets_stay_osus()
+    {
+        var asked = new List<long[]>();
+        var calculator = OfficialCalculator.WithRework("rosu-pp 2019-02", (_, fields) =>
+        {
+            asked.Add(fields);
+            return [123.5, 4.5, 60, 50, 13.5, 0, 0];
+        });
+        var tracker = new PlayTracker(h.Db, new BeatmapResolver(h.Db, []), [], h.ProfileId, 0, calculator);
+        var deps = EntryDeps.Of(tracker, h.Db, h.Folder, h.ProfileId, new FakeOsu(_ => throw new HttpRequestException("offline")).Client());
+        var md5 = PpCalculation.Upload(deps, Encoding.UTF8.GetBytes(Beatmap())).Md5;
+
+        var std = await Calculate(deps, new { md5, mode = 0 });
+        Assert.Equal(123.5, std.Pp);
+        Assert.Equal(4.5, std.Stars);
+        Assert.Equal("rosu-pp 2019-02", std.Version);
+        Assert.Equal(["Aim", "Speed", "Accuracy"], std.Breakdown.Select(p => p.Name));
+        Assert.NotEmpty(asked);
+
+        var taiko = await Calculate(deps, new { md5, mode = 1 });
+        Assert.NotEqual(123.5, taiko.Pp);
+        Assert.Equal(calculator.OtherModesVersion, taiko.Version);
+        Assert.NotEqual(calculator.Version, calculator.OtherModesVersion);
+
+        // A mod the rework can't carry is refused, never priced as something else.
+        await Assert.ThrowsAnyAsync<Exception>(() => Calculate(deps, new { md5, mode = 0, mods = new[] { new { acronym = "DT", settings = new { speed_change = 1.3 } } } }));
+    }
+
     [Fact]
     public void Mods_are_taken_as_osu_writes_them_with_Classic_left_to_osu()
     {

@@ -1,7 +1,7 @@
 /** Markup builders for the repeated rows on the profile page. */
 import { escapeHtml, fmt, fmtPp, pct, timeAgo, fullDate, MODE_NAMES } from './format.js';
 import { coverUrl, gradeBadge, incompleteBadge, medalBadge, modList } from './badges.js';
-import { t } from './i18n.js';
+import { currentLocale, t } from './i18n.js';
 import { assetUrl } from './static-mode.js';
 import { beatmapArtist, beatmapName, beatmapTitle, original } from './metadata.js';
 import { difficultyBadge } from './beatmapsets.js';
@@ -38,6 +38,17 @@ function maybeLink(href, inner, className) {
  * saving a setting to see it, which means the check would have to change how the user's
  * profile is configured.
  */
+/**
+ * A rosu-pp rework (#66) by the month it went live, in the page's language: `rosu-pp 2019-02`, or
+ * `2019-02` alone, is February 2019.
+ */
+export function reworkName(version) {
+  const date = String(version).replace(/^rosu-pp /, '');
+  if (!/^\d{4}-\d{2}$/.test(date)) return date;
+  return new Intl.DateTimeFormat(currentLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${date}-01T00:00:00Z`));
+}
+
 export function countingNoteText(counting) {
   /*
    * Priced by the player's own osu! source rather than an osu! release (roadmap 5.70). Said
@@ -45,7 +56,10 @@ export function countingNoteText(counting) {
    */
   const rest = countingNoteRest(counting);
   if (!counting?.ppSource) return rest;
-  const source = t('note.ppSource', { version: counting.ppSource.replace(/^source /, '') });
+  // A rosu-pp rework (#66) is an older formula rather than the player's own code.
+  const source = counting.ppSource.startsWith('rosu-pp ')
+    ? t('note.rework', { rework: reworkName(counting.ppSource) })
+    : t('note.ppSource', { version: counting.ppSource.replace(/^source /, '') });
   const comparable = rest.includes(t('note.notComparable')) ? '' : ` ${t('note.notComparable')}`;
   return `${source}${comparable}${rest ? ` ${rest}` : ''}`;
 }

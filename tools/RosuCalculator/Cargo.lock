@@ -167,7 +167,7 @@ dependencies = [
 [[package]]
 name = "rosu-pp-older"
 version = "0.2.0"
-source = "git+https://github.com/MaxOhn/rosu-pp-older#2b3b735ac29caa8cb892b23b1c958baf6657a7ac"
+source = "git+https://github.com/MaxOhn/rosu-pp-older?rev=2b3b735ac29caa8cb892b23b1c958baf6657a7ac#2b3b735ac29caa8cb892b23b1c958baf6657a7ac"
 dependencies = [
  "rosu-map",
  "rosu-pp 4.0.1 (registry+https://github.com/rust-lang/crates.io-index)",

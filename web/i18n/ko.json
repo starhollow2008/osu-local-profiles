@@ -1123,5 +1123,20 @@
   "heading.guestBeatmaps": "게스트 참여 비트맵",
   "heading.pendingBeatmaps": "대기 중인 비트맵",
   "heading.graveyardBeatmaps": "무덤에 간 비트맵",
-  "heading.nominatedBeatmaps": "추천된 Ranked 비트맵"
+  "heading.nominatedBeatmaps": "추천된 Ranked 비트맵",
+  "ppRosu.title": "rosu-pp 리워크",
+  "ppRosu.hint": "2014년부터 2026년까지 각 리워크가 계산한 osu!standard pp(rosu-pp). 이 컴퓨터에서 Rust로 빌드합니다. Taiko, Catch, Mania는 osu!의 pp를 유지합니다.",
+  "ppRosu.rework": "리워크",
+  "ppRosu.use": "사용",
+  "ppRosu.inUseShort": "사용 중",
+  "ppRosu.getRust": "Rust 받기",
+  "ppRosu.build": "rosu-pp 빌드",
+  "ppRosu.buildAgain": "다시 빌드",
+  "ppRosu.building": "rosu-pp를 빌드하는 중입니다. 첫 빌드는 다운로드를 포함해 몇 분 걸립니다.",
+  "ppRosu.needsRust": "빌드하려면 Rust가 필요하지만 설치되어 있지 않습니다.",
+  "ppRosu.outdated": "이 앱의 이전 버전으로 빌드되었습니다. 다시 빌드하세요.",
+  "ppRosu.inUse": "osu!standard pp는 rosu-pp의 {rework} 리워크로, 다른 모드는 osu! 자체 계산기로 계산됩니다.",
+  "note.rework": "osu!standard pp는 osu! 릴리스가 아닌 rosu-pp의 {rework} 리워크로 계산됩니다.",
+  "rank.fromRework": "랭크는 현재 pp와 비교하므로, osu!standard pp가 리워크에서 나오는 동안에는 큰 의미가 없습니다.",
+  "ppRosu.failed": "실패했습니다: {error}"
 }

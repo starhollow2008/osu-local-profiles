@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './english.ts';
-import { countingNoteText, reconcileSectionOrder } from '../web/js/sections.js';
+import { countingNoteText, reconcileSectionOrder, reworkName } from '../web/js/sections.js';
 
 const DEFAULT = ['me', 'recent', 'top_ranks', 'historical', 'beatmaps', 'medals'];
 
@@ -113,4 +113,14 @@ test('a profile from before 1.31.0 keeps the order it showed, however it was sav
     assert.deepEqual(reconcileSectionOrder(saved, DEFAULT_110, RETIRED), written, `${saved}: written down as shown`);
     assert.deepEqual(reconcileSectionOrder(written, DEFAULT_131, RETIRED), written, `${saved}: shown the same today`);
   }
+});
+
+// A rosu-pp rework (#66): named by the month it went live, and said as an older formula, not the player's own code.
+test('a rosu-pp rework is named by its month and said as itself', () => {
+  assert.equal(reworkName('rosu-pp 2019-02'), 'February 2019');
+  assert.equal(reworkName('2026-07'), 'July 2026');
+  const text = countingNoteText({ ppSource: 'rosu-pp 2019-02' });
+  assert.match(text, /rosu-pp's February 2019 rework, not by an osu! release/);
+  assert.match(text, /not comparable with a real osu! account/);
+  assert.ok(countingNoteText({ ppSource: 'source 325c8f5' }).includes('your own osu! source (325c8f5)'));
 });

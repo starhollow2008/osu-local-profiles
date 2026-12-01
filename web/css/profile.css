@@ -4381,6 +4381,45 @@ html.sticky-section-tabs {
   color-scheme: dark;
 }
 
+/* Settings -> Calculator: rosu-pp's reworks (#66). */
+.pp-rosu {
+  margin-top: 14px;
+}
+
+.pp-rosu select {
+  flex: 1;
+  min-width: 0;
+  background-color: hsl(var(--hsl-b6));
+  color: hsl(var(--hsl-c1));
+  border: 1px solid hsl(var(--hsl-b3));
+  border-radius: var(--radius-base);
+  padding: 6px 8px;
+  font: inherit;
+  color-scheme: dark;
+}
+
+.pp-rosu__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.pp-rosu__actions a {
+  color: hsl(var(--hsl-l2));
+}
+
+.pp-rosu__actions button {
+  padding: 6px 12px;
+  border-radius: var(--radius-base);
+  background-color: hsl(var(--hsl-b3));
+}
+
+.pp-rosu__actions button:hover:not(:disabled) {
+  background-color: hsl(var(--hsl-b2));
+}
+
 /* Settings -> Calculator: the builds kept (#54), as Removed scores lists its rows. */
 .pp-source__builds {
   margin-top: 14px;

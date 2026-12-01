@@ -895,6 +895,23 @@ lists, in its order, kept whole per profile in `mapped_beatmapsets` with their d
 `beatmapset_details`, as favourites' are. Asked for only once an import has ticked Mapped beatmaps,
 then at most daily at a launch or a switch, as rank events are.
 
+### rosu-pp's reworks: built by the player, never shipped
+
+Settings -> Calculator can price osu!standard with rosu-pp's reworks from 2014 to 2026 (#66). The
+wrapper is `tools/RosuCalculator/`, by cooperative3035; a package carries its three source files and
+nothing else, and `RosuHelper.Build` has cargo build it into `data/rosu-pp/`, fetching rosu-pp, its
+older versions and the July 2026 fork then. It runs as one process, one score per tab-separated line
+(`RosuProcess`), since a process per score made a recalculation take minutes.
+
+It is not a second calculator beside osu!'s. osu!'s own code still reads the replay, mods and
+judgements, and `Program.Respond` hands only osu!standard's numbers to the rework, for its pp and
+stars; a mod its legacy bits can't carry is refused. Taiko, catch and mania are priced by osu! as
+ever, so a score's `pp_version` is the rework's label or osu!'s release by ruleset
+(`OfficialCalculator.VersionFor`), and "outdated" compares each against what prices its own ruleset
+(`Recompute.PricedByOtherSql`). A build from an older wrapper (`RosuHelper.Stamp`) is refused until
+built again. In use, it is config.json's `ppSource` as `rosu-pp:2019-02`, and a launch without its
+build prices nothing.
+
 ### Stop
 
 Import scores, Settings' Recalculate every score and Import from osu! each have a Stop (#56,

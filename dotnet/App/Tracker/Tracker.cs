@@ -658,7 +658,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         {
             if (recalculation is not null) return Task.FromException<RecomputeResult>(new InvalidOperationException("scores are already being recalculated"));
             var batches = outdatedOnly
-                ? current.Version is null ? [] : Recompute.Batches(db, current.Version)
+                ? current.Version is null ? [] : Recompute.Batches(db, current.Version, current.OtherModesVersion)
                 : Recompute.Batches(db, null);
             var total = batches.Sum(b => b.Ids.Count);
             async Task<RecomputeResult> Run()
@@ -701,8 +701,8 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
     /// <summary>A new osu! release: reprice what an older one priced, once per release.</summary>
     public async Task<(string Release, RecomputeResult Result)?> RecalculateAfterUpdate()
     {
-        if (calculator?.Version is not { } release || Recompute.RecalculatedFor(db) == release) return null;
-        if (Recompute.Batches(db, release).Count == 0)
+        if (calculator?.RecalculationKey is not { } release || Recompute.RecalculatedFor(db) == release) return null;
+        if (Recompute.Batches(db, calculator.Version, calculator.OtherModesVersion).Count == 0)
         {
             Recompute.MarkRecalculatedFor(db, release);
             return null;
@@ -825,7 +825,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         });
         onSwapped?.Invoke();
         var result = await Recalculate(false);
-        if (next.Version is { } version) Recompute.MarkRecalculatedFor(db, version);
+        if (next.RecalculationKey is { } version) Recompute.MarkRecalculatedFor(db, version);
         return result;
     }
 

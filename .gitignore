@@ -24,3 +24,6 @@ tools/launcher/*.syso
 # .NET build output for the C# port (docs/csharp-port.md)
 dotnet/**/bin/
 dotnet/**/obj/
+
+# A rosu-pp build (dotnet/App/Calc/RosuHelper.cs), made in the player's data folder, never here.
+tools/RosuCalculator/target/

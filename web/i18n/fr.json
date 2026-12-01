@@ -1123,5 +1123,20 @@
   "heading.guestBeatmaps": "Participation aux beatmaps",
   "heading.pendingBeatmaps": "Beatmaps en attente",
   "heading.graveyardBeatmaps": "Beatmaps dans le cimetière",
-  "heading.nominatedBeatmaps": "Beatmaps classées nominées"
+  "heading.nominatedBeatmaps": "Beatmaps classées nominées",
+  "ppRosu.title": "Reworks de rosu-pp",
+  "ppRosu.hint": "Les pp d'osu!standard tels que chaque rework de 2014 à 2026 les calculait, avec rosu-pp. Compilé sur cet ordinateur avec Rust. Taiko, catch et mania gardent les pp d'osu!.",
+  "ppRosu.rework": "Rework",
+  "ppRosu.use": "Utiliser",
+  "ppRosu.inUseShort": "Utilisé",
+  "ppRosu.getRust": "Obtenir Rust",
+  "ppRosu.build": "Compiler rosu-pp",
+  "ppRosu.buildAgain": "Compiler à nouveau",
+  "ppRosu.building": "Compilation de rosu-pp. La première compilation le télécharge et prend quelques minutes.",
+  "ppRosu.needsRust": "Le compiler nécessite Rust, qui n'est pas installé.",
+  "ppRosu.outdated": "Compilé par une version antérieure de l'application. Compilez-le à nouveau.",
+  "ppRosu.inUse": "Les pp d'osu!standard sont calculés par le rework de rosu-pp de {rework}, et ceux des autres modes par le calculateur d'osu!.",
+  "note.rework": "Les pp d'osu!standard sont calculés par le rework de rosu-pp de {rework}, pas par une version d'osu!.",
+  "rank.fromRework": "Le rang les compare aux pp actuels : tant que les pp d'osu!standard viennent d'un rework, il veut peu dire.",
+  "ppRosu.failed": "Ça n'a pas marché : {error}"
 }

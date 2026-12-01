@@ -108,6 +108,16 @@ the whole assembly graph (NUnit, Sentry, OpenTabletDriver and others) and removi
 the app starting. Sentry is present but inert: nothing calls `SentrySdk.Init`, so no telemetry is
 collected or sent.
 
+## Built on a player's machine, never shipped
+
+Settings -> Calculator can build `tools/RosuCalculator/` on a player's own machine, where cargo fetches
+these then. None of them is distributed with this app, in source or built.
+
+| Component | Source | License |
+| --------- | ------ | ------- |
+| rosu-pp and rosu-pp-older, by MaxOhn | crates.io, and https://github.com/MaxOhn/rosu-pp-older | MIT |
+| rosu-pp's July 2026 rework, `third_party/rosu-pp-202607` | https://github.com/wassuemir/osu-pp-calculator | MIT (that folder's own license; the rest of that repository is not open source and is not used) |
+
 ## What this project does not do
 
 - It never logs in to osu! and uses **no API credentials**.

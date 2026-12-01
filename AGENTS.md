@@ -116,7 +116,7 @@ Run both before every commit:
 scripts that check the app use its own code through `--dev` commands (`scripts/dev-app.mjs`,
 `dotnet/App/DevCommands.cs`).
 
-## pp: osu!'s own calculator only
+## pp: osu!'s own calculator, unless the player builds another
 
 `tools/PpCalculator/` wraps the `ppy.osu.Game.Rulesets.*` NuGet packages. The app references
 it and calls it in-process with its JSON requests (`dotnet/App/Calc/Official.cs`); built alone,
@@ -128,11 +128,15 @@ it is the separate helper the app is checked against.
   same: a replay built from its numbers (`BuiltReplays` in `ScoreEntry.cs`, `data/replays/`), priced and
   repriced here offline, never osu!'s pp re-fetched (roadmap 5.64). Built replays are never
   offered for download.
-- No fallback calculator (`rosu-pp` was removed). No calculator means store no pp and say so.
-- The only other calculator is the same helper built from the player's osu! source
-  (`dotnet/App/Calc/SourceHelper.cs`, roadmap 5.70), a separate process. It prices the whole app, every score is
-  recalculated on a switch either way, and it never runs beside the release or stands in for it
-  when it fails.
+- No fallback calculator. No calculator means store no pp and say so.
+- The only other calculators are ones the player builds on their own machine, never shipped: the
+  same helper built from their osu! source (`dotnet/App/Calc/SourceHelper.cs`, roadmap 5.70), and
+  rosu-pp's osu!standard reworks from 2014 to 2026 (`dotnet/App/Calc/RosuHelper.cs`,
+  `tools/RosuCalculator/`, #66), which cargo fetches when they are built. Either prices the whole app,
+  every score is recalculated on a switch, and it never stands in for the release when it fails.
+  A rework prices osu!standard alone, through osu!'s own code (`Program.Respond`'s `rework`); taiko,
+  catch and mania keep osu!'s pp, each score labelled by what priced it. A package never carries
+  rosu-pp, built or not, only the wrapper's source.
 - A package's app must answer every `scripts/pp-parity.mjs` request as the full helper does,
   or the build fails. Trimmed builds (partially trimmed, extra natives pruned) only through
   `buildCheckedApp`, which ships the trimmed app only when it answers every pp and API parity

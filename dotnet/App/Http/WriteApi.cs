@@ -193,6 +193,13 @@ internal static partial class Server
                 await Json(context, service.State());
                 return;
             }
+            // rosu-pp's reworks (#66), built on this computer.
+            if (IsTrue(body, "buildRosu"))
+            {
+                _ = service.BuildRosu();
+                await Json(context, service.State());
+                return;
+            }
             if (Js.IsString(Js.Get(body, "forget"), out var forget))
             {
                 service.Forget(forget);

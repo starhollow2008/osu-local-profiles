@@ -152,8 +152,8 @@ internal static class Startup
         UploadedReplays.Prune(db, dataDir);
 
         var official = tracker.Calculator;
-        var outdated = official?.Version is { } release ? Recompute.Batches(db, release) : [];
-        if (outdated.Count > 0 && Recompute.RecalculatedFor(db) != official?.Version)
+        var outdated = official?.Version is { } release ? Recompute.Batches(db, release, official.OtherModesVersion) : [];
+        if (outdated.Count > 0 && Recompute.RecalculatedFor(db) != official?.RecalculationKey)
         {
             Console.WriteLine($"\n  pp: osu! {official?.Version} is new here -- recalculating {outdated.Sum(b => b.Ids.Count)} score(s) priced by an older release");
         }

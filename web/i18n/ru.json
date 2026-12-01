@@ -1123,5 +1123,20 @@
   "heading.guestBeatmaps": "С гостевым участием",
   "heading.pendingBeatmaps": "На рассмотрении",
   "heading.graveyardBeatmaps": "Заброшенные",
-  "heading.nominatedBeatmaps": "Номинированные рейтинговые"
+  "heading.nominatedBeatmaps": "Номинированные рейтинговые",
+  "ppRosu.title": "Реворки rosu-pp",
+  "ppRosu.hint": "pp в osu!standard так, как их считал каждый реворк с 2014 по 2026 год, из rosu-pp. Собирается на этом компьютере с помощью Rust. Taiko, catch и mania сохраняют pp osu!.",
+  "ppRosu.rework": "Реворк",
+  "ppRosu.use": "Использовать",
+  "ppRosu.inUseShort": "Используется",
+  "ppRosu.getRust": "Установить Rust",
+  "ppRosu.build": "Собрать rosu-pp",
+  "ppRosu.buildAgain": "Собрать заново",
+  "ppRosu.building": "Сборка rosu-pp. Первая сборка скачивает его и занимает несколько минут.",
+  "ppRosu.needsRust": "Для сборки нужен Rust, но он не установлен.",
+  "ppRosu.outdated": "Собрано более ранней версией приложения. Соберите заново.",
+  "ppRosu.inUse": "pp в osu!standard считает реворк rosu-pp от {rework}, а в остальных режимах — собственный калькулятор osu!.",
+  "note.rework": "pp в osu!standard считает реворк rosu-pp от {rework}, а не выпуск osu!.",
+  "rank.fromRework": "Ранг сравнивает их с сегодняшними pp, поэтому, пока pp в osu!standard берутся из реворка, он мало что значит.",
+  "ppRosu.failed": "Не получилось: {error}"
 }

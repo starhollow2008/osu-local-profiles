@@ -25,7 +25,13 @@ internal sealed record PpSourceBuild(string Name, string Version, string Source,
 /// by an earlier version of this app, whose helper code can't answer everything this one asks.
 /// </summary>
 internal sealed record PpSourceView(string Source, string? Version, PpSourceBuilding? Building, string? Error, string? Now, bool Outdated,
-    List<PpSourceBuild> Builds);
+    List<PpSourceBuild> Builds, PpSourceRosu Rosu);
+
+/// <summary>
+/// rosu-pp's reworks (#66), as Settings offers them: whether Rust's cargo is here to build them,
+/// whether they are built, from an older wrapper than this app's, and which reworks there are.
+/// </summary>
+internal sealed record PpSourceRosu(bool Cargo, bool Built, bool Outdated, double? BuiltAt, string[] Reworks);
 
 /// <summary>What the switch needs from the tracker, so the tests can stand in for it.</summary>
 internal sealed record PpSourceTracker(
@@ -93,6 +99,8 @@ internal sealed class PpSource
     public static async Task<(OfficialCalculator? Calculator, string? Problem)> StartupCalculator(string source, string dataDir)
     {
         if (source.Length == 0) return OfficialCalculator.Create();
+        // A rosu-pp rework (#66): its build, or no calculator at all, never osu!'s alone in its place.
+        if (RosuHelper.Rework(source) is { } rework) return OfficialCalculator.CreateRework(rework, dataDir);
         var helper = SourceHelper.Read(dataDir);
         if (helper is null || !SourceHelper.SameFolder(helper.Source, source))
         {
@@ -113,12 +121,16 @@ internal sealed class PpSource
     /// <see cref="State"/>, what the source folder would be labelled now, which asks git, and whether
     /// its helper was built from older helper code than this app's.
     /// </summary>
+    /// <summary>This app's rosu-pp wrapper (tools/RosuCalculator), beside the helper code it builds from source.</summary>
+    private string RosuSource => NodePath.Join(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(program)))!, "RosuCalculator");
+
     public PpSourceView View()
     {
         var now = State();
         string? current = null;
         var outdated = false;
-        if (now.Source.Length > 0)
+        var reworking = RosuHelper.Rework(now.Source) is not null;
+        if (now.Source.Length > 0 && !reworking)
         {
             outdated = SourceHelper.Read(dataDir) is { } helper && SourceHelper.SameFolder(helper.Source, now.Source)
                 && SourceHelper.Outdated(helper, SourceHelper.ProgramStamp(program));
@@ -132,18 +144,23 @@ internal sealed class PpSource
             }
         }
         var stamp = SourceHelper.ProgramStamp(program);
-        var inUse = now.Source.Length > 0 ? SourceHelper.Read(dataDir) : null;
+        var inUse = now.Source.Length > 0 && !reworking ? SourceHelper.Read(dataDir) : null;
         var builds = SourceHelper.Builds(dataDir).Select(b => new PpSourceBuild(
             Path.GetFileName(b.Dir), b.Version, b.Source, b.BuiltAt,
             inUse is not null && SourceHelper.SameFolder(inUse.Dir, b.Dir) && now.Version == b.Version,
             SourceHelper.Outdated(b, stamp))).ToList();
-        return new PpSourceView(now.Source, now.Version, now.Building, now.Error, current, outdated, builds);
+        var built = RosuHelper.Built(dataDir);
+        var rosu = new PpSourceRosu(RosuHelper.CargoFound(), built is not null, RosuHelper.Outdated(dataDir, RosuSource),
+            built?.BuiltAt, RosuHelper.Reworks);
+        return new PpSourceView(now.Source, now.Version, now.Building, now.Error, current, outdated, builds, rosu);
     }
 
     private void OnChanged() => Changed?.Invoke(State());
 
     private PpSourceState Fail(string message)
     {
+        // On the console too: the page may be closed, or show it where nobody is looking.
+        Console.WriteLine($"\n  pp calculator: {message}\n");
         lock (gate)
         {
             error = message;
@@ -221,6 +238,8 @@ internal sealed class PpSource
     /// </summary>
     public Task<PpSourceState> Use(string source) => Exclusive(async () =>
     {
+        if (RosuHelper.Rework(source) is { } rework) return await SwitchToRework(rework);
+        if (source.StartsWith(RosuHelper.Prefix, StringComparison.Ordinal)) return Fail("there is no such rework");
         if (SourceHelper.CheckOsuSource(source) is { } problem) return Fail(problem);
         string version;
         try
@@ -284,6 +303,54 @@ internal sealed class PpSource
             return Fail($"it built, but the calculator from your osu! source ({helper.Version}) would not start");
         }
         return await SwitchTo(calculator, source, helper);
+    });
+
+    /// <summary>
+    /// A rosu-pp rework (#66), from the build on this computer: osu!standard priced by it, the rest by
+    /// osu!. Refused when it isn't built, or was built from an older wrapper than this app's.
+    /// </summary>
+    private async Task<PpSourceState> SwitchToRework(string rework)
+    {
+        if (RosuHelper.Built(dataDir) is null) return Fail("build rosu-pp first");
+        if (RosuHelper.Outdated(dataDir, RosuSource)) return Fail("rosu-pp was built by an earlier version of this app; build it again");
+        var (calculator, problem) = OfficialCalculator.CreateRework(rework, dataDir);
+        if (calculator is null) return Fail(problem ?? "the rosu-pp calculator would not start");
+        return await SwitchTo(calculator, RosuHelper.Prefix + rework);
+    }
+
+    /// <summary>
+    /// Build rosu-pp's reworks on this computer (#66), with Rust's cargo, which fetches rosu-pp then.
+    /// Switches to nothing: a rework is chosen once it is built. Runs up to its first wait before
+    /// returning, as a build from source does.
+    /// </summary>
+    public Task<PpSourceState> BuildRosu() => Exclusive(async () =>
+    {
+        lock (gate)
+        {
+            building = new PpSourceBuilding("rosu-pp", "");
+            error = null;
+        }
+        OnChanged();
+        long last = 0;
+        try
+        {
+            await RosuHelper.Build(RosuSource, dataDir, line =>
+            {
+                lock (gate) building = new PpSourceBuilding("rosu-pp", line);
+                if (Js.Now() - last > 500)
+                {
+                    last = Js.Now();
+                    OnChanged();
+                }
+            });
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            return Fail(e.Message);
+        }
+        lock (gate) building = null;
+        OnChanged();
+        return State();
     });
 
     /// <summary>A kept build, by its folder's name (#54), or null when there is none of that name.</summary>

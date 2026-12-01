@@ -731,6 +731,11 @@ needs git and the .NET 10 SDK.
 - Each score says what priced it, for example **osu! source 325c8f5**, with `+` and a short code when
   your clone had uncommitted changes. After you change your source, **Rebuild** appears.
 - **Use the release calculator again** switches back and recalculates everything.
+- **rosu-pp reworks**: osu!standard pp as each pp rework from 2014 to 2026 calculated it, from
+  rosu-pp. It needs Rust: **Get Rust** opens its installer's page when it isn't installed. **Build
+  rosu-pp** builds it on this computer, downloading rosu-pp the first time, which takes a few minutes;
+  then pick a rework and press **Use**. Every score is recalculated, as with your own source. Taiko,
+  catch and mania keep osu!'s own pp, and the rank estimate means little while a rework is in use.
 - Every build is kept, under **Built before**: **Use** switches back to one without building it
   again, and the red minus deletes it. A build made by an earlier version of the app can't be used,
   only built again or deleted.

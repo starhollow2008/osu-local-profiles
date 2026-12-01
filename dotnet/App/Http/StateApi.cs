@@ -100,11 +100,11 @@ internal static class StateApi
     /// Scores a different osu! release priced, or one before the release was recorded, that their
     /// replay could price again (outdatedPpCount, outdatedPpSql).
     /// </summary>
-    private static double OutdatedPp(Db.Database db, long profileId, string current) => Convert.ToDouble(db.Scalar($"""
+    private static double OutdatedPp(Db.Database db, long profileId, string current, string? otherModes) => Convert.ToDouble(db.Scalar($"""
         SELECT COUNT(*) AS n FROM scores s
          WHERE s.profile_id = ? AND {Eligibility.VisibleSql()} AND s.replay_path IS NOT NULL AND s.imported_at IS NULL
-           AND s.pp IS NOT NULL AND (s.pp_version IS NULL OR s.pp_version <> ?)
-        """, profileId, current));
+           AND s.pp IS NOT NULL AND {Tracker.Recompute.PricedByOtherSql}
+        """, profileId, current, otherModes ?? current));
 
     private static double Count(Db.Database db, string sql, params object?[] args) => Convert.ToDouble(db.Scalar(sql, args));
 
@@ -171,7 +171,7 @@ internal static class StateApi
                 recalculating = tracker?.IsRecalculating ?? false,
                 // Settings' Recalculate every score, which Stop can end (#56); not a switch of calculator.
                 recalculationStoppable = tracker?.RecalculationStop.Running ?? false,
-                outdated = opts.CalculatorVersion is { } current ? OutdatedPp(db, profileId, current) : 0,
+                outdated = opts.CalculatorVersion is { } current ? OutdatedPp(db, profileId, current, tracker?.Calculator?.OtherModesVersion) : 0,
                 // Options -> pp calculator: the mods it shows dimmed, by ruleset.
                 noPp = PpCalculation.NoPp,
             },

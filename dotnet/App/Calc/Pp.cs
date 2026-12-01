@@ -256,7 +256,7 @@ internal static class Pp
         }
         if (result?.Pp is not { } pp) return null;
         return new PpResult(pp, result.StandardisedScore, result.LegacyTotalScore ?? result.ClassicScore, result.Stars,
-            result.MaxCombo, result.Accuracy, result.Rank, result.IsLegacy, result.Stripped, result.Breakdown, official.Version);
+            result.MaxCombo, result.Accuracy, result.Rank, result.IsLegacy, result.Stripped, result.Breakdown, official.VersionFor(result.Reworked));
     }
 
     /// <summary>
