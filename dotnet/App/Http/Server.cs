@@ -513,6 +513,12 @@ internal static partial class Server
             return;
         }
 
+        if (pathname == "/api/stop" && method == "POST")
+        {
+            await PostStop(context, opts);
+            return;
+        }
+
         if (pathname == "/api/custom-font" && method == "PUT")
         {
             await PutCustomFont(context, opts);

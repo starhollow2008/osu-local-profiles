@@ -4,3 +4,5 @@ export function audioTime(seconds: number, duration: number): string;
 export const MAX_PP_DECIMALS: number;
 export function setPpDecimals(n: unknown): void;
 export function fmtPp(n: number | null | undefined): string;
+
+export function fmtPpChange(n: number | null | undefined): string;

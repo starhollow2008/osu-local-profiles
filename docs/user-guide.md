@@ -223,7 +223,8 @@ one.
 
 Under *Import from osu!*: type a username, user id or profile link, press **Look up**, tick what to
 copy, and press **Import**. A bar shows how far it has got. You can close Profiles while it runs:
-the import keeps going, and its bar moves to the top right of the page.
+the import keeps going, and its bar moves to the top right of the page. **Stop** ends it after the
+part in hand, and keeps what was already copied.
 
 | What | Ticked to begin with |
 | ---- | -------------------- |
@@ -314,8 +315,14 @@ Every score row has a **⋯** menu.
 - **Remove from profile** takes the score out of every section and every total: pp, play count,
   ranked score, level, the charts and Most Played.
 
+**Select**, on the page of every score, puts a tick box beside each row: tick several, or **Select
+all shown**, then **Pin**, **Unpin** or **Remove** them at once.
+
+A new score's notice says how much it moved your total pp, and so does removing a score or putting
+one back.
+
 Removing never deletes anything. Removed scores can be put back from **Options -> Settings ->
-Removed scores**. (If the row were deleted, the replay still in osu!'s folder would be imported again
+Removed scores**, one at a time or several with their tick boxes and **Put back selected**. (If the row were deleted, the replay still in osu!'s folder would be imported again
 next time, as a new play.)
 
 To delete one for good, press the **red minus** beside it in Removed scores, or **Delete all
@@ -558,6 +565,9 @@ when you played, check what would be imported, then confirm.
   counted quits and retries, and offline attempts. Each kind is its own tick box with its count.
 - A play on a beatmap you no longer have is skipped, and the check says how many.
 
+While it runs, **Import** becomes **Stop**, which ends it after the play in hand. The plays it
+already brought in stay.
+
 Only reach back as far as the session you actually played with this playstyle, or you'll pull in
 plays from your normal one. It never runs by itself unless you turn on [Import plays set while the
 app was closed](#import-plays-set-while-the-app-was-closed).
@@ -681,7 +691,12 @@ with **Share** uses Nunito.
 Says which osu! release's calculator prices your scores. After osu! reworks pp, a new version of this
 app ships the new calculator, and **the first launch after updating recalculates every score** the old
 one priced, in every profile, in the background. A score whose replay has been deleted keeps its old
-pp. **Recalculate every score** does the whole thing on demand.
+pp. **Recalculate every score** does the whole thing on demand, with its progress in the top right
+corner. While it runs, the button becomes **Stop**: the scores it hasn't reached keep the pp they had.
+
+**Options -> pp calculator** prices a play on any beatmap you have. Under the result, **Net pp gain**
+says what it would add to your total pp in that mode, weighted against your scores as a tracked play
+would be.
 
 #### pp from your own osu! source
 

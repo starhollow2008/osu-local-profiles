@@ -12,6 +12,7 @@ import {
   escapeHtml,
   fmt,
   fmtPp,
+  fmtPpChange,
   MAX_PP_DECIMALS,
   pct,
   playTimeStrings,
@@ -1253,7 +1254,20 @@ bindScoreList({
   },
   getConfig: () => app.config,
   openScore: (id) => void openScoreCard(id),
+  applyToScores: async (action, ids) => {
+    try {
+      const d = await scoreAction({ action, ids });
+      const n = { n: fmt(ids.length) };
+      const said = { pin: t('bulk.pinned', n), unpin: t('bulk.unpinned', n), hide: t('bulk.removed', n) }[action];
+      toast(withTotalChange(said, d));
+    } catch (err) {
+      toast(err.message);
+    }
+    await Promise.all([loadProfile(), loadState()]);
+  },
 });
+// A shared copy changes nothing.
+if (isStatic) $('scoreListSelectBtn').hidden = true;
 if (isStatic) {
   $('viewTabs').hidden = true;
   $('allScoresLink').hidden = true;
@@ -1358,6 +1372,8 @@ function renderIndexing(state) {
  * which sends how far it has got as `importing`.
  */
 let importState = null;
+/** Stop pressed on the import under way, so the button waits for it to end. */
+let backfillStopping = false;
 
 const importRunning = () => importState?.active === true;
 
@@ -1393,6 +1409,7 @@ function renderImporting(state) {
   $('importNotice').title = text;
 
   if (running !== wasRunning) {
+    backfillStopping = false;
     renderBackfillButtons();
     // A tall dialog scrolls: keep the bar and the buttons under it in view.
     if (running && !$('backfillModal').hidden) $('backfillConfirm').scrollIntoView({ block: 'nearest' });
@@ -1400,6 +1417,31 @@ function renderImporting(state) {
 }
 
 $('importNotice').onclick = () => openBackfill();
+
+/**
+ * Stop a long job (#56): `import`, `recalculation` or `osu-import`. It ends after the play or
+ * score in hand and keeps what it did; how it ended arrives the way it always does.
+ */
+async function stopJob(what, button) {
+  if (button) button.disabled = true;
+  try {
+    await postJson('/api/stop', { what }, 'stop failed');
+  } catch (err) {
+    toast(err.message);
+    if (button) button.disabled = false;
+  }
+}
+
+/* Every score being recalculated, in the corner, from the `recompute-progress` it sends. */
+function renderRecalcNotice(progress) {
+  const running = progress !== null && progress.percent < 100;
+  $('recalcNotice').hidden = !running;
+  if (!running) return;
+  $('recalcDetail').textContent = `${progress.percent}%`;
+  $('recalcFill').style.setProperty('--fill', `${progress.percent}%`);
+}
+
+$('recalcNotice').onclick = () => openSettings('calculator');
 
 /*
  * Profiles -> Import from osu! while it runs: a bar in its section, and in the cover's corner once
@@ -2794,7 +2836,9 @@ function renderImportNote() {
     notes.push(t('import.medals'));
   }
   $('importNote').textContent = notes.join(' ');
-  $('importGo').disabled = osuImportRunning() || !Object.values(choices).some(Boolean);
+  // While it runs, the button stops it (#56).
+  $('importGo').textContent = osuImportRunning() ? t('common.stop') : t('importGo');
+  $('importGo').disabled = osuImportRunning() ? false : !Object.values(choices).some(Boolean);
 }
 
 const joinList = (items) =>
@@ -2883,6 +2927,10 @@ $('importLookup').onclick = async () => {
 };
 
 $('importGo').onclick = async () => {
+  if (osuImportRunning()) {
+    void stopJob('osu-import', $('importGo'));
+    return;
+  }
   const query = importUser ? String(importUser.id) : $('importQuery').value.trim();
   if (!query) {
     importHint(t('import.needAccount'), true);
@@ -2890,7 +2938,6 @@ $('importGo').onclick = async () => {
   }
   const choices = importChoices();
 
-  $('importGo').disabled = true;
   // The bar under it says how far it has got; this says how long to expect.
   const slow = choices.favorites || choices.bestPerformances || choices.pinnedScores || choices.firstPlaces;
   importHint(slow ? t('import.slow') : ' ');
@@ -2904,7 +2951,8 @@ $('importGo').onclick = async () => {
     if (choices.medals) forgetAnnouncedMedals();
     await Promise.all([loadState(), loadProfile()]);
     renderAbout();
-    const what = d.done.length ? `Imported ${joinList(d.done)} from ${d.user.username}` : `Linked to ${d.user.username}`;
+    const copied = d.done.length ? `Imported ${joinList(d.done)} from ${d.user.username}` : `Linked to ${d.user.username}`;
+    const what = d.stopped ? `${t('common.stopped')} ${copied}` : copied;
     if (d.failures.length) {
       importHint(`${what}, but ${d.failures.join('; ')}`, true);
       return;
@@ -3178,6 +3226,7 @@ const emptyList = (message) => `<div class="setting__hint">${escapeHtml(message)
 
 async function renderRemovedScores() {
   $('removedCount').textContent = fmt(hiddenScoreCount);
+  $('removedRestorePicked').hidden = true;
   renderSettingsNav();
   $('removedDeleteAll').hidden = hiddenScoreCount === 0;
   if (hiddenScoreCount === 0) {
@@ -3211,6 +3260,7 @@ async function renderRemovedScores() {
           : `${escapeHtml(h.grade)} &middot; ${pct(h.accuracy)} &middot;
               ${escapeHtml(h.modsLabel)}${h.pp != null ? ` &middot; ${fmtPp(h.pp)}pp` : ''}`;
         return `<div class="removed-row">
+          <input type="checkbox" data-pick="${ids}" data-kind="${incomplete ? 'incomplete' : 'score'}" aria-label="${escapeHtml(t('scoreList.selectScore'))}">
           <div class="removed-row__detail">
             <div class="u-ellipsis">${escapeHtml(original(h.title, h.titleOriginal))}${
               h.version ? ` <span class="removed-row__version">[${escapeHtml(h.version)}]</span>` : ''
@@ -3295,6 +3345,36 @@ const removedTarget = (button, ids) => {
   return button.dataset.kind === 'incomplete' ? { kind: 'incomplete', ids: list } : { id: list[0] };
 };
 
+/** Removed scores ticked (#59): Put back selected shows once there are any. */
+function pickedRemoved() {
+  return [...$('removedList').querySelectorAll('input[data-pick]:checked')];
+}
+
+$('removedList').addEventListener('change', () => {
+  $('removedRestorePicked').hidden = pickedRemoved().length === 0;
+});
+
+$('removedRestorePicked').onclick = async () => {
+  const boxes = pickedRemoved();
+  const ids = (kind) => boxes.filter((b) => b.dataset.kind === kind).flatMap((b) => b.dataset.pick.split(',').map(Number));
+  const scores = ids('score');
+  const plays = ids('incomplete');
+  $('removedRestorePicked').disabled = true;
+  try {
+    // Scores and unfinished plays are put back each their own way, and only scores move the pp.
+    const d = scores.length > 0 ? await scoreAction({ action: 'restore', ids: scores }) : null;
+    if (plays.length > 0) await scoreAction({ action: 'restore', kind: 'incomplete', ids: plays });
+    toast(withTotalChange(t('bulk.restored', { n: fmt(boxes.length) }), d));
+    await Promise.all([loadState(), loadProfile()]);
+    await renderRemovedScores();
+  } catch (err) {
+    settingsHint(err.message, true);
+  } finally {
+    $('removedRestorePicked').disabled = false;
+    $('removedRestorePicked').hidden = pickedRemoved().length === 0;
+  }
+};
+
 $('removedList').onclick = async (e) => {
   const doomed = e.target.closest('[data-delete]');
   if (doomed) {
@@ -3307,8 +3387,8 @@ $('removedList').onclick = async (e) => {
   if (!button) return;
   button.disabled = true;
   try {
-    await scoreAction({ action: 'restore', ...removedTarget(button, button.dataset.restore) });
-    toast(button.dataset.kind === 'incomplete' ? 'Play put back' : 'Score put back');
+    const d = await scoreAction({ action: 'restore', ...removedTarget(button, button.dataset.restore) });
+    toast(withTotalChange(button.dataset.kind === 'incomplete' ? 'Play put back' : 'Score put back', d));
     await Promise.all([loadState(), loadProfile()]);
     await renderRemovedScores();
   } catch (err) {
@@ -3858,6 +3938,16 @@ document.addEventListener('click', (e) => {
 
 const scoreAction = (payload) => postJson('/api/scores', payload);
 
+/**
+ * A toast with what a removal or a restore did to the total pp (#62): said when the scores were all
+ * in one ruleset and it moved, since one ruleset's pp means nothing beside another's.
+ */
+function withTotalChange(message, d) {
+  const changes = Object.values(d?.ppChange ?? {});
+  const change = changes.length === 1 ? fmtPpChange(changes[0]) : '';
+  return change ? `${message} (${t('live.totalChange', { change })})` : message;
+}
+
 function closePlayMenu() {
   $('playMenu').hidden = true;
   $('playMenu').dataset.id = '';
@@ -4020,8 +4110,8 @@ $('playMenu').onclick = async (e) => {
       next.splice(to, 0, ...next.splice(from, 1));
       await scoreAction({ action: 'reorder', ids: next });
     } else {
-      await scoreAction({ action: act, id });
-      if (act === 'hide') toast(t('play.removed'));
+      const d = await scoreAction({ action: act, id });
+      if (act === 'hide') toast(withTotalChange(t('play.removed'), d));
       if (act === 'pin') toast(t('play.pinned'));
     }
     // A removed score has no details left to show; a pinned one's card has to say so.
@@ -4208,7 +4298,10 @@ function renderPpCalculator() {
     () => t('recompute.outdatedMany', outdated),
   );
   $('ppCalculatorAll').hidden = !v;
-  $('ppRecalculate').disabled = recomputing || ppCalculator.recalculating === true;
+  // A recalculation of every score started here can be stopped (#56); a switch of calculator cannot.
+  const stoppable = ppCalculator.recalculationStoppable === true;
+  $('ppRecalculate').textContent = stoppable ? t('common.stop') : t('ppRecalculate');
+  $('ppRecalculate').disabled = !stoppable && (recomputing || ppCalculator.recalculating === true);
   renderPpSource();
 }
 
@@ -4311,6 +4404,10 @@ $('ppSourceUse').onclick = () =>
 $('ppSourceRelease').onclick = () => switchPpSource($('ppSourceRelease'), '', t('ppSource.confirmRelease'));
 
 $('ppRecalculate').onclick = () => {
+  if (ppCalculator.recalculationStoppable === true) {
+    void stopJob('recalculation', $('ppRecalculate'));
+    return;
+  }
   closeSettings();
   void runRecompute(true);
 };
@@ -4341,6 +4438,7 @@ function recomputeDone(d) {
  */
 async function runRecompute(all = false) {
   recomputing = true;
+  if (all) ppCalculator = { ...ppCalculator, recalculationStoppable: true };
   toast(t('recompute.running'));
   try {
     const d = await postJson('/api/recompute', { confirm: true, all }, 'recompute failed');
@@ -4715,11 +4813,13 @@ function renderBackfillButtons() {
   const busy = running || backfillChecking || backfillFilesImporting;
   const ticked = tickedSources();
   const total = ticked === null ? null : ticked.reduce((sum, box) => sum + Number(box.dataset.count), 0);
+  // While an import runs, from a range or from files, the button stops it (#56).
+  const stoppable = running || backfillFilesImporting;
   $('backfillCheck').disabled = busy;
-  $('backfillConfirm').disabled = busy || total === 0;
+  $('backfillConfirm').disabled = stoppable ? backfillStopping : busy || total === 0;
   $('backfillChooseFiles').disabled = backfillFilesImporting;
-  $('backfillConfirm').textContent = running
-    ? t('backfill.importing')
+  $('backfillConfirm').textContent = stoppable
+    ? t('common.stop')
     : total > 0
       ? t('backfill.importN', { n: fmt(total) })
       : t('backfill.import');
@@ -5008,6 +5108,12 @@ $('backfillCheck').onclick = async () => {
  * event, so a page reloaded meanwhile hears it too.
  */
 $('backfillConfirm').onclick = async () => {
+  if (importRunning() || backfillFilesImporting) {
+    backfillStopping = true;
+    renderBackfillButtons();
+    if (importRunning()) void stopJob('import');
+    return;
+  }
   const problem = rangeProblem();
   if (problem) {
     resetBackfillPreview(problem);
@@ -5055,9 +5161,12 @@ async function importReplayFiles(files) {
   }
 
   backfillFilesImporting = true;
+  backfillStopping = false;
   renderBackfillButtons();
   try {
     for (const [i, file] of replays.entries()) {
+      // Stop (#56): the files sent so far stay imported.
+      if (backfillStopping) break;
       $('backfillSummary').textContent = t('files.importing', { n: fmt(i + 1), total: fmt(replays.length) });
       const r = await fetch(`/api/replays${backfillApplyFilter() ? '' : '?applyFilter=0'}`, { method: 'POST', body: file });
       const d = await r.json().catch(() => ({}));
@@ -5493,8 +5602,11 @@ on('score', (e) => {
     shownPp == null
       ? ''
       : `${fmtPp(shownPp)}pp${counted ? '' : ` ${t('live.notCounted')}`}`;
+  // What it did to the total, when it moved it (#62).
+  const change = fmtPpChange(s.profilePpChange);
+  const total = change ? t('live.totalChange', { change }) : '';
   toast(
-    `${s.grade} ${pct(s.accuracy)} ${pp} - ${original(s.title, s.titleOriginal)}`.replace(/\s+/g, ' '),
+    `${s.grade} ${pct(s.accuracy)} ${pp} ${total} - ${original(s.title, s.titleOriginal)}`.replace(/\s+/g, ' '),
   );
   if (s.mode === mode) {
     loadProfile();
@@ -5563,6 +5675,7 @@ on('backfill', (e) => {
   const d = JSON.parse(e.data);
   const total = d.imported + (d.unfinished ?? 0) + (d.attempts ?? 0);
   toast(
+    (d.stopped ? `${t('common.stopped')} ` : '') +
     plural(
       total,
       () => t('backfill.importedOne', { n: fmt(total) }),
@@ -5652,14 +5765,7 @@ on('osu-progress', (e) => {
 });
 // A recompute can run for a while on a large profile; report progress rather than looking
 // frozen. The final `recompute` event is handled by whoever started it.
-on('recompute-progress', (e) => {
-  const p = JSON.parse(e.data);
-  if (p.percent < 100) {
-    toast(t('recompute.progress', {
-      percent: p.percent,
-    }));
-  }
-});
+on('recompute-progress', (e) => renderRecalcNotice(JSON.parse(e.data)));
 /*
  * A newer release, found by the daily check while the app has been running. Said once, since
  * the button that appears is easy to miss on a page that has been open for days.
@@ -5692,8 +5798,9 @@ on('pp-source', (e) => {
 });
 on('recompute', (e) => {
   const d = JSON.parse(e.data);
+  renderRecalcNotice(null);
   if (!d.everyProfile) return;
-  toast(recomputeDone(d));
+  toast((d.stopped ? `${t('common.stopped')} ` : '') + recomputeDone(d));
   void Promise.all([loadState(), loadProfile()]);
 });
 

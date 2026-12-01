@@ -268,6 +268,33 @@ public sealed class TrackerTests : IDisposable
         new(h.Db, new BeatmapResolver(h.Db, installs), installs, h.ProfileId, 0, null);
 
     [Fact]
+    public async Task A_stopped_import_writes_nothing_more_and_the_next_one_runs()
+    {
+        var stable = Path.Combine(h.Folder, "osu!");
+        var replays = Path.Combine(stable, "Data", "r");
+        Directory.CreateDirectory(replays);
+        File.WriteAllBytes(Path.Combine(replays, "mine.osr"), ReplayBytes("Tangy", Js.Now() - 60_000));
+        var tracker = Tracker([new OsuInstall("stable", stable, replays, [], null)]);
+
+        // Stop as soon as it says it has begun.
+        void StopAtOnce(ImportState state)
+        {
+            if (state.Active) tracker.ImportStop.Stop();
+        }
+        tracker.Importing += StopAtOnce;
+        var stopped = await tracker.RunBackfill(0);
+        tracker.Importing -= StopAtOnce;
+        Assert.True(stopped.Stopped);
+        Assert.Equal(0, stopped.Imported);
+        Assert.Equal(0L, h.Db.Scalar("SELECT COUNT(*) FROM scores"));
+        Assert.False(tracker.ImportStop.Running);
+
+        var next = await tracker.RunBackfill(0);
+        Assert.False(next.Stopped);
+        Assert.Equal(1, next.Imported);
+    }
+
+    [Fact]
     public async Task An_import_takes_what_is_in_the_folders_once_and_lists_what_it_turned_away()
     {
         var stable = Path.Combine(h.Folder, "osu!");

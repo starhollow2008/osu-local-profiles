@@ -169,6 +169,8 @@ internal static class StateApi
                 // page cannot offer it at all.
                 source = opts.PpSource?.State(),
                 recalculating = tracker?.IsRecalculating ?? false,
+                // Settings' Recalculate every score, which Stop can end (#56); not a switch of calculator.
+                recalculationStoppable = tracker?.RecalculationStop.Running ?? false,
                 outdated = opts.CalculatorVersion is { } current ? OutdatedPp(db, profileId, current) : 0,
                 // Options -> pp calculator: the mods it shows dimmed, by ruleset.
                 noPp = PpCalculation.NoPp,

@@ -3983,14 +3983,16 @@
   font-weight: 600;
 }
 
-.removed-row button {
+.removed-row button,
+#removedRestorePicked {
   flex: none;
   padding: 5px 10px;
   border-radius: var(--radius-base);
   background-color: hsl(var(--hsl-b3));
 }
 
-.removed-row button:hover {
+.removed-row button:hover,
+#removedRestorePicked:hover {
   background-color: hsl(var(--hsl-b2));
 }
 
@@ -4026,6 +4028,7 @@
 .removed-scores__actions {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   margin-top: 8px;
 }
 
@@ -4416,13 +4419,6 @@
   color-scheme: dark;
 }
 
-.setting .field input[type="checkbox"] {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  accent-color: hsl(var(--hsl-h2));
-}
-
 /*
  * A group of choices cannot sit in `.field`'s right-hand column -- there are six of them and
  * the labels are words, not values -- so that field stacks instead.
@@ -4447,13 +4443,6 @@
   gap: 7px;
   padding: 3px 0;
   cursor: pointer;
-}
-
-.checkgroup__item input {
-  flex: none;
-  width: 15px;
-  height: 15px;
-  accent-color: hsl(var(--hsl-h2));
 }
 
 /* A setting whose enabling toggle is off: still readable, visibly not in play. */
@@ -5223,6 +5212,32 @@
 
 .pp-calc__version {
   margin: 10px 0 0;
+  color: hsl(var(--hsl-f1));
+  font-size: var(--fs-normal);
+}
+
+/* What the play would do to the profile's total (#58). */
+.pp-calc__change {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid hsla(var(--hsl-c1), 0.15);
+}
+
+.pp-calc__change-label {
+  font-size: var(--fs-normal-2);
+}
+
+.pp-calc__change-value {
+  font-size: var(--fs-large);
+  font-weight: 700;
+}
+
+.pp-calc__change-value--up {
+  color: hsl(var(--hsl-lime-1));
+}
+
+.pp-calc__change-total {
+  margin: 4px 0 0;
   color: hsl(var(--hsl-f1));
   font-size: var(--fs-normal);
 }
@@ -8998,7 +9013,8 @@ s.bbcode-editor__glyph {
   cursor: pointer;
 }
 
-.score-list__button::after {
+/* Only on a button that opens a menu: Select and its bar's buttons act at once. */
+.score-list__button[aria-haspopup]::after {
   content: "\25BE";
   font-size: 0.8em;
 }
@@ -9130,6 +9146,51 @@ s.bbcode-editor__glyph {
 }
 
 /* The filters in force, each with its own x, and Reset once anything is off its default. */
+/* Select (#59): a box beside each row, and the bar that acts on those ticked. */
+.score-list__button[aria-pressed="true"] {
+  background-color: hsl(var(--hsl-b3));
+}
+
+.score-list__selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 14px;
+}
+
+.score-list__picked {
+  margin-right: auto;
+  color: hsl(var(--hsl-c2));
+}
+
+.score-list__bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.score-list__button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.score-list__pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.score-list__pick > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.score-table__pick {
+  width: 1px;
+}
+
 .score-list__chips {
   display: flex;
   flex-wrap: wrap;

@@ -19,6 +19,12 @@ internal sealed class OsuImportProgress
     /// <summary>Who hears each change: the live feed.</summary>
     public event Action<OsuImportState>? Changed;
 
+    /// <summary>Stop (#56): the import looks at it between one part and the next, and keeps what it copied.</summary>
+    public Stopper Stopper { get; } = new();
+
+    /// <summary>The running import's token, taken by <see cref="TryStart"/>.</summary>
+    public CancellationToken Token { get; private set; }
+
     public OsuImportState State
     {
         get
@@ -35,6 +41,7 @@ internal sealed class OsuImportProgress
         {
             if (state.Active) return false;
             next = state = new OsuImportState(true, "account", null, 0, 0, null);
+            Token = Stopper.Begin();
         }
         Changed?.Invoke(next);
         return true;
@@ -50,7 +57,11 @@ internal sealed class OsuImportProgress
     public void Finish()
     {
         OsuImportState next;
-        lock (gate) next = state = state with { Active = false };
+        lock (gate)
+        {
+            next = state = state with { Active = false };
+            Stopper.End();
+        }
         Changed?.Invoke(next);
     }
 

@@ -160,6 +160,7 @@ internal static partial class Server
         var db = opts.Db;
         var fallbacks = opts.Config.SettingsFallbacks();
         var progress = opts.OsuImport;
+        var stop = progress.Token;
         var user = await opts.Osu.LookupUser(Str(body, "query"));
         progress.Named(user.Username);
         bool Want(string key, bool fallback) => Js.Get(body, key) is { ValueKind: JsonValueKind.True or JsonValueKind.False } v ? v.ValueKind == JsonValueKind.True : fallback;
@@ -217,7 +218,7 @@ internal static partial class Server
 
         foreach (var (kind, source, label) in new[] { ("avatar", user.AvatarUrl, "avatar"), ("cover", user.CoverUrl, "banner") })
         {
-            if (!Want(kind, true)) continue;
+            if (!Want(kind, true) || stop.IsCancellationRequested) continue;
             if (string.IsNullOrEmpty(source))
             {
                 failures.Add($"{label}: that account has none");
@@ -236,7 +237,7 @@ internal static partial class Server
         }
 
         int favouritesFound = 0, favouritesAdded = 0;
-        if (Want("favorites", false))
+        if (Want("favorites", false) && !stop.IsCancellationRequested)
         {
             try
             {
@@ -254,7 +255,7 @@ internal static partial class Server
         }
 
         // The medals this app awards, as osu! awarded them, in place of what an earlier import copied.
-        var wantMedals = Want("medals", false);
+        var wantMedals = Want("medals", false) && !stop.IsCancellationRequested;
         if (wantMedals)
         {
             var kept = Tracker.OnlineImport.SaveImportedMedals(db, id, user.Medals.Where(m => Calc.Medals.IsAppMedal(m.Slug)));
@@ -271,6 +272,7 @@ internal static partial class Server
         {
             foreach (var mode in new[] { 0, 1, 2, 3 })
             {
+                if (stop.IsCancellationRequested) break;
                 progress.Step("scores", mode, 4, mode);
                 try
                 {
@@ -309,7 +311,7 @@ internal static partial class Server
             if ((wantBest || wantFirsts) && added > 0) done.Add(Plural(added, "score"));
             if (wantPinned && pins > 0) done.Add($"{pins} pinned");
             if (wantFirsts) done.Add(Plural(firstPlaces.Sum(f => f.Held), "first place"));
-            if (scores.Count > 0 || firstPlaces.Any(f => f.Added + f.Updated > 0))
+            if ((scores.Count > 0 || firstPlaces.Any(f => f.Added + f.Updated > 0)) && !stop.IsCancellationRequested)
             {
                 // The replays osu! wrote for these plays, where this computer still has them, first.
                 // Both of these take a while with nothing new from osu!, so each is a step of its own.
@@ -319,7 +321,7 @@ internal static partial class Server
                 // Then each priced here, built from what osu! handed over; a missing beatmap is downloaded now.
                 progress.Step("pricing");
                 var conversion = await ScoreEntry.ConvertImported(EntryDeps.Of(opts.Tracker, db, opts.Paths.DataDir, id, opts.Osu), id, download: true,
-                    onScore: (doneCount, total) => progress.Step("pricing", doneCount, total));
+                    onScore: (doneCount, total) => progress.Step("pricing", doneCount, total), stop: stop);
                 if (conversion.Converted > 0) done.Add($"{conversion.Converted} priced here");
             }
         }
@@ -340,6 +342,8 @@ internal static partial class Server
             favorites = new { found = favouritesFound, added = favouritesAdded },
             scores,
             firstPlaces,
+            // Stop pressed (#56): what is in done was copied, and the rest was not tried.
+            stopped = stop.IsCancellationRequested,
             settings = Settings.SettingsStore.Get(db, id, fallbacks),
         }));
     }
@@ -482,7 +486,17 @@ internal static partial class Server
     {
         try
         {
-            await Json(context, await PpCalculation.Calculate(EntryFor(opts, tracker, profileId), body));
+            var play = await PpCalculation.Calculate(EntryFor(opts, tracker, profileId), body);
+            // What it would do to the profile's total in its ruleset (#58), counted as a stored score is.
+            var md5 = Str(body, "md5");
+            var mode = Js.ToNumber(Js.Get(body, "mode"));
+            var rules = Calc.Eligibility.Of(Settings.SettingsStore.Get(opts.Db, profileId), opts.StatusKnown);
+            var hypothetical = new Calc.PpChange.Play(md5, play.Pp, tracker.Beatmaps.Resolve(md5).Status ?? (object)Calc.Status.Unresolved, play.Ranked);
+            var profile = new PlayPpChange(
+                Calc.PpChange.Total(opts.Db, profileId, mode, rules),
+                Calc.PpChange.Total(opts.Db, profileId, mode, rules, with: hypothetical),
+                Calc.PpChange.Counts(opts.Db, rules, hypothetical));
+            await Json(context, play with { Profile = profile });
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -537,23 +551,29 @@ internal static partial class Server
     /// </summary>
     private static async Task RecomputeEveryProfile(HttpContext context, ServerOptions opts, Tracker.PlayTracker tracker)
     {
+        // Settings' Stop (#56) ends the pricing of imported scores and the recalculation both.
+        var stop = tracker.RecalculationStop.Begin();
         try
         {
             var converted = 0;
             foreach (var profile in Profiles.List(opts.Db))
             {
                 converted += (await ScoreEntry.ConvertImported(EntryFor(opts, tracker, profile.Id), profile.Id, download: true,
-                    onDownload: (done, total) => opts.Events.Broadcast("osu-progress", new { step = "beatmaps", done, total }))).Converted;
+                    onDownload: (done, total) => opts.Events.Broadcast("osu-progress", new { step = "beatmaps", done, total }), stop: stop)).Converted;
             }
-            var result = await tracker.Recalculate(false);
+            var result = await tracker.Recalculate(false, stop);
             Console.WriteLine($"\n  recalculated {result.Updated} score(s) in every profile from their replays"
                 + (result.Skipped > 0 ? $" ({result.Skipped} skipped)" : "")
                 + (converted > 0 ? $", and priced {converted} imported from osu! here" : "") + "\n");
-            await Json(context, new { ok = true, result.Considered, result.Updated, result.Skipped, result.GainedPp });
+            await Json(context, new { ok = true, result.Considered, result.Updated, result.Skipped, result.GainedPp, result.Stopped });
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             await Json(context, new { error = e.Message }, 409);
+        }
+        finally
+        {
+            tracker.RecalculationStop.End();
         }
     }
 }

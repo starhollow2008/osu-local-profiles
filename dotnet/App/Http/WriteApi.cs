@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using OsuLocalProfiles.Calc;
 using OsuLocalProfiles.Clients;
 using OsuLocalProfiles.Settings;
 using OsuLocalProfiles.Tracker;
@@ -434,6 +435,28 @@ internal static partial class Server
     }
 
     /// <summary>
+    /// Stop a long job (#56): <c>import</c> (past plays), <c>recalculation</c> (Settings' Recalculate every
+    /// score) or <c>osu-import</c> (Import from osu!). It ends after the play or score in hand, keeping what
+    /// it did, and says so as it finishes. <c>stopped</c> is false when there was nothing to stop.
+    /// </summary>
+    private static Task PostStop(HttpContext context, ServerOptions opts) => WithBody(context, async body =>
+    {
+        var what = Str(body, "what");
+        if (what is not ("import" or "recalculation" or "osu-import"))
+        {
+            await Json(context, new { error = "what must be import, recalculation or osu-import" }, 400);
+            return;
+        }
+        var stopper = what switch
+        {
+            "import" => opts.Tracker?.ImportStop,
+            "recalculation" => opts.Tracker?.RecalculationStop,
+            _ => opts.OsuImport.Stopper,
+        };
+        await Json(context, new { ok = true, stopped = stopper?.Stop() ?? false });
+    });
+
+    /// <summary>
     /// A font file for Settings -> Appearance -> Font -> Custom: a raw PUT, its type sniffed, kept
     /// as the only one and chosen at once. <c>?name=</c> is the file's own name, for the font list.
     /// </summary>
@@ -632,7 +655,23 @@ internal static partial class Server
             }
             else
             {
-                Scores.ApplyAction(db, profileId, Num(body, "id"), action);
+                // Removing or putting back moves the total pp: measured either side of the change (#62).
+                var moves = action is "hide" or "restore";
+                var rules = Eligibility.Of(SettingsStore.Get(db, profileId), opts.StatusKnown);
+                var modes = moves ? PpChange.Modes(db, profileId, Scores.WholeIds(ids)) : [];
+                var before = PpChange.Totals(db, profileId, rules, modes);
+                if (listed is not null) Scores.ApplyToAll(db, profileId, listed, action);
+                else Scores.ApplyAction(db, profileId, Num(body, "id"), action);
+                var after = PpChange.Totals(db, profileId, rules, modes);
+                opts.Events.Broadcast("scores", new { action });
+                await Json(context, new
+                {
+                    ok = true,
+                    hiddenScores = Scores.HiddenCount(db, profileId),
+                    // The change in each ruleset the scores are in, as the profile counts it.
+                    ppChange = modes.ToDictionary(m => m.ToString(System.Globalization.CultureInfo.InvariantCulture), m => after[m] - before[m]),
+                });
+                return;
             }
         }
         catch (Exception e) when (e is not OutOfMemoryException)

@@ -628,6 +628,24 @@ public sealed class WriteApiTests : IAsyncLifetime
         Assert.Equal(Png(), await client.GetByteArrayAsync(url));
     }
 
+    [Fact]
+    public async Task Stop_names_its_job_and_says_when_there_was_none()
+    {
+        Assert.Equal("what must be import, recalculation or osu-import", Error((await Post("/api/stop", new { what = "everything" })).Body));
+        foreach (var what in new[] { "import", "recalculation", "osu-import" })
+        {
+            var (status, body) = await Post("/api/stop", new { what });
+            Assert.Equal(HttpStatusCode.OK, status);
+            Assert.False(body.GetProperty("stopped").GetBoolean());
+        }
+
+        // An import under way is stopped, and the state says no recalculation can be.
+        opts.Tracker!.ImportStop.Begin();
+        Assert.True((await Post("/api/stop", new { what = "import" })).Body.GetProperty("stopped").GetBoolean());
+        opts.Tracker.ImportStop.End();
+        Assert.False((await client.GetFromJson("/api/state")).GetProperty("ppCalculator").GetProperty("recalculationStoppable").GetBoolean());
+    }
+
     /// <summary>The smallest bytes that sniff as a font of each type.</summary>
     private static byte[] Font(string tag) => [.. Encoding.Latin1.GetBytes(tag), 0, 1, 2, 3, 4, 5, 6, 7, (byte)tag.Length];
 

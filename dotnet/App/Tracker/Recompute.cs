@@ -7,10 +7,10 @@ using OsuLocalProfiles.Replays;
 namespace OsuLocalProfiles.Tracker;
 
 /// <summary>What a recalculation did: scores looked at, repriced, left as they were, and how many gained a pp they lacked.</summary>
-internal sealed record RecomputeResult(int Considered, int Updated, int Skipped, int GainedPp)
+internal sealed record RecomputeResult(int Considered, int Updated, int Skipped, int GainedPp, bool Stopped = false)
 {
     public static RecomputeResult operator +(RecomputeResult a, RecomputeResult b) =>
-        new(a.Considered + b.Considered, a.Updated + b.Updated, a.Skipped + b.Skipped, a.GainedPp + b.GainedPp);
+        new(a.Considered + b.Considered, a.Updated + b.Updated, a.Skipped + b.Skipped, a.GainedPp + b.GainedPp, a.Stopped || b.Stopped);
 
     public static readonly RecomputeResult None = new(0, 0, 0, 0);
 }
@@ -50,7 +50,7 @@ internal static class Recompute
     /// give; one whose replay is gone has its mods asked about again.
     /// </summary>
     public static async Task<RecomputeResult> Scores(Database db, BeatmapResolver resolver, long profileId, OfficialCalculator official,
-        bool onlyMissing = false, IReadOnlyList<long>? ids = null, Action<int, int>? onProgress = null)
+        bool onlyMissing = false, IReadOnlyList<long>? ids = null, Action<int, int>? onProgress = null, CancellationToken stop = default)
     {
         var rows = db.Rows($"""
             SELECT id, replay_path, pp, mode, mods_json, map_status FROM scores
@@ -63,6 +63,8 @@ internal static class Recompute
         int updated = 0, skipped = 0, gainedPp = 0;
         foreach (var row in rows)
         {
+            // Stopped (#56): each score is written whole, so the rest keep the pp they had.
+            if (stop.IsCancellationRequested) return new RecomputeResult(updated + skipped, updated, skipped, gainedPp, true);
             onProgress?.Invoke(updated + skipped, rows.Count);
             var id = (long)row.Num("id")!;
             var replayPath = row.Str("replay_path")!;

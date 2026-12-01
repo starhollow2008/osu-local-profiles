@@ -275,7 +275,7 @@ internal static partial class ScoreEntry
     /// <paramref name="onScore"/> hears each play done, of how many, priced or not.
     /// </summary>
     public static async Task<Conversion> ConvertImported(EntryDeps deps, long profileId, bool download, Action<int, int>? onDownload = null,
-        Action<int, int>? onScore = null)
+        Action<int, int>? onScore = null, CancellationToken stop = default)
     {
         var rows = deps.Db.Rows("""
             SELECT id, mode, beatmap_md5, beatmap_id, client, mods_json, statistics_json, max_statistics_json,
@@ -296,6 +296,8 @@ internal static partial class ScoreEntry
         onScore?.Invoke(0, rows.Count);
         foreach (var row in rows)
         {
+            // Stopped (#56): the rest keep osu!'s numbers, and the next start prices them.
+            if (stop.IsCancellationRequested) return new Conversion(converted, rows.Count - converted);
             var md5 = row.Str("beatmap_md5")!;
             var score = FromImportedRow(row);
             var bytes = score is null ? null : BuiltReplays.Linked(score, player);

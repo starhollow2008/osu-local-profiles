@@ -81,3 +81,62 @@ button {
   font-size: var(--fs-title-small);
   padding: 10px 0 4px;
 }
+
+/*
+ * Checkboxes as osu-web draws them (#63), ported from osu-web's `osu-switch-v2.less`: a rounded
+ * box in the profile's colour, half-strength until it is ticked. osu-web hides the input and
+ * draws a span after it; here the box is the input itself, so every checkbox on the page, those
+ * the scripts write included, is drawn the same with no change to its markup. The tick is a shape
+ * of its own rather than Font Awesome's, which the page does not carry.
+ */
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  vertical-align: middle;
+  color: hsla(var(--hsl-h1), 0.5);
+  background: none;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+input[type="checkbox"]::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background-color: currentColor;
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%);
+  opacity: 0;
+}
+
+input[type="checkbox"]:checked,
+input[type="checkbox"]:indeterminate {
+  color: hsl(var(--hsl-h1));
+}
+
+input[type="checkbox"]:checked::before {
+  opacity: 1;
+}
+
+/* osu-web's `data-indeterminate`: a dash in place of the tick. */
+input[type="checkbox"]:indeterminate::before {
+  height: 2px;
+  clip-path: none;
+  opacity: 1;
+}
+
+input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid hsl(var(--hsl-h1));
+  outline-offset: 2px;
+}

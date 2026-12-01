@@ -109,7 +109,7 @@ internal static partial class Scores
     });
 
     private static Row OwnedScore(Database db, long profileId, double id) =>
-        db.FirstRow("SELECT id, mode FROM scores WHERE id = ? AND profile_id = ?", id, profileId)
+        db.FirstRow("SELECT id, mode, pinned_at, hidden_at FROM scores WHERE id = ? AND profile_id = ?", id, profileId)
         ?? throw new InvalidOperationException($"no score {Js.NumberToString(id)} on this profile");
 
     /// <summary>Pin, unpin, remove or put back one score. A pin goes last among that mode's.</summary>
@@ -138,6 +138,29 @@ internal static partial class Scores
                 return;
             default:
                 throw new InvalidOperationException($"unknown action {JsonText.Stringify(action)}");
+        }
+    });
+
+    /// <summary>
+    /// Pin, unpin, remove or put back several scores at once (#59), all or none. A score already as
+    /// asked is left as it is, so pinning some keeps the order of those already pinned.
+    /// </summary>
+    public static void ApplyToAll(Database db, long profileId, IEnumerable<double> ids, string action) => db.Transaction(() =>
+    {
+        var wanted = WholeIds(ids);
+        if (wanted.Count == 0) throw new InvalidOperationException("no score named");
+        foreach (var id in wanted)
+        {
+            var score = OwnedScore(db, profileId, id);
+            var already = action switch
+            {
+                "pin" => score["pinned_at"] is not null,
+                "unpin" => score["pinned_at"] is null,
+                "hide" => score["hidden_at"] is not null,
+                "restore" => score["hidden_at"] is null,
+                _ => throw new InvalidOperationException($"unknown action {JsonText.Stringify(action)}"),
+            };
+            if (!already) ApplyAction(db, profileId, id, action);
         }
     });
 

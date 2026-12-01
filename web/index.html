@@ -184,6 +184,17 @@
         <span class="bar index-notice__bar"><span class="bar__fill" id="importFill"></span></span>
       </button>
       <!--
+        Every score being recalculated: from Settings, or by itself after an update. Clicking it
+        opens the pp calculator page, where a recalculation started there can be stopped (#56).
+      -->
+      <button type="button" class="index-notice index-notice--button" id="recalcNotice" hidden>
+        <span class="index-notice__head">
+          <span class="index-notice__title u-ellipsis" id="recalcTitle" data-i18n="recompute.title">Recalculating pp</span>
+          <span class="index-notice__detail" id="recalcDetail"></span>
+        </span>
+        <span class="bar index-notice__bar"><span class="bar__fill" id="recalcFill"></span></span>
+      </button>
+      <!--
         Profiles -> Import from osu!, once Profiles is closed: it keeps going, and this says how far
         it has got. Clicking it opens the section again.
       -->
@@ -573,6 +584,8 @@
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h14v3H1zM1 6.5h14v3H1zM1 11h14v3H1z"/></svg>
         </button>
       </div>
+      <!-- Several scores pinned, unpinned or removed at once (#59). -->
+      <button type="button" class="score-list__button" id="scoreListSelectBtn" aria-pressed="false" data-i18n="scoreList.select">Select</button>
       <div class="score-list__pop">
         <button type="button" class="score-list__button" id="scoreListExportBtn" aria-haspopup="true" aria-expanded="false" data-i18n="scoreList.export">Export</button>
         <div class="menu score-list__export" id="scoreListExport" role="menu" hidden>
@@ -583,6 +596,15 @@
       </div>
     </div>
     <div class="score-list__chips" id="scoreListChips" hidden></div>
+    <div class="score-list__selection" id="scoreListSelection" hidden>
+      <span class="score-list__picked" id="scoreListPicked"></span>
+      <button type="button" class="score-list__button" id="scoreListPickAll" data-i18n="scoreList.selectAll">Select all shown</button>
+      <span class="score-list__bulk">
+        <button type="button" class="score-list__button" data-bulk="pin" data-i18n="scoreList.pin">Pin</button>
+        <button type="button" class="score-list__button" data-bulk="unpin" data-i18n="scoreList.unpin">Unpin</button>
+        <button type="button" class="score-list__button" data-bulk="hide" data-i18n="scoreList.remove">Remove</button>
+      </span>
+    </div>
     <div id="scoreListBody"></div>
     <!--
       Its own show more: 100 at a time unless picked otherwise here, and show all, which asks for
@@ -1219,6 +1241,7 @@
             <h4 class="settings-page__title"><span data-i18n="heading.removedScores">Removed scores</span><span class="title__count" id="removedCount">0</span></h4>
             <div class="removed-list" id="removedList"></div>
             <div class="removed-scores__actions">
+              <button type="button" id="removedRestorePicked" data-i18n="removedRestorePicked" hidden>Put back selected</button>
               <button type="button" class="danger-button" id="removedDeleteAll" data-i18n="removedDeleteAll">Delete all permanently</button>
             </div>
           </div>

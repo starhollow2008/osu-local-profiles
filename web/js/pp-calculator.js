@@ -17,7 +17,7 @@
  * brings its own. In osu! with Classic, osu!stable's score can be given, which osu! works out the
  * combo breaks from (a stable score brings it). Nothing is stored.
  */
-import { escapeHtml, fmt, pct } from './format.js';
+import { escapeHtml, fmt, fmtPpChange, pct } from './format.js';
 import { gradeBadge } from './badges.js';
 import { difficultyBadge } from './beatmapsets.js';
 import {
@@ -734,7 +734,26 @@ function renderResult(d) {
     </div>
     ${parts ? `<dl class="pp-calc__parts">${parts}</dl>` : ''}
     ${d.ranked === false ? `<p class="pp-calc__note">${escapeHtml(t('ppCalc.unranked'))}</p>` : ''}
-    <p class="pp-calc__version">${escapeHtml(version)}</p>`;
+    <p class="pp-calc__version">${escapeHtml(version)}</p>
+    ${profileChange(d.profile)}`;
+}
+
+/**
+ * What the play would do to the profile's total pp in its ruleset (#58), weighted against the
+ * scores it already has, as a stored score would be.
+ */
+function profileChange(p) {
+  if (!p) return '';
+  const change = p.after - p.before;
+  return `<div class="pp-calc__change">
+      <div class="pp-calc__change-label">${escapeHtml(t('ppCalc.netGain'))}</div>
+      <div class="pp-calc__change-value${change >= 0.005 ? ' pp-calc__change-value--up' : ''}">${fmtPpChange(change) || '+0.00pp'}</div>
+      <p class="pp-calc__change-total">${escapeHtml(
+        p.counts
+          ? t('ppCalc.profileTotal', { before: fmt(p.before, 2), after: fmt(p.after, 2) })
+          : t('ppCalc.wouldNotCount'),
+      )}</p>
+    </div>`;
 }
 
 /* ------------------------------------------------- the beatmap, and an FC */

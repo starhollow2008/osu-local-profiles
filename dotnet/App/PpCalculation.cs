@@ -29,7 +29,14 @@ internal sealed record CalculatedPlay(
     bool Classic,
     double? SliderEnds,
     double? SliderTicks,
-    bool? StableScoreUsed);
+    bool? StableScoreUsed,
+    PlayPpChange? Profile = null);
+
+/// <summary>
+/// What the play would do to the profile's total pp in its ruleset (#58): the total now and with it,
+/// and whether it would count at all.
+/// </summary>
+internal sealed record PlayPpChange(double Before, double After, bool Counts);
 
 /// <summary>
 /// Options -> pp calculator: a play described by its numbers on any beatmap here, priced by the

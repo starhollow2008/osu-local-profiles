@@ -42,6 +42,15 @@ export function fmtPp(n) {
   return fmt(n, ppDecimals);
 }
 
+/**
+ * A change in the profile's total pp (#62, #58): signed, to two decimals, since a new score often
+ * moves the total by less than one. Empty for no change.
+ */
+export function fmtPpChange(n) {
+  if (!Number.isFinite(n) || Math.abs(n) < 0.005) return '';
+  return `${n > 0 ? '+' : '−'}${fmt(Math.abs(n), 2)}pp`;
+}
+
 /** osu! shows accuracy to two decimals, from a 0..1 fraction. */
 export function pct(fraction, digits = 2) {
   return `${fmt((fraction ?? 0) * 100, digits)}%`;

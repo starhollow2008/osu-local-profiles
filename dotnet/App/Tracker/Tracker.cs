@@ -20,8 +20,9 @@ internal sealed record IndexState(bool Active, bool Visible, string Phase, long 
 /// <summary>An import in progress: walking the folders, then importing what it found.</summary>
 internal sealed record ImportState(bool Active, string Phase, long Scanned, long Files, long Done, long Total, string Origin);
 
-/// <summary>What an import brought in.</summary>
-internal sealed record BackfillResult(int Imported, int Unfinished, int Attempts, int Skipped, int Filtered, int OtherPlayers, long Scanned, double Since, double? Until);
+/// <summary>What an import brought in, and whether Stop ended it early (#56).</summary>
+internal sealed record BackfillResult(int Imported, int Unfinished, int Attempts, int Skipped, int Filtered, int OtherPlayers, long Scanned, double Since, double? Until,
+    bool Stopped = false);
 
 /// <summary>What an import takes: replays, plays lazer's log saw but osu! kept no replay of, and attempts osu! could not submit.</summary>
 internal sealed record BackfillSources(bool Replays, bool Unfinished, bool Attempts)
@@ -82,6 +83,10 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
     public event Action<RecomputeResult>? Recalculated;
 
     public BeatmapResolver Beatmaps => resolver;
+
+    /// <summary>Stop for imports of past plays, and for recalculating every score (#56).</summary>
+    public Stopper ImportStop { get; } = new();
+    public Stopper RecalculationStop { get; } = new();
     public bool IsTracking => enabled;
 
     /// <summary>Plays from before this are not live tracking's: the later of the tracking start and the launch.</summary>
@@ -93,6 +98,13 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
     public long ProfileId => profile;
 
     private TrackingFilter CurrentFilter() => SettingsStore.Get(db, profile).TrackingFilter;
+
+    /// <summary>A new score as the page hears of it: with what it did to the total pp in its ruleset (#62).</summary>
+    private IngestedScore Announced(IngestedScore score)
+    {
+        var rules = Eligibility.Of(SettingsStore.Get(db, profile), resolver.KnowsStatus);
+        return score with { ProfilePpChange = PpChange.Total(db, profile, score.Mode, rules) - PpChange.Total(db, profile, score.Mode, rules, without: [score.Id]) };
+    }
 
     public bool FilterNarrowing => TrackingFilter.Narrows(CurrentFilter());
 
@@ -338,6 +350,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         double? until = null, IReadOnlyCollection<string>? chosen = null)
     {
         sources ??= BackfillSources.ReplaysOnly;
+        var stop = ImportStop.Begin();
         var first = false;
         lock (gate)
         {
@@ -352,29 +365,43 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
 
         var run = Enqueue(async () =>
         {
-            lock (gate) importing = new ImportState(true, "scanning", 0, 0, 0, 0, origin);
-            ReportImport(true);
             int imported = 0, unfinished = 0, attempts = 0, skipped = 0, filteredCount = 0, otherPlayers = 0;
             long scanned = 0;
+            BackfillResult Result() => new(imported, unfinished, attempts, skipped, filteredCount, otherPlayers, scanned, from, until, stop.IsCancellationRequested);
+            // Stopped while it waited its turn behind another.
+            if (stop.IsCancellationRequested) return Result();
+            lock (gate) importing = new ImportState(true, "scanning", 0, 0, 0, 0, origin);
+            ReportImport(true);
             var filter = ImportFilter(applyFilter);
             var owner = Players.Resolve(db, profile, installs);
 
             if (sources.Replays)
             {
                 await BuildMcosuReplays(from, chosen);
-                var scan = Backfill.ScanForReplays(db, profile, ReplayDirs(chosen), from, until, owner: owner,
-                    onOtherPlayer: RecordOtherPlayer(origin),
-                    onScanned: (n, files) =>
-                    {
-                        lock (gate) importing = importing with { Scanned = n, Files = files };
-                        ReportImport();
-                    });
+                BackfillScan scan;
+                try
+                {
+                    scan = Backfill.ScanForReplays(db, profile, ReplayDirs(chosen), from, until, owner: owner,
+                        onOtherPlayer: RecordOtherPlayer(origin),
+                        onScanned: (n, files) =>
+                        {
+                            // Stop while it looks through the folders: nothing has been written yet.
+                            stop.ThrowIfCancellationRequested();
+                            lock (gate) importing = importing with { Scanned = n, Files = files };
+                            ReportImport();
+                        });
+                }
+                catch (OperationCanceledException)
+                {
+                    return Result();
+                }
                 scanned = scan.Scanned;
                 otherPlayers = scan.OtherPlayers.Sum(p => p.Count);
                 lock (gate) importing = importing with { Phase = "importing", Total = scan.Candidates.Count(c => !c.Duplicate) };
                 ReportImport(true);
                 foreach (var candidate in scan.Candidates)
                 {
+                    if (stop.IsCancellationRequested) return Result();
                     if (candidate.Duplicate)
                     {
                         skipped++;
@@ -398,7 +425,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
                 }
             }
 
-            if (sources.Unfinished || sources.Attempts)
+            if ((sources.Unfinished || sources.Attempts) && !stop.IsCancellationRequested)
             {
                 var scan = Incomplete.ScanLogs(db, profile, LogDirs(chosen), from, until);
                 var ctx = ImportContext(from, filter, origin);
@@ -416,6 +443,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
                 {
                     foreach (var play in scan.Unfinished)
                     {
+                        if (stop.IsCancellationRequested) return Result();
                         if (Tally(Incomplete.IngestPlay(play, ctx).Status)) unfinished++;
                     }
                 }
@@ -423,18 +451,21 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
                 {
                     foreach (var attempt in scan.Attempts)
                     {
+                        if (stop.IsCancellationRequested) return Result();
                         if (Tally(Incomplete.IngestAttempt(attempt, ctx).Status)) attempts++;
                     }
                     foreach (var play in NekiUnfinished(until, chosen))
                     {
+                        if (stop.IsCancellationRequested) return Result();
                         if (Tally(Incomplete.IngestNekiPlay(play, ctx).Status)) attempts++;
                     }
                 }
             }
-            return new BackfillResult(imported, unfinished, attempts, skipped, filteredCount, otherPlayers, scanned, from, until);
+            return Result();
         });
         void Finish()
         {
+            ImportStop.End();
             lock (gate)
             {
                 importsPending--;
@@ -465,7 +496,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         if (result.Status == "added" && target == profile)
         {
             Interlocked.Increment(ref added);
-            Score?.Invoke(result.Score!);
+            Score?.Invoke(Announced(result.Score!));
         }
         return result;
     });
@@ -577,7 +608,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         Declined.ForgetById(db, target, id);
         if (result.Status != "added") return new TrackAnywayResult("already");
         Interlocked.Increment(ref added);
-        Score?.Invoke(result.Score!);
+        Score?.Invoke(Announced(result.Score!));
         return new TrackAnywayResult("tracked", "score");
     });
 
@@ -596,7 +627,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
             {
                 tracked++;
                 Interlocked.Increment(ref added);
-                Score?.Invoke(result.Score!);
+                Score?.Invoke(Announced(result.Score!));
             }
             else if (result.Status == "skipped" && result.Reason is not ("another-player" or "unparseable"))
             {
@@ -619,7 +650,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
     /// Reprice every score from its replay, or only those another osu! release priced, in batches that
     /// take their turn in the queue, so live plays are not held up behind thousands.
     /// </summary>
-    public Task<RecomputeResult> Recalculate(bool outdatedOnly)
+    public Task<RecomputeResult> Recalculate(bool outdatedOnly, CancellationToken stop = default)
     {
         var current = calculator;
         if (current is null) return Task.FromException<RecomputeResult>(new InvalidOperationException("the pp calculator is not available"));
@@ -640,7 +671,12 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
                     Recalculating?.Invoke(done, total);
                     foreach (var batch in batches)
                     {
-                        var step = await Enqueue(() => Recompute.Scores(db, resolver, batch.ProfileId, current, ids: batch.Ids));
+                        if (stop.IsCancellationRequested)
+                        {
+                            sum = sum with { Stopped = true };
+                            break;
+                        }
+                        var step = await Enqueue(() => Recompute.Scores(db, resolver, batch.ProfileId, current, ids: batch.Ids, stop: stop));
                         sum += step;
                         done += batch.Ids.Count;
                         Recalculating?.Invoke(done, total);
@@ -913,7 +949,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
             if (result.Status == "added")
             {
                 Interlocked.Increment(ref added);
-                Score?.Invoke(result.Score!);
+                Score?.Invoke(Announced(result.Score!));
             }
             else if (result.Status == "filtered")
             {

@@ -102,7 +102,7 @@ internal sealed class LiveFeed
         tracker.Recalculated += result =>
         {
             lock (percentGate) lastPercent = -1;
-            Broadcast("recompute", new { result.Considered, result.Updated, result.Skipped, result.GainedPp, everyProfile = true });
+            Broadcast("recompute", new { result.Considered, result.Updated, result.Skipped, result.GainedPp, result.Stopped, everyProfile = true });
         };
         tracker.Error += e => Broadcast("tracker-error", new { message = e.Message });
         // The beatmap index runs beside the page; it shows the progress while plays wait on it.

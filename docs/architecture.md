@@ -864,6 +864,20 @@ described by its numbers and **stores nothing**. It is a hand entry that is neve
   99, 98 and 95%. Both are asked for again only when the beatmap, ruleset, mods or Classic change.
 - **The beatmap chosen last stays.** Closed and opened again from Options, it is as it was left, priced
   again; opened from a score, it is that score.
+- **Net pp gain** (#58) is the profile's total in the play's ruleset with and without it
+  (`PpChange.Total`, `dotnet/App/Calc/PpChange.cs`). Whether the play counts is
+  `Eligibility.CountsSql` run over a one-row stand-in with the beatmap's stored status and the
+  calculator's `ranked`, so "counts" still has one definition. The same totals say what a new score
+  did, in its live notice, and what a removal or restore did (#62): `ppChange` per ruleset.
+
+### Stop
+
+Import scores, Settings' Recalculate every score and Import from osu! each have a Stop (#56,
+`POST /api/stop`, `dotnet/App/Stopper.cs`). A job takes a token as it starts and looks at it between
+one play or score and the next, so what it did stays and nothing is half-written: imported plays are
+kept, scores not reached keep their pp, and scores from osu! not yet priced here are priced at the
+next start, as when a download fails. Imports queued together share a token. A switch of calculator
+and the recalculation after an update can't be stopped: both promise every score.
 
 ## McOsu
 

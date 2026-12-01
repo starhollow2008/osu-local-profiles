@@ -210,10 +210,14 @@ const COLUMNS = [
   { key: 'menu', label: '' },
 ];
 
-/** The table: a header that sorts, and a row per score, numbered from `offset`. */
-export function tableHtml(plays, view, offset = 0) {
+/**
+ * The table: a header that sorts, and a row per score, numbered from `offset`. With `picked`,
+ * the scores being selected (#59), each row starts with its box.
+ */
+export function tableHtml(plays, view, offset = 0, picked = null) {
   const v = normaliseView(view);
-  const head = COLUMNS.map((c) => {
+  const pickHead = picked ? '<th class="score-table__pick" scope="col"></th>' : '';
+  const head = pickHead + COLUMNS.map((c) => {
     const label = typeof c.label === 'function' ? c.label() : c.label;
     const cls = c.className ? ` class="${c.className}"` : '';
     if (!c.sort) return `<th${cls} scope="col">${escapeHtml(label)}</th>`;
@@ -224,11 +228,16 @@ export function tableHtml(plays, view, offset = 0) {
   }).join('');
   return `<div class="score-table__scroll"><table class="score-table">
   <thead><tr>${head}</tr></thead>
-  <tbody>${plays.map((p, i) => tableRow(p, offset + i + 1)).join('')}</tbody>
+  <tbody>${plays.map((p, i) => tableRow(p, offset + i + 1, picked)).join('')}</tbody>
 </table></div>`;
 }
 
-function tableRow(play, place) {
+/** A score's box while scores are being selected. */
+function pickBox(play, picked) {
+  return `<input type="checkbox" data-pick="${play.id}"${picked.has(play.id) ? ' checked' : ''} aria-label="${escapeHtml(t('scoreList.selectScore'))}">`;
+}
+
+function tableRow(play, place, picked = null) {
   const artist = beatmapArtist(play);
   const title = beatmapTitle(play) ?? beatmapName(play) ?? (play.beatmapMd5 ?? '').slice(0, 12);
   const full = `${artist ? `${artist} - ` : ''}${title} [${play.version ?? ''}]`;
@@ -236,7 +245,7 @@ function tableRow(play, place) {
     ? '<span class="score-table__muted">-</span>'
     : `${fmtPp(play.pp)}<small>pp</small>`;
   return `<tr class="score-table__row${play.counted ? '' : ' score-table__row--uncounted'}" data-score-id="${play.id}">
-  <td class="score-table__place">${place}</td>
+  ${picked ? `<td class="score-table__pick">${pickBox(play, picked)}</td>` : ''}<td class="score-table__place">${place}</td>
   <td class="score-table__grade">${gradeBadge(play.grade)}</td>
   <td class="score-table__beatmap" title="${escapeHtml(full)}">
     <span class="score-table__title">${escapeHtml(title)}</span>${artist ? ` <small>by ${escapeHtml(artist)}</small>` : ''}
@@ -253,9 +262,17 @@ function tableRow(play, place) {
 </tr>`;
 }
 
-/** osu!'s rows, as Best Performance draws them. How often each beatmap was played is the table's. */
-export function rowsHtml(plays, looks = {}) {
-  return plays.map((p) => playRow(p, { ...looks, actions: true })).join('');
+/**
+ * osu!'s rows, as Best Performance draws them. How often each beatmap was played is the table's.
+ * With `picked`, the scores being selected (#59), each row has its box beside it.
+ */
+export function rowsHtml(plays, looks = {}, picked = null) {
+  return plays
+    .map((p) => {
+      const row = playRow(p, { ...looks, actions: true });
+      return picked ? `<div class="score-list__pick" data-pick-row="${p.id}">${pickBox(p, picked)}${row}</div>` : row;
+    })
+    .join('');
 }
 
 /* ------------------------------------------------------------------ the page */
@@ -272,6 +289,9 @@ let choices = { mods: [], grades: [], clients: [] };
 let generation = 0;
 let saveTimer = null;
 let searchTimer = null;
+/** Select (#59): whether the rows have boxes, and the scores ticked. */
+let selecting = false;
+const picked = new Set();
 
 export function scoreListOpen() {
   return document.body.classList.contains('view-scores');
@@ -314,6 +334,8 @@ async function load({ append = false, all = false } = {}) {
 /** A changed view: drawn, saved with the profile a moment later, and the list asked for again. */
 function change(next) {
   view = normaliseView(next);
+  // Another view is other scores: what was ticked in this one is let go.
+  picked.clear();
   renderControls();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -332,16 +354,41 @@ function render() {
   } else if (rows.length === 0) {
     body.innerHTML = `<div class="u-empty">${escapeHtml(viewChanged(view) ? t('scoreList.noMatch') : t('scoreList.empty'))}</div>`;
   } else {
+    const pick = selecting ? picked : null;
     body.innerHTML = view.layout === 'rows'
-      ? `<div class="score-list__rows">${rowsHtml(rows, rowLooks(ctx.getConfig()))}</div>`
-      : tableHtml(rows, view);
+      ? `<div class="score-list__rows">${rowsHtml(rows, rowLooks(ctx.getConfig()), pick)}</div>`
+      : tableHtml(rows, view, 0, pick);
   }
+  renderSelection();
   const more = rows.length < total;
   $('scoreListMore').hidden = !more;
   $('scoreListAll').hidden = !more;
   $('scoreListAllCount').textContent = more ? `(${fmt(total)})` : '';
   $('scoreListPaging').hidden = rows.length === 0;
   $('scoreListPageSize').value = String(pageSize());
+}
+
+/** Select's bar: how many are ticked, and what can be done with them. */
+function renderSelection() {
+  $('scoreListSelectBtn').setAttribute('aria-pressed', String(selecting));
+  $('scoreListSelectBtn').textContent = selecting ? t('scoreList.done') : t('scoreList.select');
+  $('scoreListSelection').hidden = !selecting;
+  if (!selecting) return;
+  // Only what is still in the list counts: a score removed elsewhere is no longer ticked.
+  const shown = new Set(rows.map((p) => p.id));
+  for (const id of picked) if (!shown.has(id)) picked.delete(id);
+  $('scoreListPicked').textContent = t('scoreList.picked', { n: fmt(picked.size) });
+  $('scoreListPickAll').textContent = picked.size === rows.length && rows.length > 0 ? t('scoreList.selectNone') : t('scoreList.selectAll');
+  for (const b of $('scoreListSelection').querySelectorAll('[data-bulk]')) b.disabled = picked.size === 0;
+}
+
+/** A box ticked or not, from itself or from a click on its row. */
+function pick(id, on) {
+  if (on) picked.add(id);
+  else picked.delete(id);
+  const box = $('scoreListBody').querySelector(`input[data-pick="${id}"]`);
+  if (box) box.checked = on;
+  renderSelection();
 }
 
 /** The toolbar, the filters and the chips, as the view stands. */
@@ -545,6 +592,19 @@ function renderViewTabs() {
 }
 
 /** Ask again, as it stands: a new score, another tab's change, a different mode. */
+/** Pin, unpin or remove what is ticked, then the list again. */
+async function applyToPicked(action) {
+  const ids = [...picked];
+  if (ids.length === 0) return;
+  for (const b of $('scoreListSelection').querySelectorAll('[data-bulk]')) b.disabled = true;
+  try {
+    await ctx.applyToScores(action, ids);
+    picked.clear();
+  } finally {
+    await load();
+  }
+}
+
 export function refreshScoreList() {
   if (scoreListOpen()) void load();
 }
@@ -565,7 +625,7 @@ export function scoreListProfileChanged() {
 
 /**
  * Wire the view up once. `context` lends what lives in main.js: `getMode`, `getSettings`,
- * `setSettings`, `getConfig` and `openScore`.
+ * `setSettings`, `getConfig`, `openScore` and `applyToScores` (Select's pin, unpin and remove).
  */
 export function bindScoreList(context) {
   ctx = context;
@@ -646,6 +706,42 @@ export function bindScoreList(context) {
     const b = e.target.closest('[data-chip]');
     if (b) change(withoutFilter(view, b.dataset.chip, b.dataset.value));
   };
+  // Selecting: a click on a row ticks it rather than opening it; its menu and links keep their jobs.
+  $('scoreListBody').addEventListener(
+    'click',
+    (e) => {
+      if (!selecting) return;
+      const box = e.target.closest('input[data-pick]');
+      if (box) {
+        // The box is inside its table row, which would open the score as well.
+        e.stopPropagation();
+        pick(Number(box.dataset.pick), box.checked);
+        return;
+      }
+      const row = e.target.closest('[data-pick-row], tr[data-score-id]');
+      if (!row || e.target.closest('a, button, [data-play-menu]')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const id = Number(row.dataset.pickRow ?? row.dataset.scoreId);
+      pick(id, !picked.has(id));
+    },
+    true,
+  );
+  $('scoreListSelectBtn').onclick = () => {
+    selecting = !selecting;
+    picked.clear();
+    render();
+  };
+  $('scoreListPickAll').onclick = () => {
+    const all = picked.size === rows.length;
+    picked.clear();
+    if (!all) for (const p of rows) picked.add(p.id);
+    render();
+  };
+  $('scoreListSelection').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bulk]');
+    if (b) void applyToPicked(b.dataset.bulk);
+  });
   $('scoreListBody').addEventListener('click', (e) => {
     const sort = e.target.closest('[data-sort]');
     if (sort) {
@@ -654,7 +750,7 @@ export function bindScoreList(context) {
     }
     // A table row opens its score, as a row on the profile does; the menu keeps its own job.
     const row = e.target.closest('tr[data-score-id]');
-    if (!row || e.target.closest('a, button')) return;
+    if (!row || e.target.closest('a, button, input')) return;
     if (window.getSelection()?.toString()) return;
     ctx.openScore(Number(row.dataset.scoreId));
   });

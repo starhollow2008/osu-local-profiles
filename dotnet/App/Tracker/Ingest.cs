@@ -40,7 +40,8 @@ internal sealed record IngestedScore(
     bool Ranked,
     bool MapRanked,
     double PlayedAt,
-    string Client);
+    string Client,
+    double? ProfilePpChange = null);
 
 /// <summary>
 /// What became of a replay: <c>added</c> with its score; <c>skipped</c> with a reason (too-old,
