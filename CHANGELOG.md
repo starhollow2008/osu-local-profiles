@@ -1,5 +1,139 @@
 # Changelog
 
+## 1.38.0
+
+- **Settings is one dialog with a page for each topic.** Other settings becomes Settings, with a
+  sidebar of pages: Profile, Scores & pp, Appearance, Tracking, Calculator, Removed scores, Plays
+  not tracked, Share & export and System. A change applies as you make it, with no Save, and a
+  setting kept per profile is tagged "This profile".
+
+- **Custom CSS.** **Settings → Appearance → Custom CSS** adds a stylesheet of your own over the
+  page's. [docs/custom-css.md](https://github.com/jonathant09/osu-local-profiles/blob/main/docs/custom-css.md) has recipes for corner roundness, the thumbnail
+  before the grade, a text shadow, the box around the judgements, and row spacing and page width.
+  Reported in [#47](https://github.com/jonathant09/osu-local-profiles/issues/47), [#49](https://github.com/jonathant09/osu-local-profiles/issues/49), [#52](https://github.com/jonathant09/osu-local-profiles/issues/52), [#53](https://github.com/jonathant09/osu-local-profiles/issues/53) and [#65](https://github.com/jonathant09/osu-local-profiles/issues/65).
+
+- **osu!standard can be priced with rosu-pp's reworks from 2014 to 2026.** **Settings →
+  Calculator → Build rosu-pp** builds it on your computer with Rust, then any rework can price
+  your osu!standard scores. Taiko, catch and mania keep osu!'s pp.
+  By [@cooperative3035](https://github.com/cooperative3035) in [#66](https://github.com/jonathant09/osu-local-profiles/pull/66).
+
+- **Score rows can show judgements, combo, the beatmap's background and a thumbnail.** All off by
+  default in **Settings → Appearance**. The background has its own dim and blur, the combo shows
+  out of the beatmap's maximum, and the star rating can be osu-web's badge. The judgements sit in
+  a dark box and the mods line up from row to row.
+  Reported in [#37](https://github.com/jonathant09/osu-local-profiles/issues/37), [#38](https://github.com/jonathant09/osu-local-profiles/issues/38), [#44](https://github.com/jonathant09/osu-local-profiles/issues/44), [#45](https://github.com/jonathant09/osu-local-profiles/issues/45) and [#49](https://github.com/jonathant09/osu-local-profiles/issues/49).
+
+- **Show more details, with Ranked Play and Daily Challenge, as osu-web shows them.** The stats
+  switch between osu!'s two views. Ranked Play and Daily Challenge come from the linked account's
+  public profile and can be shown in the first view too, from **Settings → Appearance**.
+
+- **Stop a long import or recalculation.** Import scores, Import from osu! and Recalculate every
+  score have a Stop button, and keep what they did before it.
+  Reported in [#56](https://github.com/jonathant09/osu-local-profiles/issues/56).
+
+- **See how much a play moves your total pp.** The pp calculator shows the net pp gain, and a new
+  score, a removal or a restore says how much the total changed.
+  Reported in [#58](https://github.com/jonathant09/osu-local-profiles/issues/58) and [#62](https://github.com/jonathant09/osu-local-profiles/issues/62).
+
+- **Duplicate a profile.** Creating a profile asks whether it starts fresh or as a copy of
+  another, with its scores, settings, medals, favourites and pictures. Renaming is in Edit
+  profile.
+  Reported in [#51](https://github.com/jonathant09/osu-local-profiles/issues/51).
+
+- **Select several scores at once.** The Scores page can pin, unpin or remove several scores
+  together, and Removed scores can put back several.
+  Reported in [#59](https://github.com/jonathant09/osu-local-profiles/issues/59).
+
+- **Reset settings, profiles, the beatmap index or the whole app.** Four buttons at the bottom of
+  **Settings → System**, each asking once first.
+  Reported in [#48](https://github.com/jonathant09/osu-local-profiles/issues/48).
+
+- **Quit opens a menu with Restart and Quit.** Each acts in one press. Restart is offered where
+  the app can be started again: the tray launcher, start.sh, and a source checkout.
+  Reported in [#43](https://github.com/jonathant09/osu-local-profiles/issues/43).
+
+- **Track several osu! folders of one client at once.** Every folder you add is tracked, and
+  **Track** on a found folder keeps the one already tracked.
+  Reported in [#35](https://github.com/jonathant09/osu-local-profiles/issues/35).
+
+- **Import from osu! can bring in a mapper's own beatmaps.** Tick **Mapped beatmaps** to list the
+  account's beatmapsets under Beatmaps, refreshed once a day. Unticked by default.
+  Reported in [#64](https://github.com/jonathant09/osu-local-profiles/issues/64).
+
+- **Every calculator built from osu! source is kept.** **Settings → Calculator** can switch back
+  to an earlier build without building it again, or delete it.
+  Reported in [#54](https://github.com/jonathant09/osu-local-profiles/issues/54).
+
+- **Choose any font file.** **Settings → Appearance → Font → Custom…** takes a .ttf, .otf, .woff
+  or .woff2 file. "Torus (if installed)" is its own choice, and choosing Nunito now shows Nunito.
+  Reported in [#55](https://github.com/jonathant09/osu-local-profiles/issues/55).
+
+- **The profile's section links can stay at the top as you scroll.** Off by default, in
+  **Settings → Appearance**.
+  Reported in [#57](https://github.com/jonathant09/osu-local-profiles/issues/57).
+
+- **pp can be shown with up to three decimals.** **Settings → Appearance → Decimal places on pp**,
+  0 by default.
+  Reported in [#42](https://github.com/jonathant09/osu-local-profiles/issues/42).
+
+- **The global rank can be drawn in its tier's colour, as osu-web does.** Off by default, in
+  **Settings → Appearance**.
+  Reported in [#30](https://github.com/jonathant09/osu-local-profiles/issues/30).
+
+- **B, C and D grade counts, on hover or always.** They fit a phone's screen.
+  Reported in [#31](https://github.com/jonathant09/osu-local-profiles/issues/31).
+
+- **Checkboxes look like osu-web's**, and brighten on hover. High Contrast mode keeps the
+  system's own.
+  Reported in [#63](https://github.com/jonathant09/osu-local-profiles/issues/63).
+  By [@cooperative3035](https://github.com/cooperative3035) in [#66](https://github.com/jonathant09/osu-local-profiles/pull/66).
+
+- **A settings checkbox is clicked only on itself and its label.**
+  Reported in [#61](https://github.com/jonathant09/osu-local-profiles/issues/61).
+
+- **Mods are listed in osu!'s order**, and the pp calculator offers only mods that change pp.
+  Reported in [#50](https://github.com/jonathant09/osu-local-profiles/issues/50).
+
+- **Torii's and Ritsu's own mods are named, sorted and priced.** The tracking filter shows custom
+  clients' mods only for a client found on this computer, or when asked for in Settings.
+  Reported in [#40](https://github.com/jonathant09/osu-local-profiles/issues/40).
+
+- **A modded score's card shows the beatmap's star rating and its own.**
+  Reported in [#32](https://github.com/jonathant09/osu-local-profiles/issues/32).
+
+- **Star ratings from 9 up colour their number as osu! does now.**
+  Reported in [#39](https://github.com/jonathant09/osu-local-profiles/issues/39).
+
+- **Reset in the pp calculator** goes back to no mods and a perfect play.
+  Reported in [#33](https://github.com/jonathant09/osu-local-profiles/issues/33).
+
+- **Remove all favourite beatmaps**, from every profile or only this one, in Profiles.
+
+- **The pp calculator builds from and works with older osu! source.** It shows CS, AR, OD and HP
+  for source from 2023.1218.0 on, and builds from source older than its newest features.
+  Reported in [#26](https://github.com/jonathant09/osu-local-profiles/issues/26) and [#36](https://github.com/jonathant09/osu-local-profiles/issues/36).
+
+- **Switching or creating a profile never shows another profile's pictures.**
+  Reported in [#34](https://github.com/jonathant09/osu-local-profiles/issues/34).
+
+- **Two settings saved at once no longer reset config.json.**
+
+- **The score page shows its text in the app's language.**
+
+- **me! is written in 14px, as on osu-web.**
+  Reported in [#41](https://github.com/jonathant09/osu-local-profiles/issues/41).
+
+- **The me! toolbar and audio player buttons have their own translated labels.**
+  Reported in [#46](https://github.com/jonathant09/osu-local-profiles/issues/46) and [#60](https://github.com/jonathant09/osu-local-profiles/issues/60).
+
+- **Tall dialogs open at the top**, not scrolled down to their Close button.
+
+- **A beatmap opened in the pp calculator isn't followed by the recently played list.**
+
+- **A calculator switch straight after another is no longer refused.**
+
+- **start.bat finds dotnet again.**
+
 ## 1.37.0
 
 - **The pp calculator shows the beatmap, as osu!'s website does.** Its length, BPM, circles and
