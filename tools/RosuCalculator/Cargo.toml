@@ -1,0 +1,9 @@
+[package]
+name = "rework"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rosu-pp = "=4.0.1"
+rosu-pp-older = { git = "https://github.com/MaxOhn/rosu-pp-older" }
+july-pp = { package = "rosu-pp", git = "https://github.com/wassuemir/osu-pp-calculator", rev = "f29cff41a57dfb814660e9d8d24ee876c2af38db" }
