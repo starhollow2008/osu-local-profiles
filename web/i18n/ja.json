@@ -1106,5 +1106,6 @@
   "bulk.unpinned": "{n}件のピン留めを解除",
   "bulk.removed": "{n}件をこのプロフィールから削除しました - 設定で元に戻せます",
   "bulk.restored": "{n}件を戻しました",
-  "removedRestorePicked": "選択したものを戻す"
+  "removedRestorePicked": "選択したものを戻す",
+  "installSettings.stickySectionTabs": "スクロール時にセクションリンクを上部に固定"
 }

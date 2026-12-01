@@ -1106,5 +1106,6 @@
   "bulk.unpinned": "{n} lossade",
   "bulk.removed": "{n} borttagna från profilen - ångra det i Inställningar",
   "bulk.restored": "{n} återställda",
-  "removedRestorePicked": "Återställ valda"
+  "removedRestorePicked": "Återställ valda",
+  "installSettings.stickySectionTabs": "Håll avsnittslänkarna överst vid rullning"
 }

@@ -1106,5 +1106,6 @@
   "bulk.unpinned": "{n} desfijadas",
   "bulk.removed": "{n} quitadas de este perfil - deshazlo en Ajustes",
   "bulk.restored": "{n} devueltas",
-  "removedRestorePicked": "Devolver seleccionadas"
+  "removedRestorePicked": "Devolver seleccionadas",
+  "installSettings.stickySectionTabs": "Mantener los enlaces de sección arriba al desplazarse"
 }

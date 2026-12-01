@@ -223,6 +223,11 @@ public sealed class WriteApiTests : IAsyncLifetime
         Assert.Equal("lowerGrades must be off, hover or always", Error((await Post("/api/app-config", new { lowerGrades = true })).Body));
         Assert.Equal("rankTiers must be true or false", Error((await Post("/api/app-config", new { rankTiers = "yes" })).Body));
 
+        // The section links kept at the top (#57): off unless turned on.
+        Assert.False(config.GetProperty("stickySectionTabs").GetBoolean());
+        Assert.True((await Post("/api/app-config", new { stickySectionTabs = true })).Body.GetProperty("config").GetProperty("stickySectionTabs").GetBoolean());
+        Assert.Equal("stickySectionTabs must be true or false", Error((await Post("/api/app-config", new { stickySectionTabs = "on" })).Body));
+
         // A hand edit that is neither reads as the default.
         File.WriteAllText(Path.Combine(DataDir, "config.json"), """{"port": 7272, "lowerGrades": "loud", "rankTiers": 3}""");
         var edited = AppConfig.Load(DataDir).PageView();

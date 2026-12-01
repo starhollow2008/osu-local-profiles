@@ -1118,5 +1118,6 @@
   "bulk.unpinned": "Odpięto: {n}",
   "bulk.removed": "Usunięto z profilu: {n} - cofnij to w Ustawieniach",
   "bulk.restored": "Przywrócono: {n}",
-  "removedRestorePicked": "Przywróć zaznaczone"
+  "removedRestorePicked": "Przywróć zaznaczone",
+  "installSettings.stickySectionTabs": "Zachowaj linki sekcji u góry podczas przewijania"
 }

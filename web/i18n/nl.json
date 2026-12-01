@@ -1106,5 +1106,6 @@
   "bulk.unpinned": "{n} losgemaakt",
   "bulk.removed": "{n} verwijderd uit dit profiel - maak het ongedaan in Instellingen",
   "bulk.restored": "{n} teruggezet",
-  "removedRestorePicked": "Selectie terugzetten"
+  "removedRestorePicked": "Selectie terugzetten",
+  "installSettings.stickySectionTabs": "Sectielinks bovenaan houden tijdens scrollen"
 }

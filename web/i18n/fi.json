@@ -1106,5 +1106,6 @@
   "bulk.unpinned": "{n} irrotettu",
   "bulk.removed": "{n} poistettu profiilista - peru se asetuksissa",
   "bulk.restored": "{n} palautettu",
-  "removedRestorePicked": "Palauta valitut"
+  "removedRestorePicked": "Palauta valitut",
+  "installSettings.stickySectionTabs": "Pidä osioiden linkit ylhäällä vierittäessä"
 }

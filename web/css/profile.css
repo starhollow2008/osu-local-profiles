@@ -1798,6 +1798,21 @@
 /* Section tabs and section panels                                          */
 /* ======================================================================== */
 
+/*
+ * Settings -> Appearance (#57), off by default: the section tabs stay at the top as the page
+ * scrolls, as osu-web's do (`sticky-toolbar.less`), over the page and its menus but under dialogs
+ * (50). Their height is measured by web/js/main.js, so a jump to a section lands below them.
+ */
+html.sticky-section-tabs {
+  scroll-padding-top: calc(var(--section-tabs-height, 0px) + 10px);
+}
+
+.sticky-section-tabs .page-mode {
+  position: sticky;
+  top: 0;
+  z-index: 41;
+}
+
 .page-mode {
   background-color: hsl(var(--hsl-b5));
   color: #ccc;

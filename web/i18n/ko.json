@@ -1106,5 +1106,6 @@
   "bulk.unpinned": "{n}개 고정 해제됨",
   "bulk.removed": "{n}개를 이 프로필에서 제거함 - 설정에서 되돌릴 수 있습니다",
   "bulk.restored": "{n}개 되돌림",
-  "removedRestorePicked": "선택한 항목 되돌리기"
+  "removedRestorePicked": "선택한 항목 되돌리기",
+  "installSettings.stickySectionTabs": "스크롤할 때 섹션 링크를 상단에 고정"
 }

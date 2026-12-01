@@ -1106,5 +1106,6 @@
   "bulk.unpinned": "{n} gelöst",
   "bulk.removed": "{n} aus diesem Profil entfernt - in den Einstellungen rückgängig machen",
   "bulk.restored": "{n} zurückgelegt",
-  "removedRestorePicked": "Ausgewählte zurücklegen"
+  "removedRestorePicked": "Ausgewählte zurücklegen",
+  "installSettings.stickySectionTabs": "Abschnittslinks beim Scrollen oben halten"
 }

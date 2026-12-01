@@ -92,6 +92,8 @@ internal sealed class AppConfig
         // osu-web's tier colour on the global rank (issue #30), and where the B, C and D counts show (issue #31).
         ["rankTiers"] = JsonText.From(true),
         ["lowerGrades"] = JsonText.From("hover"),
+        // The profile's section links kept at the top of the window as it scrolls (#57).
+        ["stickySectionTabs"] = JsonText.From(false),
         // How many decimals pp is shown with (issue #42): whole numbers, as osu! shows it, up to MaxPpDecimals.
         ["ppDecimals"] = JsonText.From(0),
         // A score row's beatmap background (issue #45): how dark, in percent, and how blurred, in pixels.
@@ -301,6 +303,7 @@ internal sealed class AppConfig
         ["otherClientModsNote"] = this["otherClientModsNote"] is not { ValueKind: JsonValueKind.False },
         // On unless turned off; a hand-edited value that is not a switch is the default.
         ["rankTiers"] = this["rankTiers"] is not { ValueKind: JsonValueKind.False },
+        ["stickySectionTabs"] = this["stickySectionTabs"] is { ValueKind: JsonValueKind.True },
         ["lowerGrades"] = Js.IsString(this["lowerGrades"], out var lower) && lower is "off" or "always" ? lower : "hover",
         // A hand-edited value that is not a whole number from 0 to MaxPpDecimals is the default.
         ["ppDecimals"] = PpDecimals(this["ppDecimals"]) ?? 0,

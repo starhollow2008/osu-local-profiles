@@ -1106,5 +1106,6 @@
   "bulk.unpinned": "{n} frigjort",
   "bulk.removed": "{n} fjernet fra profilen - fortryd det i Indstillinger",
   "bulk.restored": "{n} sat tilbage",
-  "removedRestorePicked": "Sæt valgte tilbage"
+  "removedRestorePicked": "Sæt valgte tilbage",
+  "installSettings.stickySectionTabs": "Hold sektionslinks øverst ved rulning"
 }

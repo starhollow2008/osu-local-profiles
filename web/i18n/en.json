@@ -1123,5 +1123,6 @@
   "bulk.unpinned": "{n} unpinned",
   "bulk.removed": "{n} removed from this profile - undo it in Settings",
   "bulk.restored": "{n} put back",
-  "removedRestorePicked": "Put back selected"
+  "removedRestorePicked": "Put back selected",
+  "installSettings.stickySectionTabs": "Keep the section links at the top when scrolling"
 }

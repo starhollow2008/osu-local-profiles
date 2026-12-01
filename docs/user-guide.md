@@ -167,6 +167,9 @@ wherever you've run it from, the next time the app starts. Otherwise add the fol
 Under the rank graph are osu!'s three figures: **Medals** (every medal across all modes), **pp**,
 and [**Total Play Time**](#total-play-time).
 
+**Settings -> Appearance -> Keep the section links at the top when scrolling** keeps the row of
+section links under the cover at the top of the window. Off by default.
+
 Long sections start at five rows with a **show more** button (see [Show more](#show-more)). Both
 charts show values on hover, by day on the rank graph and by month on Play History.
 

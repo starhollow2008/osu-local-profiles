@@ -1106,5 +1106,6 @@
   "bulk.unpinned": "{n} non più fissati",
   "bulk.removed": "{n} rimossi da questo profilo - annulla nelle Impostazioni",
   "bulk.restored": "{n} rimessi",
-  "removedRestorePicked": "Rimetti i selezionati"
+  "removedRestorePicked": "Rimetti i selezionati",
+  "installSettings.stickySectionTabs": "Mantieni i link delle sezioni in alto durante lo scorrimento"
 }

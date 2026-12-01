@@ -1106,5 +1106,6 @@
   "bulk.unpinned": "已取消置顶 {n} 个",
   "bulk.removed": "已从此个人资料移除 {n} 个 - 可在设置中撤销",
   "bulk.restored": "已放回 {n} 个",
-  "removedRestorePicked": "放回所选项"
+  "removedRestorePicked": "放回所选项",
+  "installSettings.stickySectionTabs": "滚动时将版块链接固定在顶部"
 }

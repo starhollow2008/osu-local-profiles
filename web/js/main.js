@@ -1145,6 +1145,7 @@ async function loadState() {
   void applyConfigLanguage();
   applyConfigOriginalMetadata();
   applyConfigFont(app.config);
+  applyStickySectionTabs(app.config);
   checkInstalledTorus();
   $('footerVersion').textContent = app.version
     ? `osu! local profiles v${app.version}`
@@ -1249,6 +1250,18 @@ window.addEventListener('popstate', () => showView(viewFromAddress(), { push: fa
 
 // Score rows' judgements, one width per list, so the mods line up (Settings -> judgements and combo).
 watchJudgements();
+
+/** Settings -> Appearance: the section links kept at the top as the page scrolls (#57), off by default. */
+function applyStickySectionTabs(config) {
+  document.documentElement.classList.toggle('sticky-section-tabs', config?.stickySectionTabs === true);
+}
+
+// Their height, so that while they are kept at the top a jump to a section lands below them.
+// Hidden, on the Scores page, is 0.
+const sectionTabs = document.querySelector('.page-mode');
+new ResizeObserver(() =>
+  document.documentElement.style.setProperty('--section-tabs-height', `${sectionTabs.offsetHeight}px`),
+).observe(sectionTabs);
 
 bindScoreList({
   getMode: () => mode,
@@ -3593,6 +3606,7 @@ function fillInstallSettings() {
   fillCoverLook(coverLook(app.config));
   $('otherClientModsSetting').checked = app.config?.otherClientMods === true;
   $('rankTiersSetting').checked = app.config?.rankTiers !== false;
+  $('stickySectionTabsSetting').checked = app.config?.stickySectionTabs === true;
   $('lowerGradesSetting').value = ['off', 'always'].includes(app.config?.lowerGrades) ? app.config.lowerGrades : 'hover';
   const customName = app.config?.customFont ? app.config.customFontName ?? '' : '';
   $('fontCustomOption').textContent = customName;
@@ -3776,6 +3790,12 @@ for (const key of ['judgements', 'scoreBackgrounds', 'scoreThumbnails', 'otherCl
   $(`${key}Setting`).onchange = () => void saveInstallSetting({ [key]: $(`${key}Setting`).checked });
 }
 $('lowerGradesSetting').onchange = () => void saveInstallSetting({ lowerGrades: $('lowerGradesSetting').value });
+// The section links kept at the top (#57): only the page's look, so nothing is drawn again.
+$('stickySectionTabsSetting').onchange = () => {
+  const stickySectionTabs = $('stickySectionTabsSetting').checked;
+  applyStickySectionTabs({ stickySectionTabs });
+  void saveInstallSetting({ stickySectionTabs }, { redraw: false });
+};
 
 // How many decimals pp is shown with (issue #42), from its arrows or typed. Applied before the
 // redraw, so the page is drawn with it rather than with what it was.
@@ -3884,6 +3904,7 @@ $('customFontFile').onchange = async () => {
     if (!r.ok) throw new Error(d.error ?? t('common.uploadFailed'));
     app = { ...app, config: d.config };
     applyConfigFont(app.config);
+    applyStickySectionTabs(app.config);
     fillInstallSettings();
     settingSaved();
   } catch (err) {
@@ -5733,6 +5754,7 @@ on('app-config', (e) => {
   const before = app.config ?? {};
   app = { ...app, config: JSON.parse(e.data) };
   applyConfigFont(app.config);
+  applyStickySectionTabs(app.config);
   applyCoverLook(coverLook(app.config));
   renderUpdate();
   // Changed in another tab: redraw the score rows, the rank's colour and the grade counts.

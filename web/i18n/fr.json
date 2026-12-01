@@ -1106,5 +1106,6 @@
   "bulk.unpinned": "{n} désépinglés",
   "bulk.removed": "{n} retirés de ce profil - annulez-le dans les paramètres",
   "bulk.restored": "{n} remis",
-  "removedRestorePicked": "Remettre la sélection"
+  "removedRestorePicked": "Remettre la sélection",
+  "installSettings.stickySectionTabs": "Garder les liens de section en haut lors du défilement"
 }
