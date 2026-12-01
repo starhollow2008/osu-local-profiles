@@ -2292,8 +2292,10 @@
     align-items: center;
   }
 
+  /* Right-aligned against the judgements, so a row's mods end where every other row's do. */
   .play-detail__mods {
     max-width: 400px;
+    justify-content: flex-end;
     padding: 5px 10px;
     order: -1;
     background-color: var(--bg-main);
@@ -2303,9 +2305,13 @@
     display: contents;
   }
 
-  /* After the mods, which come first on a wide page, and before the accuracy. */
+  /*
+   * After the mods, which come first on a wide page, and before the accuracy. As wide as the widest
+   * in its list (web/js/row-align.js), so the mods end in the same place on every row.
+   */
   .play-detail__hits {
     order: -1;
+    min-width: var(--hits-width, auto);
     padding: 5px 10px;
     background-color: var(--bg-main);
   }

@@ -21,6 +21,7 @@ import {
   timeAgo,
 } from './format.js';
 import { hideTooltip } from './tooltip.js';
+import { watchJudgements } from './row-align.js';
 import {
   guestAvatar,
   gradeBadge,
@@ -1245,6 +1246,9 @@ document.addEventListener('click', (e) => {
   showView(link.dataset.viewTab ?? link.dataset.viewLink);
 });
 window.addEventListener('popstate', () => showView(viewFromAddress(), { push: false }));
+
+// Score rows' judgements, one width per list, so the mods line up (Settings -> judgements and combo).
+watchJudgements();
 
 bindScoreList({
   getMode: () => mode,
