@@ -1,5 +1,9 @@
 # osu! local profiles
 
+<h3 align="center"><img height="28" alt="Status" src="https://img.shields.io/badge/status-e05d44?style=for-the-badge" align="top"> on an indefinite break from this project</h3>
+<p align="center"><b>Issues and pull requests are closed for now. For important bugs, message me on Discord at <code>.tangy</code></b></p>
+<br>
+
 [![CI](https://github.com/jonathant09/osu-local-profiles/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/jonathant09/osu-local-profiles/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/jonathant09/osu-local-profiles)](https://github.com/jonathant09/osu-local-profiles/releases/latest)
 [![License](https://img.shields.io/github/license/jonathant09/osu-local-profiles)](LICENSE)
