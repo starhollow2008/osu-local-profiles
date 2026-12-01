@@ -254,6 +254,25 @@ internal static partial class Server
             }
         }
 
+        // The account's own beatmapsets (#64), only when ticked: from then on they are asked for daily.
+        if (Want("mappedBeatmaps", false) && !stop.IsCancellationRequested)
+        {
+            progress.Step("beatmapsets");
+            try
+            {
+                var mapped = await MappedBeatmapsets.Fetch(db, opts.Osu, id, user.Id, stop);
+                if (mapped > 0) done.Add($"{mapped} of their own beatmapset{(mapped == 1 ? "" : "s")}");
+            }
+            catch (OperationCanceledException)
+            {
+                // Stopped: what was there stays.
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                failures.Add($"their own beatmaps: {e.Message}");
+            }
+        }
+
         // The medals this app awards, as osu! awarded them, in place of what an earlier import copied.
         var wantMedals = Want("medals", false) && !stop.IsCancellationRequested;
         if (wantMedals)
@@ -332,6 +351,7 @@ internal static partial class Server
         if (opts.RankEvents is { } rank) _ = rank.CatchUp();
         opts.Events.Broadcast("settings", Settings.SettingsStore.Get(db, id, fallbacks));
         if (favouritesAdded > 0) opts.Events.Broadcast("favorites", new { action = "import" });
+        opts.Events.Broadcast("beatmapsets", new { });
         if (scores.Count > 0 || firstPlaces.Count > 0) opts.Events.Broadcast("scores", new { action = "import" });
         await Json(context, IdentityAnswer(opts, id, new
         {

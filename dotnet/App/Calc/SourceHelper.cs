@@ -242,23 +242,87 @@ internal static partial class SourceHelper
 
     private static string RootOf(string dataDir) => NodePath.Join(dataDir, "pp-source");
 
-    /// <summary>The helper last built, or null when there is none, or its files have gone.</summary>
+    /// <summary>
+    /// The helper in use when a source is (<c>helper.json</c>), or null when there is none, or its files
+    /// have gone. A launch starts this one.
+    /// </summary>
     public static BuiltHelper? Read(string dataDir)
     {
         try
         {
-            if (!JsonText.TryParse(File.ReadAllText(NodePath.Join(RootOf(dataDir), "helper.json")), out var helper)) return null;
-            if (!Js.IsString(Js.Get(helper, "version"), out var version) || !Js.IsString(Js.Get(helper, "dir"), out var dir)) return null;
-            // A folder that is not text names no folder at all.
-            if (!Js.IsString(Js.Get(helper, "source"), out var source)) return null;
-            var builtAt = Js.Get(helper, "builtAt") is { ValueKind: JsonValueKind.Number } n ? n.GetDouble() : 0;
-            var program = Js.IsString(Js.Get(helper, "program"), out var stamp) ? stamp : null;
-            return File.Exists(NodePath.Join(dir, "osu-pp.dll")) ? new BuiltHelper(version, source, dir, builtAt, program) : null;
+            return JsonText.TryParse(File.ReadAllText(NodePath.Join(RootOf(dataDir), "helper.json")), out var helper) ? FromJson(helper) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return null;
         }
+    }
+
+    /// <summary>A recorded build, or null when it is not one or its files have gone.</summary>
+    private static BuiltHelper? FromJson(JsonElement helper)
+    {
+        if (!Js.IsString(Js.Get(helper, "version"), out var version) || !Js.IsString(Js.Get(helper, "dir"), out var dir)) return null;
+        // A folder that is not text names no folder at all.
+        if (!Js.IsString(Js.Get(helper, "source"), out var source)) return null;
+        var builtAt = Js.Get(helper, "builtAt") is { ValueKind: JsonValueKind.Number } n ? n.GetDouble() : 0;
+        var program = Js.IsString(Js.Get(helper, "program"), out var stamp) ? stamp : null;
+        return File.Exists(NodePath.Join(dir, "osu-pp.dll")) ? new BuiltHelper(version, source, dir, builtAt, program) : null;
+    }
+
+    private static object ToJson(BuiltHelper helper) => new
+    {
+        version = helper.Version,
+        source = helper.Source,
+        dir = helper.Dir,
+        builtAt = helper.BuiltAt,
+        program = helper.Program,
+    };
+
+    private static readonly JsonSerializerOptions Indented = new(JsonText.Options) { WriteIndented = true, IndentSize = 2, NewLine = "\n" };
+
+    /// <summary>
+    /// Every build kept (#54), newest first: <c>builds.json</c>, and the one in use however it was
+    /// recorded, since a build from before the list was kept is in <c>helper.json</c> alone. Each can be
+    /// switched to without building it again; one whose files have gone is left out.
+    /// </summary>
+    public static List<BuiltHelper> Builds(string dataDir)
+    {
+        var builds = new List<BuiltHelper>();
+        try
+        {
+            if (JsonText.TryParse(File.ReadAllText(NodePath.Join(RootOf(dataDir), "builds.json")), out var list) && list.ValueKind == JsonValueKind.Array)
+            {
+                builds.AddRange(list.EnumerateArray().Select(FromJson).OfType<BuiltHelper>());
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // None kept yet.
+        }
+        if (Read(dataDir) is { } inUse && !builds.Any(b => SameFolder(b.Dir, inUse.Dir))) builds.Add(inUse);
+        return [.. builds.OrderByDescending(b => b.BuiltAt)];
+    }
+
+    private static void SaveBuilds(string dataDir, IEnumerable<BuiltHelper> builds) =>
+        File.WriteAllText(NodePath.Join(RootOf(dataDir), "builds.json"), JsonSerializer.Serialize(builds.Select(ToJson), Indented) + "\n");
+
+    /// <summary>A build kept among the rest, in place of any other in the same folder.</summary>
+    public static void Remember(string dataDir, BuiltHelper helper) =>
+        SaveBuilds(dataDir, [helper, .. Builds(dataDir).Where(b => !SameFolder(b.Dir, helper.Dir))]);
+
+    /// <summary>The build a launch starts from now on: written as the switch to it is made.</summary>
+    public static void Choose(string dataDir, BuiltHelper helper) =>
+        File.WriteAllText(NodePath.Join(RootOf(dataDir), "helper.json"), JsonSerializer.Serialize(ToJson(helper), Indented) + "\n");
+
+    /// <summary>
+    /// A kept build deleted, files and all. Throws when its files can't be deleted, which on Windows
+    /// means it is running.
+    /// </summary>
+    public static void Forget(string dataDir, BuiltHelper helper)
+    {
+        DeleteFolder(helper.Dir, quiet: false);
+        SaveBuilds(dataDir, Builds(dataDir).Where(b => !SameFolder(b.Dir, helper.Dir)));
+        if (Read(dataDir) is null) File.Delete(NodePath.Join(RootOf(dataDir), "helper.json"));
     }
 
     /// <summary>
@@ -417,15 +481,9 @@ internal static partial class SourceHelper
             dir = staging;
         }
         var helper = new BuiltHelper(version, NodePath.Resolve(source), dir, Js.Now(), stamp);
-        File.WriteAllText(NodePath.Join(root, "helper.json"), JsonSerializer.Serialize(new
-        {
-            version = helper.Version,
-            source = helper.Source,
-            dir = helper.Dir,
-            builtAt = helper.BuiltAt,
-            program = helper.Program,
-        }, new JsonSerializerOptions(JsonText.Options) { WriteIndented = true, IndentSize = 2, NewLine = "\n" }) + "\n");
-        Sweep(root, [dir]);
+        // Kept with the others (#54); the one in use is chosen as the switch to it is made (PpSource).
+        Remember(dataDir, helper);
+        Sweep(root, [.. Builds(dataDir).Select(b => b.Dir)]);
         return helper;
     }
 

@@ -49,6 +49,40 @@ internal static partial class Identity
     /// takes them with it, and a new profile clears any under its id, so it never starts with another's
     /// (issue #34). The legacy <c>avatar.png</c> and the rest are left alone.
     /// </summary>
+    /// <summary>
+    /// A duplicated profile's pictures and me! images (#51): copies of the other's, under its own id.
+    /// Best effort: a picture that can't be copied leaves the copy without it, as a new profile is.
+    /// </summary>
+    public static void CopyFiles(string dataDir, long fromId, long toId)
+    {
+        foreach (var kind in new[] { "avatar", "cover" })
+        {
+            if (FindImage(dataDir, fromId, kind) is not { } file) continue;
+            try
+            {
+                File.Copy(file, NodePath.Join(dataDir, $"profile-{toId}-{kind}{Path.GetExtension(file).ToLowerInvariant()}"), true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                /* without it, as a new profile is */
+            }
+        }
+        string Folder(long id) => NodePath.Join(dataDir, "about-images", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        try
+        {
+            if (!Directory.Exists(Folder(fromId))) return;
+            Directory.CreateDirectory(Folder(toId));
+            foreach (var file in Directory.EnumerateFiles(Folder(fromId)))
+            {
+                File.Copy(file, NodePath.Join(Folder(toId), Path.GetFileName(file)), true);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            /* the me! text still names them; they show as missing images */
+        }
+    }
+
     public static void DeleteFiles(string dataDir, long profileId)
     {
         foreach (var kind in new[] { "avatar", "cover" })

@@ -201,8 +201,10 @@ from the page, its tab and saved web pages, and comes back where it was when tic
 ## Profiles
 
 **Options -> Profiles** manages several playstyles side by side ("left hand", "mouse only"), each
-with its own scores, pp, level and start date. Only the selected one records plays. A new profile
-starts empty and tracks from the moment you create it. **Options -> Settings -> Profile** (or a
+with its own scores, pp, level and start date. Only the selected one records plays. Type a name and
+press **Create & switch**, then choose **Start fresh** for an empty profile that tracks from now, or
+**Duplicate** to start from a copy of another profile: its scores, settings, medals, favourites, link,
+pictures and me!. Rename a profile in Edit profile. **Options -> Settings -> Profile** (or a
 click on the avatar or the name) edits and resets the current profile, imports from an osu!
 account, and has **Keep Favorite Beatmaps the same on every profile**.
 
@@ -236,9 +238,15 @@ part in hand, and keeps what was already copied.
 | Flag | yes |
 | me! | yes (replaces this profile's me!) |
 | Favorite beatmaps | no (added to the list) |
+| Mapped beatmaps | no |
 | Medals | no |
 | Best performances and pinned scores | no |
 | First place ranks | no |
+
+**Mapped beatmaps** brings in the account's own beatmapsets, listed under **Beatmaps** after Favorite
+Beatmaps as on osu!: Ranked, Loved, Guest Participation, Pending, Graveyarded and Nominated Ranked,
+each only when it has any. From then on the app asks osu! for them again at most once a day, at a
+launch or a switch to the profile. Unlinking the account removes them.
 
 **Best performances and pinned scores** bring in up to 200 plays per mode, so a profile's pp and
 accuracy match the website even for plays set on another PC. See
@@ -723,6 +731,9 @@ needs git and the .NET 10 SDK.
 - Each score says what priced it, for example **osu! source 325c8f5**, with `+` and a short code when
   your clone had uncommitted changes. After you change your source, **Rebuild** appears.
 - **Use the release calculator again** switches back and recalculates everything.
+- Every build is kept, under **Built before**: **Use** switches back to one without building it
+  again, and the red minus deletes it. A build made by an earlier version of the app can't be used,
+  only built again or deleted.
 - It's all or nothing: a profile never mixes pp from two formulas. If your source won't build or
   start, nothing changes. If it won't start at a launch, no pp is stored until it does.
 

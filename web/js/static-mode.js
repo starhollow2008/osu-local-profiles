@@ -41,6 +41,13 @@ function profileFor(params) {
       out[section] = full[section].slice(0, asked);
     }
   }
+  // A linked account's own beatmapsets (#64): each list cut to its own page, `mapped_<kind>`.
+  if (Array.isArray(full.mapped)) {
+    out.mapped = full.mapped.map((m) => {
+      const asked = Number(params.get(`mapped_${m.kind}`));
+      return Number.isFinite(asked) && asked > 0 && Array.isArray(m.items) ? { ...m, items: m.items.slice(0, asked) } : m;
+    });
+  }
   return out;
 }
 

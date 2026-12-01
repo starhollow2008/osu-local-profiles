@@ -198,4 +198,38 @@ public class ProfilesTests
         Assert.Equal(first, Profiles.ActiveId(readOnly));
         Assert.Equal("4242", h.Db.Scalar("SELECT value FROM kv WHERE key = 'activeProfileId'"));
     }
+
+    [Fact]
+    public void A_duplicate_is_a_copy_of_every_profile_row_under_its_own_name_and_ids()
+    {
+        using var h = new TempDb();
+        var from = h.ProfileId;
+        h.InsertScore(from, "a");
+        h.InsertScore(from, "b");
+        h.Db.Run("UPDATE scores SET hidden_at = 1 WHERE dedupe_key = 'b'");
+        h.Db.Run("INSERT INTO favorite_beatmapsets (profile_id, beatmapset_id, favorited_at) VALUES (?, 99, 1)", from);
+        h.Db.Run("INSERT INTO deleted_scores (profile_id, dedupe_key, deleted_at) VALUES (?, 'gone', 1)", from);
+        Settings.SettingsStore.Update(h.Db, from, JsonText.From(new { aboutMe = $"[img]/api/about-image/{from}/0123456789abcdef.png[/img]", tagline = "left hand" }));
+
+        var copy = Profiles.Duplicate(h.Db, from, "Left hand copy");
+        Assert.NotEqual(from, copy.Id);
+        Assert.Equal("Left hand copy", copy.Name);
+        Assert.Equal(Profiles.Get(h.Db, from)!.TrackingSince, copy.TrackingSince);
+
+        long Count(string table, long profile) => Convert.ToInt64(h.Db.Scalar($"SELECT COUNT(*) FROM {table} WHERE profile_id = ?", profile));
+        foreach (var table in new[] { "scores", "favorite_beatmapsets", "deleted_scores", "profile_settings" })
+        {
+            Assert.True(Count(table, from) > 0, table);
+            Assert.Equal(Count(table, from), Count(table, copy.Id));
+        }
+        // Its own rows, with the same removed score still removed.
+        Assert.Empty(h.Db.All("SELECT id FROM scores WHERE profile_id = ? AND id IN (SELECT id FROM scores WHERE profile_id = ?)", r => r.GetInt64(0), copy.Id, from));
+        Assert.Equal(1L, h.Db.Scalar("SELECT COUNT(*) FROM scores WHERE profile_id = ? AND hidden_at IS NOT NULL", copy.Id));
+        var settings = Settings.SettingsStore.Get(h.Db, copy.Id);
+        Assert.Equal($"[img]/api/about-image/{copy.Id}/0123456789abcdef.png[/img]", settings.AboutMe);
+        Assert.Equal($"[img]/api/about-image/{from}/0123456789abcdef.png[/img]", Settings.SettingsStore.Get(h.Db, from).AboutMe);
+
+        Assert.Throws<UserError>(() => Profiles.Duplicate(h.Db, from, "Left hand copy"));
+        Assert.Throws<UserError>(() => Profiles.Duplicate(h.Db, 999, "Another"));
+    }
 }

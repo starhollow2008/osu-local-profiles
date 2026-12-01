@@ -491,6 +491,8 @@
     <h3 class="title title--sub title--sub-first"><span data-i18n="heading.favoriteBeatmaps">Favorite Beatmaps</span><span class="title__count" id="favoriteCount">0</span></h3>
     <div class="counting-note" id="favoritesNote" hidden></div>
     <div id="favoriteBeatmaps"></div>
+    <!-- The linked osu! account's own beatmapsets, each list only when it has any, as osu-web's (#64). -->
+    <div id="mappedBeatmaps"></div>
   </section>
 </main>
 
@@ -974,6 +976,7 @@
               <label class="checkgroup__item"><input type="checkbox" data-import="aboutMe"> me!</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="profileHue"> Colour</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="favorites"> Favorite beatmaps</label>
+              <label class="checkgroup__item"><input type="checkbox" data-import="mappedBeatmaps"> Mapped beatmaps</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="bestPerformances"> Best performances</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="pinnedScores"> Pinned scores</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="firstPlaces"> First place ranks</label>
@@ -1256,6 +1259,11 @@
               </div>
               <p class="setting__hint pp-source__status" id="ppSourceStatus" hidden></p>
               <button type="button" id="ppSourceRelease" data-i18n="ppSourceRelease" hidden>Use the release calculator again</button>
+              <!-- Every build kept, to switch back to without building it again (#54). -->
+              <div class="pp-source__builds" id="ppSourceBuilds" hidden>
+                <h5 class="settings-group" data-i18n="ppSource.builds">Built before</h5>
+                <div class="removed-list" id="ppSourceBuildList"></div>
+              </div>
             </div>
           </div>
         </section>
@@ -1472,6 +1480,13 @@
       <input type="text" id="newProfileName" maxlength="60" placeholder="New profile, e.g. left hand"
              aria-label="New profile name" data-i18n-attr="placeholder:newProfileName.placeholder;aria-label:newProfileName.label">
       <button id="profileCreate" type="button" data-i18n="profileCreate">Create &amp; switch</button>
+    </div>
+    <!-- Create asks how the new profile starts (#51): empty, or as a copy of one of these. -->
+    <div class="profile-create-choice" id="profileCreateChoice" hidden>
+      <span class="profile-create-choice__ask" data-i18n="profiles.howToStart">How should it start?</span>
+      <button id="profileStartFresh" type="button" class="primary" data-i18n="profiles.startFresh">Start fresh</button>
+      <button id="profileDuplicate" type="button" data-i18n="profiles.duplicate">Duplicate</button>
+      <select id="profileCopyFrom" aria-label="Profile to duplicate" data-i18n-attr="aria-label:profiles.copyFrom"></select>
     </div>
     <div class="profile-hint" id="profileHint">&nbsp;</div>
 

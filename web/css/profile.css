@@ -3758,14 +3758,16 @@ html.sticky-section-tabs {
   font: inherit;
 }
 
-.identity-link button {
+.identity-link button,
+.profile-create-choice button {
   flex: none;
   padding: 6px 12px;
   border-radius: var(--radius-base);
   background-color: hsl(var(--hsl-b3));
 }
 
-.identity-link button:hover:not(:disabled) {
+.identity-link button:hover:not(:disabled),
+.profile-create-choice button:hover:not(:disabled) {
   background-color: hsl(var(--hsl-b2));
 }
 
@@ -4325,6 +4327,58 @@ html.sticky-section-tabs {
   margin-top: 4px;
   font-size: var(--fs-normal);
   color: hsl(var(--hsl-f1));
+}
+
+/* Profiles: how a new profile starts, asked once its name is in (#51). */
+.profile-create-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.profile-create-choice button.primary {
+  background-color: hsl(var(--hsl-h2));
+  color: #fff;
+  font-weight: 600;
+}
+
+.profile-create-choice button.primary:hover:not(:disabled) {
+  background-color: hsl(var(--hsl-p));
+}
+
+/* A line of its own, so the buttons and the profile to copy stay together under it. */
+.profile-create-choice__ask {
+  flex-basis: 100%;
+  color: hsl(var(--hsl-c2));
+}
+
+.profile-create-choice select {
+  max-width: 200px;
+  background-color: hsl(var(--hsl-b6));
+  color: hsl(var(--hsl-c1));
+  border: 1px solid hsl(var(--hsl-b3));
+  border-radius: var(--radius-base);
+  padding: 6px 8px;
+  font: inherit;
+  color-scheme: dark;
+}
+
+/* Settings -> Calculator: the builds kept (#54), as Removed scores lists its rows. */
+.pp-source__builds {
+  margin-top: 14px;
+}
+
+.pp-source__in-use {
+  flex: none;
+  color: hsl(var(--hsl-h1));
+  font-size: var(--fs-normal);
+}
+
+.removed-row .removed-row__delete:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 /* Settings -> Appearance -> Custom CSS: the stylesheet, in a box made for code. */

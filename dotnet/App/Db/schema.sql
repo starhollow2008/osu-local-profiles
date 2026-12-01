@@ -244,6 +244,25 @@ CREATE TABLE IF NOT EXISTS beatmapset_details (
   fetched_at    INTEGER NOT NULL
 );
 
+-- The beatmapsets the linked osu! account mapped (#64), as its osu! profile lists them under
+-- Beatmaps: ranked, loved, guest, pending, graveyard and nominated, each in osu!'s own order.
+-- Asked for on an import from the account, then at most once a day; replaced whole each time,
+-- and cleared by unlinking. Their details are beatmapset_details, as favourites' are.
+CREATE TABLE IF NOT EXISTS mapped_beatmapsets (
+  profile_id    INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  kind          TEXT    NOT NULL,
+  position      INTEGER NOT NULL,
+  beatmapset_id INTEGER NOT NULL,
+  PRIMARY KEY (profile_id, kind, beatmapset_id)
+);
+
+-- When those were last asked for, and for which account.
+CREATE TABLE IF NOT EXISTS mapped_beatmapsets_fetched (
+  profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL,
+  fetched_at INTEGER NOT NULL
+);
+
 -- The Favorite Beatmaps list every profile shares, used while config.json's sharedFavorites
 -- is on (the default). syncFavoriteSharing in src/favorites.ts merges the per-profile lists
 -- into it when sharing is switched on, and copies it back out when it is switched off.

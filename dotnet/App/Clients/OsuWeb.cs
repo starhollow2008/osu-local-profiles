@@ -477,17 +477,27 @@ internal sealed partial class OsuWeb
     /// Every beatmapset an account has favourited, newest first, a hundred a request until a page
     /// comes back empty or adds nothing new. <paramref name="onPage"/> hears how many are read so far.
     /// </summary>
-    public async Task<List<BeatmapsetDetails>> FetchFavouriteBeatmapsets(double userId, Action<int>? onPage = null)
+    public Task<List<BeatmapsetDetails>> FetchFavouriteBeatmapsets(double userId, Action<int>? onPage = null) =>
+        FetchUserBeatmapsets(userId, "favourite", onPage);
+
+    /// <summary>
+    /// One of a user's lists of beatmapsets, as their osu! profile shows it: <c>favourite</c>, or one
+    /// they mapped (<see cref="MappedBeatmapsets.Kinds"/>, #64). Every page of it, a hundred at a time.
+    /// </summary>
+    public async Task<List<BeatmapsetDetails>> FetchUserBeatmapsets(double userId, string kind, Action<int>? onPage = null)
     {
         if (!IsWholePositive(userId)) throw new InvalidOperationException("not a user id");
-        const string shapeError = "the favourites were not in the shape expected; osu! may have changed them";
+        if (kind != "favourite" && !MappedBeatmapsets.Kinds.Contains(kind)) throw new InvalidOperationException("not a list of beatmapsets");
+        var shapeError = kind == "favourite"
+            ? "the favourites were not in the shape expected; osu! may have changed them"
+            : $"the {kind} beatmaps were not in the shape expected; osu! may have changed them";
         var sets = new List<BeatmapsetDetails>();
         var seen = new HashSet<double>();
         var offset = 0;
         while (true)
         {
             var response = await Fetch(
-                $"https://osu.ppy.sh/users/{Js.NumberToString(userId)}/beatmapsets/favourite?limit={FavouritesPage}&offset={offset}",
+                $"https://osu.ppy.sh/users/{Js.NumberToString(userId)}/beatmapsets/{kind}?limit={FavouritesPage}&offset={offset}",
                 "application/json", "could not reach osu.ppy.sh");
             if (!response.Ok) throw Answered(response.Status);
             if (Parse(await response.Text()) is not { ValueKind: JsonValueKind.Array } list) throw new InvalidOperationException(shapeError);

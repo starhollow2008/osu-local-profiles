@@ -53,6 +53,10 @@ internal static class Favorites
         return data is not null && JsonText.TryParse(data, out var details) ? details : null;
     }
 
+    /// <summary>A beatmapset's card from its cached details, or null when they have gone: a mapper's sets (#64).</summary>
+    public static Dictionary<string, object?>? Card(Database db, object? beatmapsetId) =>
+        DetailsFor(db, beatmapsetId) is { } details ? FromDetails(details, null) : null;
+
     /// <summary>The favourites as cards, most recently favourited first, <paramref name="limit"/> at a time.</summary>
     public static List<Dictionary<string, object?>> List(Database db, FavoriteScope scope, long limit)
     {

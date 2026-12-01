@@ -417,6 +417,64 @@ public class PpSourceTests
     }
 
     [Fact]
+    public async Task Every_build_is_kept_to_switch_back_to_and_one_is_deleted_only_when_not_in_use()
+    {
+        var data = Tmp("olp-pp-data-");
+        var source = FakeSource();
+        try
+        {
+            var program = NodePath.Join(data, "Program.cs");
+            File.WriteAllText(program, "class A {}\n");
+            var stamp = SourceHelper.ProgramStamp(program);
+            BuiltHelper Fake(string name, double at, string? withStamp)
+            {
+                var dir = NodePath.Join(data, "pp-source", name);
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(NodePath.Join(dir, "osu-pp.dll"), "");
+                return new BuiltHelper($"source {name}", source, dir, at, withStamp);
+            }
+
+            // One built before the list was kept is in helper.json alone, and is listed all the same.
+            var first = Fake("abc1234", 1, stamp);
+            SourceHelper.Choose(data, first);
+            Assert.Equal(["abc1234"], SourceHelper.Builds(data).Select(b => Path.GetFileName(b.Dir)));
+
+            var second = Fake("def5678", 2, stamp);
+            var old = Fake("0ld0000", 3, "000000000000");
+            SourceHelper.Remember(data, second);
+            SourceHelper.Remember(data, old);
+            Assert.Equal(["0ld0000", "def5678", "abc1234"], SourceHelper.Builds(data).Select(b => Path.GetFileName(b.Dir)));
+            // Kept after a sweep, which removes only what no build points at.
+            Directory.CreateDirectory(NodePath.Join(data, "pp-source", "building-1"));
+            SourceHelper.Sweep(NodePath.Join(data, "pp-source"), [.. SourceHelper.Builds(data).Select(b => b.Dir)]);
+            Assert.Equal(3, SourceHelper.Builds(data).Count);
+            Assert.False(Directory.Exists(NodePath.Join(data, "pp-source", "building-1")));
+
+            var service = new PpSource(
+                new PpSourceTracker((_, _) => throw new InvalidOperationException("must not switch"), () => "source abc1234", () => false),
+                data, program, () => source, _ => throw new InvalidOperationException("must not save"));
+            var view = service.View().Builds;
+            Assert.True(view.Single(b => b.Name == "abc1234").InUse);
+            Assert.False(view.Single(b => b.Name == "def5678").InUse);
+            Assert.True(view.Single(b => b.Name == "0ld0000").Outdated);
+
+            Assert.Contains("no such build", (await service.UseBuild("nothing")).Error);
+            Assert.Contains("earlier version of this app", (await service.UseBuild("0ld0000")).Error);
+            Assert.Contains("in use", service.Forget("abc1234").Error);
+
+            Assert.Null(service.Forget("def5678").Error);
+            Assert.False(Directory.Exists(second.Dir));
+            Assert.Equal(["0ld0000", "abc1234"], SourceHelper.Builds(data).Select(b => Path.GetFileName(b.Dir)));
+            Assert.Equal(first.Dir, SourceHelper.Read(data)!.Dir);
+        }
+        finally
+        {
+            Directory.Delete(data, true);
+            Directory.Delete(source, true);
+        }
+    }
+
+    [Fact]
     public async Task Nothing_switches_while_scores_are_being_recalculated()
     {
         var data = Tmp("olp-pp-data-");

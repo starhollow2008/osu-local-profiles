@@ -13,12 +13,19 @@ internal sealed record PpSourceBuilding(string Source, string Line);
 internal sealed record PpSourceState(string Source, string? Version, PpSourceBuilding? Building, string? Error);
 
 /// <summary>
+/// A build kept to switch back to (#54): by its folder's name, what it is labelled and built from,
+/// whether it prices now, and whether this app's helper code has changed since, so it can't be used.
+/// </summary>
+internal sealed record PpSourceBuild(string Name, string Version, string Source, double BuiltAt, bool InUse, bool Outdated);
+
+/// <summary>
 /// <see cref="PpSourceState"/>, and <c>now</c>: what the source folder would be labelled if it were
 /// built now. It differs from <c>version</c> once the player has changed their source since it was
 /// built, and the page offers a rebuild then. It does too when <c>outdated</c>: the helper was built
 /// by an earlier version of this app, whose helper code can't answer everything this one asks.
 /// </summary>
-internal sealed record PpSourceView(string Source, string? Version, PpSourceBuilding? Building, string? Error, string? Now, bool Outdated);
+internal sealed record PpSourceView(string Source, string? Version, PpSourceBuilding? Building, string? Error, string? Now, bool Outdated,
+    List<PpSourceBuild> Builds);
 
 /// <summary>What the switch needs from the tracker, so the tests can stand in for it.</summary>
 internal sealed record PpSourceTracker(
@@ -124,7 +131,13 @@ internal sealed class PpSource
                 current = null;
             }
         }
-        return new PpSourceView(now.Source, now.Version, now.Building, now.Error, current, outdated);
+        var stamp = SourceHelper.ProgramStamp(program);
+        var inUse = now.Source.Length > 0 ? SourceHelper.Read(dataDir) : null;
+        var builds = SourceHelper.Builds(dataDir).Select(b => new PpSourceBuild(
+            Path.GetFileName(b.Dir), b.Version, b.Source, b.BuiltAt,
+            inUse is not null && SourceHelper.SameFolder(inUse.Dir, b.Dir) && now.Version == b.Version,
+            SourceHelper.Outdated(b, stamp))).ToList();
+        return new PpSourceView(now.Source, now.Version, now.Building, now.Error, current, outdated, builds);
     }
 
     private void OnChanged() => Changed?.Invoke(State());
@@ -145,7 +158,7 @@ internal sealed class PpSource
     /// <paramref name="source"/> as the one in use. Refused, with nothing changed, if a recalculation
     /// began meanwhile.
     /// </summary>
-    private async Task<PpSourceState> SwitchTo(OfficialCalculator calculator, string source)
+    private async Task<PpSourceState> SwitchTo(OfficialCalculator calculator, string source, BuiltHelper? helper = null)
     {
         if (tracker.Recalculating())
         {
@@ -156,6 +169,8 @@ internal sealed class PpSource
         {
             await tracker.SwitchCalculator(calculator, () =>
             {
+                // The build a launch starts, written with the source it is built from, never one without the other.
+                if (helper is not null) SourceHelper.Choose(dataDir, helper);
                 setSource(source);
                 lock (gate) error = null;
                 OnChanged();
@@ -217,14 +232,16 @@ internal sealed class PpSource
             return Fail(e.Message);
         }
 
-        // Built from exactly this source as it is now, by this app's helper code as it is now. One built
-        // by an earlier version of the app is built again, or it can't answer what this one asks.
-        var built = SourceHelper.Read(dataDir);
-        var helper = SourceHelper.IsCurrent(built, source, version, SourceHelper.ProgramStamp(program)) ? built : null;
+        // Built from exactly this source as it is now, by this app's helper code as it is now, among the
+        // builds kept (#54). One built by an earlier version of the app is built again, or it can't
+        // answer what this one asks.
+        var stamp = SourceHelper.ProgramStamp(program);
+        var helper = SourceHelper.Builds(dataDir).FirstOrDefault(b => SourceHelper.IsCurrent(b, source, version, stamp));
 
         // In use already, and current: nothing to do.
         var inUse = getSource();
-        if (helper is not null && inUse.Length > 0 && SourceHelper.SameFolder(inUse, source) && tracker.CalculatorVersion() == version)
+        if (helper is not null && inUse.Length > 0 && SourceHelper.SameFolder(inUse, source) && tracker.CalculatorVersion() == version
+            && SourceHelper.Read(dataDir) is { } running && SourceHelper.SameFolder(running.Dir, helper.Dir))
         {
             lock (gate) error = null;
             OnChanged();
@@ -266,8 +283,46 @@ internal sealed class PpSource
         {
             return Fail($"it built, but the calculator from your osu! source ({helper.Version}) would not start");
         }
-        return await SwitchTo(calculator, source);
+        return await SwitchTo(calculator, source, helper);
     });
+
+    /// <summary>A kept build, by its folder's name (#54), or null when there is none of that name.</summary>
+    private BuiltHelper? Kept(string name) => SourceHelper.Builds(dataDir).FirstOrDefault(b => Path.GetFileName(b.Dir) == name);
+
+    /// <summary>
+    /// Switch to a build kept from before (#54), without building anything: what it was built from may
+    /// have changed or gone since, and the build is still the code it was. One built by an earlier
+    /// version of this app is refused, since it can't answer everything this one asks.
+    /// </summary>
+    public Task<PpSourceState> UseBuild(string name) => Exclusive(async () =>
+    {
+        if (Kept(name) is not { } helper) return Fail("there is no such build");
+        if (SourceHelper.Outdated(helper, SourceHelper.ProgramStamp(program)))
+        {
+            return Fail("that build is from an earlier version of this app; build its source again");
+        }
+        var calculator = await OfficialCalculator.Start(SourceHelper.Candidate(helper), helper.Version);
+        if (calculator is null) return Fail($"the calculator built from your osu! source ({helper.Version}) would not start");
+        return await SwitchTo(calculator, helper.Source, helper);
+    });
+
+    /// <summary>A kept build deleted (#54). Not the one in use, which is running.</summary>
+    public PpSourceState Forget(string name)
+    {
+        if (Kept(name) is not { } helper) return Fail("there is no such build");
+        if (View().Builds.Any(b => b.InUse && b.Name == name)) return Fail("that build is in use; switch to another first");
+        try
+        {
+            SourceHelper.Forget(dataDir, helper);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return Fail($"it could not be deleted: {e.Message}");
+        }
+        lock (gate) error = null;
+        OnChanged();
+        return State();
+    }
 
     /// <summary>Switch back to the bundled release.</summary>
     public Task<PpSourceState> UseRelease() => Exclusive(async () =>

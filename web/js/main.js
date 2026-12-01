@@ -278,16 +278,21 @@ const PAGE_ALL = 10_000;
  * Favorite Beatmaps pages as osu!'s does: its cards sit two to a row, so osu!'s three rows
  * are six cards, and "show more" adds rows of two cards -- 25 rows, 50 cards, by default.
  */
-const PAGE_FIRST_SIZES = { favorites: 6 };
-const CARDS_PER_ROW = { favorites: 2 };
-const PAGED = ['events', 'top', 'firsts', 'mostPlayed', 'recent', 'favorites'];
+/** A linked account's own beatmapsets (#64), after the favourites, in osu-web's order: paged as they are. */
+const MAPPED_KINDS = ['ranked', 'loved', 'guest', 'pending', 'graveyard', 'nominated'];
+const MAPPED_SECTIONS = MAPPED_KINDS.map((kind) => `mapped_${kind}`);
+const PAGE_FIRST_SIZES = { favorites: 6, ...Object.fromEntries(MAPPED_SECTIONS.map((s) => [s, 6])) };
+const CARDS_PER_ROW = { favorites: 2, ...Object.fromEntries(MAPPED_SECTIONS.map((s) => [s, 2])) };
+const PAGED = ['events', 'top', 'firsts', 'mostPlayed', 'recent', 'favorites', ...MAPPED_SECTIONS];
+/** Beatmapsets belong to the profile rather than a mode. */
+const PROFILE_WIDE = new Set(['favorites', ...MAPPED_SECTIONS]);
 const firstPage = (section) => PAGE_FIRST_SIZES[section] ?? PAGE_FIRST;
 const pageStep = (section) => (settings.showMoreRows || PAGE_STEP) * (CARDS_PER_ROW[section] ?? 1);
 
 const shown = Object.fromEntries(PAGED.map((s) => [s, firstPage(s)]));
 const resetPaging = () => {
-  // Favourites belong to the profile rather than a mode, so a mode switch leaves them be.
-  for (const section of PAGED) if (section !== 'favorites') shown[section] = firstPage(section);
+  // Beatmapsets belong to the profile rather than a mode, so a mode switch leaves them be.
+  for (const section of PAGED) if (!PROFILE_WIDE.has(section)) shown[section] = firstPage(section);
 };
 
 let mode = 0;
@@ -1084,11 +1089,22 @@ async function loadProfile() {
   $('favoriteCount').textContent = fmt(favoritesTotal);
   favoriteCount = favoritesTotal;
   renderFavoritesClear();
-  setPopupCards(data.favorites ?? []);
+  const mapped = Array.isArray(data.mapped) ? data.mapped : [];
+  setPopupCards([...(data.favorites ?? []), ...mapped.flatMap((m) => m.items ?? [])]);
   $('favoriteBeatmaps').innerHTML =
     favoriteList(data.favorites) +
     showMore('favorites', (data.favorites ?? []).length, shown.favorites, favoritesTotal, settings.showMoreAll);
   renderFavoritesNote(favoritesTotal);
+  // The linked account's own beatmapsets (#64): each list that has any, under its count.
+  $('mappedBeatmaps').innerHTML = mapped
+    .filter((m) => MAPPED_KINDS.includes(m.kind))
+    .map((m) => {
+      const section = `mapped_${m.kind}`;
+      return `<h3 class="title title--sub"><span>${escapeHtml(mappedTitle(m.kind))}</span><span class="title__count">${fmt(m.count)}</span></h3>` +
+        favoriteList(m.items) +
+        showMore(section, (m.items ?? []).length, shown[section], m.count, settings.showMoreAll);
+    })
+    .join('');
   // The redraw replaced the playing card with one showing play; give it back its state. If
   // the card is gone the clip plays on, as osu!'s does, with the bar still in charge of it.
   syncPlayers();
@@ -1097,6 +1113,18 @@ async function loadProfile() {
   // hover listener was attached to. Re-arming here rather than per chart keeps it to one
   // call that cannot be forgotten when a chart moves.
   bindCharts(document);
+}
+
+/** osu-web's title for each of a mapper's lists. Literal keys, which the i18n check can see. */
+function mappedTitle(kind) {
+  switch (kind) {
+    case 'ranked': return t('heading.rankedBeatmaps');
+    case 'loved': return t('heading.lovedBeatmaps');
+    case 'guest': return t('heading.guestBeatmaps');
+    case 'pending': return t('heading.pendingBeatmaps');
+    case 'graveyard': return t('heading.graveyardBeatmaps');
+    default: return t('heading.nominatedBeatmaps');
+  }
 }
 
 /**
@@ -1477,6 +1505,7 @@ function osuImportText(state) {
     case 'scores': return t('progress.scores', { mode: MODE_NAMES[state.mode] ?? '' });
     case 'replays': return t('progress.replays');
     case 'pricing': return t('progress.pricing', { done: fmt(state.done), total: fmt(state.total) });
+    case 'beatmapsets': return t('progress.beatmapsets');
     default: return t('import.running');
   }
 }
@@ -2798,7 +2827,8 @@ $('identityFile').onchange = async () => {
  * request; later, at the user's request, a brand-new install shows this section once by itself
  * as the welcome (dotnet/App/ProfileWrites.cs), and closing that in any way ends it for good.
  * Avatar, banner, flag, me! and colour are ticked by default; favorites are not, because they add
- * to a list rather than replacing one thing.
+ * to a list rather than replacing one thing. Mapped beatmaps are not either (#64): ticking them has
+ * the app ask osu! for them once a day from then on, which is a choice, not a default.
  */
 /*
  * Best performances and pinned scores start unticked, like favorites and unlike the five
@@ -2807,11 +2837,11 @@ $('identityFile').onchange = async () => {
  * while it was tracking. Wanting that overruled is a decision worth ticking a box for.
  */
 const IMPORT_DEFAULTS = {
-  avatar: true, cover: true, country: true, aboutMe: true, profileHue: true,
+  avatar: true, cover: true, country: true, aboutMe: true, profileHue: true, mappedBeatmaps: false,
   favorites: false, bestPerformances: false, pinnedScores: false, firstPlaces: false, medals: false,
 };
 const IMPORT_FAVORITES_ONLY = {
-  avatar: false, cover: false, country: false, aboutMe: false, profileHue: false,
+  avatar: false, cover: false, country: false, aboutMe: false, profileHue: false, mappedBeatmaps: false,
   favorites: true, bestPerformances: false, pinnedScores: false, firstPlaces: false, medals: false,
 };
 
@@ -4386,6 +4416,7 @@ async function loadPpSource() {
     ppCalculator = { ...ppCalculator, source: d };
     ppSourceNow = d.now ?? null;
     ppSourceOutdated = d.outdated === true;
+    ppSourceBuilds = Array.isArray(d.builds) ? d.builds : [];
     renderPpSource();
   } catch {
     /* the panel shows what it already had */
@@ -4434,7 +4465,61 @@ function renderPpSource() {
     || (same && (!ppSourceNow || ppSourceNow === s.version) && !ppSourceOutdated && !s.error);
   $('ppSourceRelease').hidden = !inUse;
   $('ppSourceRelease').disabled = busy;
+  renderPpSourceBuilds(busy);
 }
+
+/** The builds kept (#54), from the last time Settings asked: switched to or deleted with a second press. */
+let ppSourceBuilds = [];
+
+function renderPpSourceBuilds(busy) {
+  $('ppSourceBuilds').hidden = ppSourceBuilds.length === 0;
+  $('ppSourceBuildList').innerHTML = ppSourceBuilds
+    .map((b) => {
+      const name = escapeHtml(b.name);
+      const meta = [b.source, new Date(b.builtAt).toLocaleDateString(currentLocale())]
+        .concat(b.outdated ? [t('ppSource.buildOutdated')] : [])
+        .map(escapeHtml)
+        .join(' &middot; ');
+      const use = b.inUse
+        ? `<span class="pp-source__in-use">${escapeHtml(t('ppSource.buildInUse'))}</span>`
+        : `<button type="button" data-use-build="${name}"${busy || b.outdated ? ' disabled' : ''}>${escapeHtml(t('ppSource.useBuild'))}</button>`;
+      return `<div class="removed-row">
+        <div class="removed-row__detail">
+          <div class="u-ellipsis">${escapeHtml(sourceCommit(b.version))}</div>
+          <div class="removed-row__meta u-ellipsis" title="${escapeHtml(b.source)}">${meta}</div>
+        </div>
+        ${use}
+        <button type="button" class="removed-row__delete" data-forget-build="${name}"${b.inUse || busy ? ' disabled' : ''}
+                title="${escapeHtml(t('ppSource.deleteBuild'))}" aria-label="${escapeHtml(t('ppSource.deleteBuild'))}">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="2" rx="1" fill="currentColor"/></svg>
+        </button>
+      </div>`;
+    })
+    .join('');
+}
+
+$('ppSourceBuildList').onclick = async (e) => {
+  const use = e.target.closest('[data-use-build]');
+  const forget = e.target.closest('[data-forget-build]');
+  const button = use ?? forget;
+  if (!button || button.disabled) return;
+  // Switching recalculates every score, and deleting can't be undone: each takes a second press.
+  if (!armed(button, use ? t('ppSource.confirmUse') : t('removed.deleteConfirm'))) return;
+  button.disabled = true;
+  try {
+    if (use) {
+      const d = await postJson('/api/pp-source', { build: use.dataset.useBuild }, 'could not switch the calculator');
+      ppCalculator = { ...ppCalculator, source: d };
+    } else {
+      const d = await postJson('/api/pp-source', { forget: forget.dataset.forgetBuild }, 'could not delete it');
+      ppCalculator = { ...ppCalculator, source: d };
+      ppSourceBuilds = Array.isArray(d.builds) ? d.builds : ppSourceBuilds;
+    }
+  } catch (err) {
+    ppCalculator = { ...ppCalculator, source: { ...ppCalculator.source, error: err.message } };
+  }
+  renderPpSource();
+};
 
 /** A source's label without its prefix, where the sentence around it already says "source". */
 const sourceCommit = (version) => version.replace(/^source /, '');
@@ -4545,7 +4630,6 @@ function renderProfiles() {
                   t('profiles.switchTo'),
                 )}</button>`
           }
-          <button type="button" data-act="rename" data-id="${p.id}">${escapeHtml(t('profiles.rename'))}</button>
           <button type="button" class="danger" data-act="delete" data-id="${p.id}"
                   ${canDelete ? '' : `disabled title="${escapeHtml(t('profiles.onlyProfile'))}"`}>${escapeHtml(t('profiles.delete'))}</button>
         </div>
@@ -4569,6 +4653,7 @@ function openProfiles() {
   if (isStatic) return;
   setMenuOpen(false);
   $('newProfileName').value = '';
+  $('profileCreateChoice').hidden = true;
   profileHint(' ');
   renderProfiles();
   $('profilesModal').hidden = false;
@@ -4604,15 +4689,6 @@ $('profileList').onclick = async (e) => {
       return;
     }
 
-    if (button.dataset.act === 'rename') {
-      const name = prompt(t('profiles.renamePrompt'), profile.name);
-      if (name === null || name.trim() === profile.name) return;
-      await profileAction({ action: 'rename', id, name });
-      await loadState();
-      profileHint(t('profiles.renamed', { name: name.trim() }));
-      return;
-    }
-
     if (button.dataset.act === 'delete') {
       const doomed = { name: profile.name, n: profile.scoreCount };
       const warning =
@@ -4637,26 +4713,52 @@ $('profileList').onclick = async (e) => {
   }
 };
 
-$('profileCreate').onclick = async () => {
+/*
+ * Create asks how the new profile starts (#51): fresh, or as a copy of a profile, the one in use
+ * picked to begin with. Renaming is Edit profile's, so the list itself only switches and deletes.
+ */
+$('profileCreate').onclick = () => {
   const name = $('newProfileName').value.trim();
   if (!name) {
     profileHint(t('profiles.needName'), true);
     $('newProfileName').focus();
     return;
   }
+  $('profileCopyFrom').innerHTML = profiles
+    .map((p) => `<option value="${p.id}"${p.active ? ' selected' : ''}>${escapeHtml(p.name)}</option>`)
+    .join('');
+  $('profileCreateChoice').hidden = false;
+  $('profileStartFresh').focus();
+};
+
+$('profileStartFresh').onclick = () => void createProfile(null);
+$('profileDuplicate').onclick = () => void createProfile(Number($('profileCopyFrom').value));
+
+/** A new profile, fresh or a copy of `copyFrom` (an id), switched to at once. */
+async function createProfile(copyFrom) {
+  const name = $('newProfileName').value.trim();
+  if (!name) return;
+  for (const id of ['profileStartFresh', 'profileDuplicate']) $(id).disabled = true;
   try {
-    await profileAction({ action: 'create', name });
+    await profileAction({ action: 'create', name, ...(copyFrom === null ? {} : { copyFrom }) });
     $('newProfileName').value = '';
+    $('profileCreateChoice').hidden = true;
     toast(t('profiles.createdToast', { name }));
     await Promise.all([loadState(), loadProfile()]);
     profileHint(t('profiles.created', { name }));
   } catch (err) {
     profileHint(err.message, true);
+  } finally {
+    for (const id of ['profileStartFresh', 'profileDuplicate']) $(id).disabled = false;
   }
-};
+}
 
 $('newProfileName').onkeydown = (e) => {
   if (e.key === 'Enter') $('profileCreate').click();
+};
+// A changed name asks again.
+$('newProfileName').oninput = () => {
+  $('profileCreateChoice').hidden = true;
 };
 
 /* ------------------------------------------------------- export and backup */
@@ -5803,6 +5905,8 @@ on('app-config', (e) => {
 // Pin, unpin and remove all change what the page should be showing.
 // Another tab favouriting or unfavouriting changes this one's cards and menus.
 on('favorites', () => loadProfile());
+// The linked account's own beatmapsets, asked for again (#64).
+on('beatmapsets', () => loadProfile());
 // Medals copied from osu!: shown, never announced as unlocked -- see forgetAnnouncedMedals.
 on('medals', () => {
   forgetAnnouncedMedals();

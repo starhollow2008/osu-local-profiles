@@ -186,6 +186,19 @@ internal static partial class Server
         }
         await WithBody(context, async body =>
         {
+            // A build kept from before (#54), by its folder's name: switched to, or deleted.
+            if (Js.IsString(Js.Get(body, "build"), out var build))
+            {
+                _ = service.UseBuild(build);
+                await Json(context, service.State());
+                return;
+            }
+            if (Js.IsString(Js.Get(body, "forget"), out var forget))
+            {
+                service.Forget(forget);
+                await Json(context, service.View());
+                return;
+            }
             var source = Js.IsString(Js.Get(body, "source"), out var asked) ? Js.Trim(asked) : null;
             if (source is null)
             {
@@ -621,6 +634,8 @@ internal static partial class Server
                     return;
                 case "unlink":
                     SettingsStore.Update(opts.Db, id, JsonText.From(new { linkedUserId = 0, linkedUsername = "" }), fallbacks);
+                    // The account's own beatmapsets go with it (#64).
+                    MappedBeatmapsets.Clear(opts.Db, id);
                     opts.Events.Broadcast("identity", new { linked = 0 });
                     await Json(context, new { ok = true, settings = SettingsStore.Get(opts.Db, id, fallbacks) });
                     return;
@@ -931,9 +946,12 @@ internal static partial class Server
             {
                 case "create":
                 {
-                    var profile = Profiles.Create(db, NameOf(body));
+                    // Started fresh, or as a copy of another profile (#51): `copyFrom`, its id.
+                    var copyFrom = Js.Get(body, "copyFrom") is { ValueKind: not JsonValueKind.Null } from ? Js.ToNumber(from) : (double?)null;
+                    var profile = copyFrom is { } source ? Profiles.Duplicate(db, source, NameOf(body)) : Profiles.Create(db, NameOf(body));
                     // Anything left under this id by a profile deleted before ids were kept apart.
                     Identity.DeleteFiles(opts.Paths.DataDir, profile.Id);
+                    if (copyFrom is { } copied) Identity.CopyFiles(opts.Paths.DataDir, (long)copied, profile.Id);
                     Profiles.SetActive(db, profile.Id);
                     await tracker.SwitchProfile(profile.Id, profile.TrackingSince);
                     opts.Events.Broadcast("profiles", new { active = profile.Id });
@@ -950,6 +968,8 @@ internal static partial class Server
                     opts.Events.Broadcast("profiles", new { active = profile.Id });
                     // The profile switched to: where its plays placed, and its Daily Challenge and Ranked Play.
                     if (opts.RankEvents is { } rank) _ = rank.CatchUp();
+                    // And its linked account's own beatmapsets, when a day old (#64).
+                    _ = Server.RefreshMapped(opts);
                     Console.WriteLine($"\n  now tracking \"{profile.Name}\"\n");
                     await Json(context, new { ok = true, profile, profiles = Profiles.List(db) });
                     return;

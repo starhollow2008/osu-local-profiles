@@ -127,6 +127,8 @@ internal static class ProfileApi
             // Favourites are the profile's, not a mode's, as osu!'s are the account's.
             favorites = Favorites.List(db, favorites, Page(request, "favorites", 6)),
             favoriteIds = Favorites.Ids(db, favorites),
+            // The linked account's own beatmapsets, after the favourites, as osu-web lists them (#64).
+            mapped = MappedBeatmapsets.View(db, profileId, kind => Page(request, $"mapped_{kind}", 6)),
             totals = new
             {
                 top = Math.Min(stats.DistinctRankedBeatmaps, TopPlays),

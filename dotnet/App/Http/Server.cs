@@ -146,10 +146,18 @@ internal static partial class Server
             opts.RankEvents = rank;
             tracker.Score += score => rank.Played(score.Client, score.Grade, score.Mode);
             _ = rank.CatchUp();
+            // The linked account's own beatmapsets (#64), when a day old: the page draws them again.
+            _ = RefreshMapped(opts);
         }
         var app = builder.Build();
         app.Run(context => Handle(context, opts));
         return app;
+    }
+
+    /// <summary>The active profile's mapped beatmapsets asked for again when due (#64); every open page redraws if they were.</summary>
+    internal static async Task RefreshMapped(ServerOptions opts)
+    {
+        if (await MappedBeatmapsets.Refresh(opts.Db, opts.Osu, Profiles.ActiveId(opts.Db))) opts.Events.Broadcast("beatmapsets", new { });
     }
 
     /// <summary>Can this machine bind IPv6's loopback? Not where IPv6 is switched off.</summary>

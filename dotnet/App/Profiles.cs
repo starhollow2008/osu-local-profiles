@@ -129,6 +129,49 @@ internal static class Profiles
         return Get(db, id)!;
     }
 
+    /// <summary>
+    /// A new profile that starts as a copy of another (#51): its scores, unfinished plays, settings,
+    /// medals, favourites, removed and declined plays, and everything else kept per profile, under a
+    /// name of its own. Every table with a <c>profile_id</c> is copied, so one added later is copied
+    /// too, and a row's own id is given afresh. Its pictures and me! images are files: see
+    /// <see cref="Identity.CopyFiles"/>.
+    /// </summary>
+    public static Profile Duplicate(Database db, double fromId, string? name)
+    {
+        var clean = CleanName(name);
+        if (db.Exists("SELECT 1 AS hit FROM profiles WHERE name = ?", clean)) throw new UserError($"a profile called \"{clean}\" already exists");
+        if (!double.IsFinite(fromId) || fromId != Math.Floor(fromId) || Get(db, (long)fromId) is not { } from)
+        {
+            throw new UserError($"no profile with id {Js.NumberToString(fromId)}");
+        }
+
+        long id = 0;
+        db.Transaction(() =>
+        {
+            id = LastGiven(db) + 1;
+            db.Run("""
+                INSERT INTO profiles (id, name, created_at, tracking_since, default_mode)
+                SELECT ?, ?, ?, tracking_since, default_mode FROM profiles WHERE id = ?
+                """, id, clean, Js.Now(), from.Id);
+            RememberGiven(db, id);
+            foreach (var table in db.All("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'profiles'", r => r.GetString(0)))
+            {
+                var columns = db.All("SELECT name, pk FROM pragma_table_info(?)", r => (Name: r.GetString(0), Key: r.GetInt64(1)), table);
+                if (!columns.Any(c => c.Name == "profile_id")) continue;
+                // A row's own id (INTEGER PRIMARY KEY alone) is given afresh; the rest are copied as they are.
+                var ownId = columns.Count(c => c.Key > 0) == 1 ? columns.Single(c => c.Key > 0).Name : null;
+                var copied = columns.Where(c => c.Name != ownId || ownId == "profile_id").Select(c => c.Name).ToList();
+                var into = string.Join(", ", copied.Select(c => $"\"{c}\""));
+                var from_ = string.Join(", ", copied.Select(c => c == "profile_id" ? "?" : $"\"{c}\""));
+                db.Run($"INSERT INTO \"{table}\" ({into}) SELECT {from_} FROM \"{table}\" WHERE profile_id = ?", id, from.Id);
+            }
+            // The me! images it shows are addressed by profile; the copy shows its own copies of them.
+            db.Run("UPDATE profile_settings SET value = REPLACE(value, ?, ?) WHERE profile_id = ? AND key = 'aboutMe'",
+                $"/api/about-image/{from.Id}/", $"/api/about-image/{id}/", id);
+        });
+        return Get(db, id)!;
+    }
+
     public static Profile Rename(Database db, double id, string? name)
     {
         var clean = CleanName(name);

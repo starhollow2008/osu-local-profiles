@@ -878,6 +878,23 @@ described by its numbers and **stores nothing**. It is a hand entry that is neve
   calculator's `ranked`, so "counts" still has one definition. The same totals say what a new score
   did, in its live notice, and what a removal or restore did (#62): `ppChange` per ruleset.
 
+### Kept builds, duplicated profiles and a mapper's beatmaps
+
+**Every build from source is kept** (#54): `data/pp-source/builds.json` lists them, with the one a
+launch starts still `helper.json`, written by the switch itself (`SourceHelper.Choose` beside
+`setSource`) so the two never disagree. `PpSource.Use` reuses a current build of the folder instead
+of building again, and `UseBuild` switches to any kept one; one built from older helper code
+(`Outdated`) is refused. A sweep removes only folders no build points at.
+
+**A duplicated profile copies every table with a `profile_id`** (`Profiles.Duplicate`, #51), found
+from the schema rather than listed, so a table added later is copied too; a row's own id is given
+afresh. Its me! text is pointed at its own copies of the images (`Identity.CopyFiles`).
+
+**A mapper's beatmapsets** (#64, `MappedBeatmapsets`) are osu-web's `users/{id}/beatmapsets/{kind}`
+lists, in its order, kept whole per profile in `mapped_beatmapsets` with their details in
+`beatmapset_details`, as favourites' are. Asked for only once an import has ticked Mapped beatmaps,
+then at most daily at a launch or a switch, as rank events are.
+
 ### Stop
 
 Import scores, Settings' Recalculate every score and Import from osu! each have a Stop (#56,

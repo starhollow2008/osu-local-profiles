@@ -18,7 +18,11 @@ import { currentLocale, DEFAULT_LOCALE, t } from './i18n.js';
 import { tierBadges } from './ranked-play.js';
 
 /** How much of each list the copy carries: every row the page could ask for, within reason. */
-const LENGTHS = { events: 500, top: 100, recent: 500, mostPlayed: 500, favorites: 500 };
+const LENGTHS = {
+  events: 500, top: 100, recent: 500, mostPlayed: 500, favorites: 500,
+  // A linked account's own beatmapsets (#64), each list as favourites are.
+  ...Object.fromEntries(['ranked', 'loved', 'guest', 'pending', 'graveyard', 'nominated'].map((kind) => [`mapped_${kind}`, 500])),
+};
 
 const ABOUT_IMAGE = /\/api\/about-image\/\d+\/[0-9a-f]{16}\.(?:png|jpg|webp|gif)/g;
 
