@@ -6,6 +6,8 @@
  * so a copied link keeps working after a profile switch. Pinning is offered only when the
  * score is the active profile's, because pins are changed on the active profile.
  */
+// Leaves the player's own stylesheet out when the page is opened with ?safe, as the profile does.
+import { safeMode } from './custom-css.js';
 import { scoreCard } from './score-card.js';
 import {
   cardOwner,

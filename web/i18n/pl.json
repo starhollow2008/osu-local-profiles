@@ -1119,5 +1119,8 @@
   "bulk.removed": "Usunięto z profilu: {n} - cofnij to w Ustawieniach",
   "bulk.restored": "Przywrócono: {n}",
   "removedRestorePicked": "Przywróć zaznaczone",
-  "installSettings.stickySectionTabs": "Zachowaj linki sekcji u góry podczas przewijania"
+  "installSettings.stickySectionTabs": "Zachowaj linki sekcji u góry podczas przewijania",
+  "settingsGroup.customCss": "Własny CSS",
+  "installSettings.customCssHint": "Stosowany na stylach strony. Nazwy klas mogą się zmieniać między wersjami. Otwórz stronę z ?safe, aby go pominąć.",
+  "installSettings.customCssExamples": "Przykłady"
 }

@@ -6,6 +6,7 @@
  * changes once every few minutes when a play lands.
  */
 import { assetUrl, isStatic, snapshot } from './static-mode.js';
+import { reloadCustomCss } from './custom-css.js';
 import {
   MODE_NAMES,
   countryName,
@@ -3660,6 +3661,7 @@ function openSettings(page = settingsPage, { section = null, favoritesOnly = fal
   setMenuOpen(false);
   renderSettingsFields();
   fillInstallSettings();
+  void loadCustomCss();
   renderSettingsNav();
   renderFilterStatus();
   renderProfileEdit();
@@ -3790,6 +3792,41 @@ for (const key of ['judgements', 'scoreBackgrounds', 'scoreThumbnails', 'otherCl
   $(`${key}Setting`).onchange = () => void saveInstallSetting({ [key]: $(`${key}Setting`).checked });
 }
 $('lowerGradesSetting').onchange = () => void saveInstallSetting({ lowerGrades: $('lowerGradesSetting').value });
+
+/*
+ * Settings -> Appearance -> Custom CSS: data/custom.css, read when Settings opens and saved with
+ * Save, then loaded again by every open page (web/js/custom-css.js).
+ */
+async function loadCustomCss() {
+  try {
+    const r = await fetch('/api/custom-css');
+    if (r.ok) $('customCssSetting').value = (await r.json()).css ?? '';
+  } catch {
+    /* the app stopped; the page says so elsewhere */
+  }
+}
+
+$('customCssSave').onclick = async () => {
+  $('customCssSave').disabled = true;
+  try {
+    const r = await fetch('/api/custom-css', { method: 'PUT', body: $('customCssSetting').value });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error ?? t('common.uploadFailed'));
+    reloadCustomCss();
+    settingSaved();
+  } catch (err) {
+    settingsHint(err.message, true);
+  } finally {
+    $('customCssSave').disabled = false;
+  }
+};
+
+// A tab key in the box indents, as an editor does, rather than leaving it.
+$('customCssSetting').addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+  e.preventDefault();
+  document.execCommand('insertText', false, '  ');
+});
 // The section links kept at the top (#57): only the page's look, so nothing is drawn again.
 $('stickySectionTabsSetting').onchange = () => {
   const stickySectionTabs = $('stickySectionTabsSetting').checked;
@@ -5750,6 +5787,8 @@ on('indexing', (e) => renderIndexing(JSON.parse(e.data)));
 on('settings', () => loadState());
 on('identity', () => loadState());
 // A second tab should read the install's options as they now are.
+// Custom CSS saved, here or in another tab.
+on('custom-css', () => reloadCustomCss());
 on('app-config', (e) => {
   const before = app.config ?? {};
   app = { ...app, config: JSON.parse(e.data) };

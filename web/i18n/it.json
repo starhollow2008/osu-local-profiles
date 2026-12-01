@@ -1107,5 +1107,8 @@
   "bulk.removed": "{n} rimossi da questo profilo - annulla nelle Impostazioni",
   "bulk.restored": "{n} rimessi",
   "removedRestorePicked": "Rimetti i selezionati",
-  "installSettings.stickySectionTabs": "Mantieni i link delle sezioni in alto durante lo scorrimento"
+  "installSettings.stickySectionTabs": "Mantieni i link delle sezioni in alto durante lo scorrimento",
+  "settingsGroup.customCss": "CSS personalizzato",
+  "installSettings.customCssHint": "Applicato sopra gli stili della pagina. I nomi delle classi possono cambiare tra le versioni. Apri la pagina con ?safe per escluderlo.",
+  "installSettings.customCssExamples": "Esempi"
 }

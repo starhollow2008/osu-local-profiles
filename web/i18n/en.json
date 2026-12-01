@@ -1124,5 +1124,8 @@
   "bulk.removed": "{n} removed from this profile - undo it in Settings",
   "bulk.restored": "{n} put back",
   "removedRestorePicked": "Put back selected",
-  "installSettings.stickySectionTabs": "Keep the section links at the top when scrolling"
+  "installSettings.stickySectionTabs": "Keep the section links at the top when scrolling",
+  "settingsGroup.customCss": "Custom CSS",
+  "installSettings.customCssHint": "Applied over the page's own styles. Class names may change between versions. Open the page with ?safe to skip it.",
+  "installSettings.customCssExamples": "Examples"
 }

@@ -1107,5 +1107,8 @@
   "bulk.removed": "{n}개를 이 프로필에서 제거함 - 설정에서 되돌릴 수 있습니다",
   "bulk.restored": "{n}개 되돌림",
   "removedRestorePicked": "선택한 항목 되돌리기",
-  "installSettings.stickySectionTabs": "스크롤할 때 섹션 링크를 상단에 고정"
+  "installSettings.stickySectionTabs": "스크롤할 때 섹션 링크를 상단에 고정",
+  "settingsGroup.customCss": "사용자 지정 CSS",
+  "installSettings.customCssHint": "페이지 자체 스타일 위에 적용됩니다. 클래스 이름은 버전마다 바뀔 수 있습니다. ?safe를 붙여 페이지를 열면 건너뜁니다.",
+  "installSettings.customCssExamples": "예시"
 }

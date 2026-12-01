@@ -1107,5 +1107,8 @@
   "bulk.removed": "{n} fjernet fra profilen - fortryd det i Indstillinger",
   "bulk.restored": "{n} sat tilbage",
   "removedRestorePicked": "Sæt valgte tilbage",
-  "installSettings.stickySectionTabs": "Hold sektionslinks øverst ved rulning"
+  "installSettings.stickySectionTabs": "Hold sektionslinks øverst ved rulning",
+  "settingsGroup.customCss": "Brugerdefineret CSS",
+  "installSettings.customCssHint": "Anvendes oven på sidens egne stilarter. Klassenavne kan ændre sig mellem versioner. Åbn siden med ?safe for at springe den over.",
+  "installSettings.customCssExamples": "Eksempler"
 }

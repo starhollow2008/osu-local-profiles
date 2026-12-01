@@ -435,6 +435,36 @@ internal static partial class Server
     }
 
     /// <summary>
+    /// Settings -> Appearance -> Custom CSS: the stylesheet as a raw PUT of its text, kept in
+    /// data/custom.css; an empty one deletes it. Every open page loads it again.
+    /// </summary>
+    private static async Task PutCustomCss(HttpContext context, ServerOptions opts)
+    {
+        if (await ReadUpload(context, CustomCss.MaxBytes, "that stylesheet is too large (256KB max)") is not { } bytes) return;
+        string css;
+        try
+        {
+            css = new System.Text.UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            await Json(context, new { error = "a stylesheet must be UTF-8 text" }, 400);
+            return;
+        }
+        try
+        {
+            CustomCss.Write(opts.Paths.DataDir, css);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            await Json(context, new { error = e.Message }, 500);
+            return;
+        }
+        opts.Events.Broadcast("custom-css", new { });
+        await Json(context, new { ok = true });
+    }
+
+    /// <summary>
     /// Stop a long job (#56): <c>import</c> (past plays), <c>recalculation</c> (Settings' Recalculate every
     /// score) or <c>osu-import</c> (Import from osu!). It ends after the play or score in hand, keeping what
     /// it did, and says so as it finishes. <c>stopped</c> is false when there was nothing to stop.

@@ -1107,5 +1107,8 @@
   "bulk.removed": "{n} verwijderd uit dit profiel - maak het ongedaan in Instellingen",
   "bulk.restored": "{n} teruggezet",
   "removedRestorePicked": "Selectie terugzetten",
-  "installSettings.stickySectionTabs": "Sectielinks bovenaan houden tijdens scrollen"
+  "installSettings.stickySectionTabs": "Sectielinks bovenaan houden tijdens scrollen",
+  "settingsGroup.customCss": "Eigen CSS",
+  "installSettings.customCssHint": "Toegepast over de eigen stijlen van de pagina. Klassenamen kunnen tussen versies veranderen. Open de pagina met ?safe om het over te slaan.",
+  "installSettings.customCssExamples": "Voorbeelden"
 }

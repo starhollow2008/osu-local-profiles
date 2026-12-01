@@ -1107,5 +1107,8 @@
   "bulk.removed": "{n} borttagna från profilen - ångra det i Inställningar",
   "bulk.restored": "{n} återställda",
   "removedRestorePicked": "Återställ valda",
-  "installSettings.stickySectionTabs": "Håll avsnittslänkarna överst vid rullning"
+  "installSettings.stickySectionTabs": "Håll avsnittslänkarna överst vid rullning",
+  "settingsGroup.customCss": "Egen CSS",
+  "installSettings.customCssHint": "Används ovanpå sidans egna stilar. Klassnamn kan ändras mellan versioner. Öppna sidan med ?safe för att hoppa över den.",
+  "installSettings.customCssExamples": "Exempel"
 }

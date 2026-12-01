@@ -1107,5 +1107,8 @@
   "bulk.removed": "已從此個人資料移除 {n} 個 - 可在設定中復原",
   "bulk.restored": "已放回 {n} 個",
   "removedRestorePicked": "放回所選項目",
-  "installSettings.stickySectionTabs": "捲動時將區段連結固定在頂部"
+  "installSettings.stickySectionTabs": "捲動時將區段連結固定在頂部",
+  "settingsGroup.customCss": "自訂 CSS",
+  "installSettings.customCssHint": "套用在頁面本身的樣式之上。類別名稱可能會隨版本變更。以 ?safe 開啟頁面可略過。",
+  "installSettings.customCssExamples": "範例"
 }

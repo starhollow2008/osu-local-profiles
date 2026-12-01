@@ -1107,5 +1107,8 @@
   "bulk.removed": "{n} retirés de ce profil - annulez-le dans les paramètres",
   "bulk.restored": "{n} remis",
   "removedRestorePicked": "Remettre la sélection",
-  "installSettings.stickySectionTabs": "Garder les liens de section en haut lors du défilement"
+  "installSettings.stickySectionTabs": "Garder les liens de section en haut lors du défilement",
+  "settingsGroup.customCss": "CSS personnalisé",
+  "installSettings.customCssHint": "Appliqué par-dessus les styles de la page. Les noms de classe peuvent changer d'une version à l'autre. Ouvrez la page avec ?safe pour l'ignorer.",
+  "installSettings.customCssExamples": "Exemples"
 }

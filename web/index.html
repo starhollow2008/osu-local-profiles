@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="/css/base.css">
 <link rel="stylesheet" href="/css/profile.css">
 <link rel="stylesheet" href="/css/osu-web-art.css">
+<!-- The player's own, data/custom.css, after the page's own (web/js/custom-css.js). Empty when there is none. -->
+<link rel="stylesheet" href="/custom.css">
 </head>
 <body>
 
@@ -1147,6 +1149,22 @@
           </div>
           <div class="setting" data-setting="showIncompleteInRecent"></div>
           <div class="setting" data-setting="showMoreRows"></div>
+
+          <!--
+            The player's own stylesheet, data/custom.css (web/js/custom-css.js): for looks no setting
+            covers. The examples are docs/custom-css.md, on GitHub.
+          -->
+          <h5 class="settings-group" data-i18n="settingsGroup.customCss">Custom CSS</h5>
+          <div class="setting">
+            <textarea class="custom-css" id="customCssSetting" rows="8" spellcheck="false" autocomplete="off"
+                      aria-label="Custom CSS" data-i18n-attr="aria-label:settingsGroup.customCss"></textarea>
+            <div class="setting__hint" data-i18n="installSettings.customCssHint">Applied over the page's own styles. Class names may change between versions. Open the page with ?safe to skip it.</div>
+            <div class="actions actions--inline custom-css__actions">
+              <a href="https://github.com/jonathant09/osu-local-profiles/blob/main/docs/custom-css.md" target="_blank" rel="noopener"
+                 data-i18n="installSettings.customCssExamples">Examples</a>
+              <button type="button" class="primary" id="customCssSave" data-i18n="aboutSave">Save</button>
+            </div>
+          </div>
         </section>
 
         <section class="settings-page" data-page="tracking" hidden>

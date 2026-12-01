@@ -1107,5 +1107,8 @@
   "bulk.removed": "{n} poistettu profiilista - peru se asetuksissa",
   "bulk.restored": "{n} palautettu",
   "removedRestorePicked": "Palauta valitut",
-  "installSettings.stickySectionTabs": "Pidä osioiden linkit ylhäällä vierittäessä"
+  "installSettings.stickySectionTabs": "Pidä osioiden linkit ylhäällä vierittäessä",
+  "settingsGroup.customCss": "Oma CSS",
+  "installSettings.customCssHint": "Käytetään sivun omien tyylien päälle. Luokkien nimet voivat muuttua versioiden välillä. Avaa sivu osoitteella ?safe ohittaaksesi sen.",
+  "installSettings.customCssExamples": "Esimerkit"
 }

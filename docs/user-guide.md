@@ -689,6 +689,13 @@ Installed fonts are in `C:\Windows\Fonts` on Windows, or `/Library/Fonts` and `~
 on macOS. A backup doesn't include the font, as it doesn't include your settings, and a page saved
 with **Share** uses Nunito.
 
+### Custom CSS
+
+Your own stylesheet, applied over the page's, for looks no setting covers: corner roundness, the
+thumbnail's place, spacing, page width and so on. [docs/custom-css.md](custom-css.md) has examples.
+Class names can change between versions. If it hides something you need, open the page with
+`?safe` at the end of its address to leave it out.
+
 ### pp calculator
 
 Says which osu! release's calculator prices your scores. After osu! reworks pp, a new version of this

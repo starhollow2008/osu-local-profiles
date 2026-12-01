@@ -1107,5 +1107,8 @@
   "bulk.removed": "{n} removidas deste perfil - desfaça nas Configurações",
   "bulk.restored": "{n} devolvidas",
   "removedRestorePicked": "Devolver selecionadas",
-  "installSettings.stickySectionTabs": "Manter os links das seções no topo ao rolar"
+  "installSettings.stickySectionTabs": "Manter os links das seções no topo ao rolar",
+  "settingsGroup.customCss": "CSS personalizado",
+  "installSettings.customCssHint": "Aplicado sobre os estilos da própria página. Os nomes de classe podem mudar entre versões. Abra a página com ?safe para ignorá-lo.",
+  "installSettings.customCssExamples": "Exemplos"
 }

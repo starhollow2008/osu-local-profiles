@@ -530,6 +530,14 @@ Plain HTML, CSS and ES modules, with no framework and no build step. The page is
 an SSE event triggers a refetch and a re-render of the affected block, which is plenty for a page
 that changes when a play lands, and editing `web/` is just a reload.
 
+**Custom CSS is a stylesheet, not settings.** Looks that come down to taste (corners, spacing, a
+thumbnail's place) go in `data/custom.css` (`CustomCss`, `/api/custom-css`, Settings -> Appearance), linked
+after the page's own as `/custom.css`, which is served empty when there is none. `?safe` disables the
+link before the page draws (`web/js/custom-css.js`). Share inlines it as it does the page's own sheets,
+so its link is written as theirs are. A backup leaves it out, as it leaves config.json out.
+`docs/custom-css.md` keeps the variables and classes it can lean on, and recipes for the requests it
+answers (#47, #49, #52, #53, #65).
+
 **Another profile leaves the page as a reload would** (issue #34). `loadState` sees the id change
 and `profileChanged` resets what a reload would: the ruleset, the pages shown, an open me! draft
 and the Scores view, whose unsaved change is dropped rather than saved into the new profile.

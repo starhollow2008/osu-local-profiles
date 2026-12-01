@@ -1107,5 +1107,8 @@
   "bulk.removed": "{n} aus diesem Profil entfernt - in den Einstellungen rückgängig machen",
   "bulk.restored": "{n} zurückgelegt",
   "removedRestorePicked": "Ausgewählte zurücklegen",
-  "installSettings.stickySectionTabs": "Abschnittslinks beim Scrollen oben halten"
+  "installSettings.stickySectionTabs": "Abschnittslinks beim Scrollen oben halten",
+  "settingsGroup.customCss": "Eigenes CSS",
+  "installSettings.customCssHint": "Wird über die eigenen Stile der Seite gelegt. Klassennamen können sich zwischen Versionen ändern. Öffne die Seite mit ?safe, um es zu überspringen.",
+  "installSettings.customCssExamples": "Beispiele"
 }

@@ -1107,5 +1107,8 @@
   "bulk.removed": "Убрано из профиля: {n} - отменить можно в настройках",
   "bulk.restored": "Возвращено: {n}",
   "removedRestorePicked": "Вернуть выбранные",
-  "installSettings.stickySectionTabs": "Закреплять ссылки на разделы вверху при прокрутке"
+  "installSettings.stickySectionTabs": "Закреплять ссылки на разделы вверху при прокрутке",
+  "settingsGroup.customCss": "Свой CSS",
+  "installSettings.customCssHint": "Применяется поверх стилей страницы. Названия классов могут меняться между версиями. Откройте страницу с ?safe, чтобы пропустить его.",
+  "installSettings.customCssExamples": "Примеры"
 }

@@ -1107,5 +1107,8 @@
   "bulk.removed": "{n} quitadas de este perfil - deshazlo en Ajustes",
   "bulk.restored": "{n} devueltas",
   "removedRestorePicked": "Devolver seleccionadas",
-  "installSettings.stickySectionTabs": "Mantener los enlaces de sección arriba al desplazarse"
+  "installSettings.stickySectionTabs": "Mantener los enlaces de sección arriba al desplazarse",
+  "settingsGroup.customCss": "CSS personalizado",
+  "installSettings.customCssHint": "Se aplica sobre los estilos de la página. Los nombres de clase pueden cambiar entre versiones. Abre la página con ?safe para omitirlo.",
+  "installSettings.customCssExamples": "Ejemplos"
 }

@@ -513,6 +513,13 @@ internal static partial class Server
             return;
         }
 
+        if (pathname == "/api/custom-css")
+        {
+            if (method == "PUT") await PutCustomCss(context, opts);
+            else await Json(context, new { css = CustomCss.Read(opts.Paths.DataDir) });
+            return;
+        }
+
         if (pathname == "/api/stop" && method == "POST")
         {
             await PostStop(context, opts);
@@ -804,6 +811,14 @@ internal static partial class Server
             // Named by their content's hash, so a name never comes to mean another image.
             context.Response.Headers.CacheControl = "max-age=31536000, immutable";
             await context.Response.Body.WriteAsync(bytes);
+            return;
+        }
+
+        // The player's own stylesheet, after the page's: empty when there is none, so no page logs a 404.
+        if (pathname == "/custom.css" && method is "GET" or "HEAD")
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            await Text(context, 200, CustomCss.Read(opts.Paths.DataDir), "text/css; charset=utf-8");
             return;
         }
 

@@ -634,6 +634,30 @@ public sealed class WriteApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Custom_css_is_kept_served_after_the_page_and_gone_when_emptied()
+    {
+        // None yet: an empty stylesheet, not a missing one.
+        var none = await client.GetAsync("/custom.css");
+        Assert.Equal(HttpStatusCode.OK, none.StatusCode);
+        Assert.Equal("text/css", none.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("", await none.Content.ReadAsStringAsync());
+
+        const string css = ":root { --radius-large: 0; } /* ü */";
+        Assert.Equal(HttpStatusCode.OK, (await Put("/api/custom-css", Encoding.UTF8.GetBytes(css))).Status);
+        Assert.Equal(css, await client.GetStringAsync("/custom.css"));
+        Assert.Equal(css, (await client.GetFromJson("/api/custom-css")).GetProperty("css").GetString());
+        Assert.Equal(css, File.ReadAllText(Path.Combine(DataDir, "custom.css")));
+
+        Assert.Equal("a stylesheet must be UTF-8 text", Error((await Put("/api/custom-css", [0xff, 0xfe, 0x00])).Body));
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await Put("/api/custom-css", new byte[CustomCss.MaxBytes + 1])).Status);
+        Assert.Equal(css, await client.GetStringAsync("/custom.css"));
+
+        await Put("/api/custom-css", Encoding.UTF8.GetBytes(" \t "));
+        Assert.False(File.Exists(Path.Combine(DataDir, "custom.css")));
+        Assert.Equal("", await client.GetStringAsync("/custom.css"));
+    }
+
+    [Fact]
     public async Task Stop_names_its_job_and_says_when_there_was_none()
     {
         Assert.Equal("what must be import, recalculation or osu-import", Error((await Post("/api/stop", new { what = "everything" })).Body));
