@@ -90,7 +90,11 @@ internal sealed class AppConfig
         ["otherClientMods"] = JsonText.From(false),
         ["otherClientModsNote"] = JsonText.From(true),
         // osu-web's tier colour on the global rank (issue #30), and where the B, C and D counts show (issue #31).
-        ["rankTiers"] = JsonText.From(true),
+        // The tier colour, and Ranked Play with Daily Challenge, are off by default in the view osu! shows
+        // first, and Country Ranking on; Show more details always shows them all.
+        ["rankTiers"] = JsonText.From(false),
+        ["showCountryRank"] = JsonText.From(true),
+        ["showOnlineStats"] = JsonText.From(false),
         ["lowerGrades"] = JsonText.From("hover"),
         // The profile's section links kept at the top of the window as it scrolls (#57).
         ["stickySectionTabs"] = JsonText.From(false),
@@ -301,8 +305,10 @@ internal sealed class AppConfig
         ["scoreBackgrounds"] = this["scoreBackgrounds"] is { ValueKind: JsonValueKind.True },
         ["otherClientMods"] = this["otherClientMods"] is { ValueKind: JsonValueKind.True },
         ["otherClientModsNote"] = this["otherClientModsNote"] is not { ValueKind: JsonValueKind.False },
-        // On unless turned off; a hand-edited value that is not a switch is the default.
-        ["rankTiers"] = this["rankTiers"] is not { ValueKind: JsonValueKind.False },
+        // Off unless turned on; a hand-edited value that is not a switch is the default.
+        ["rankTiers"] = this["rankTiers"] is { ValueKind: JsonValueKind.True },
+        ["showCountryRank"] = this["showCountryRank"] is not { ValueKind: JsonValueKind.False },
+        ["showOnlineStats"] = this["showOnlineStats"] is { ValueKind: JsonValueKind.True },
         ["stickySectionTabs"] = this["stickySectionTabs"] is { ValueKind: JsonValueKind.True },
         ["lowerGrades"] = Js.IsString(this["lowerGrades"], out var lower) && lower is "off" or "always" ? lower : "hover",
         // A hand-edited value that is not a whole number from 0 to MaxPpDecimals is the default.

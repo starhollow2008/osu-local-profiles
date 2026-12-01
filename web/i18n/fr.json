@@ -1138,5 +1138,8 @@
   "ppRosu.inUse": "Les pp d'osu!standard sont calculés par le rework de rosu-pp de {rework}, et ceux des autres modes par le calculateur d'osu!.",
   "note.rework": "Les pp d'osu!standard sont calculés par le rework de rosu-pp de {rework}, pas par une version d'osu!.",
   "rank.fromRework": "Le rang les compare aux pp actuels : tant que les pp d'osu!standard viennent d'un rework, il veut peu dire.",
-  "ppRosu.failed": "Ça n'a pas marché : {error}"
+  "ppRosu.failed": "Ça n'a pas marché : {error}",
+  "installSettings.showCountryRank": "Afficher le classement national",
+  "installSettings.showOnlineStats": "Afficher Ranked Play et Daily Challenge",
+  "installSettings.detailsHint": "Ces trois éléments sont toujours visibles dans Afficher plus de détails."
 }

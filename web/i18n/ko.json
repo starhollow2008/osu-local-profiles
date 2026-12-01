@@ -1138,5 +1138,8 @@
   "ppRosu.inUse": "osu!standard pp는 rosu-pp의 {rework} 리워크로, 다른 모드는 osu! 자체 계산기로 계산됩니다.",
   "note.rework": "osu!standard pp는 osu! 릴리스가 아닌 rosu-pp의 {rework} 리워크로 계산됩니다.",
   "rank.fromRework": "랭크는 현재 pp와 비교하므로, osu!standard pp가 리워크에서 나오는 동안에는 큰 의미가 없습니다.",
-  "ppRosu.failed": "실패했습니다: {error}"
+  "ppRosu.failed": "실패했습니다: {error}",
+  "installSettings.showCountryRank": "국가 순위 표시",
+  "installSettings.showOnlineStats": "Ranked Play와 Daily Challenge 표시",
+  "installSettings.detailsHint": "이 세 가지는 자세히 보기에서 항상 표시됩니다."
 }

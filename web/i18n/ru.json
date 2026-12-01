@@ -1138,5 +1138,8 @@
   "ppRosu.inUse": "pp в osu!standard считает реворк rosu-pp от {rework}, а в остальных режимах — собственный калькулятор osu!.",
   "note.rework": "pp в osu!standard считает реворк rosu-pp от {rework}, а не выпуск osu!.",
   "rank.fromRework": "Ранг сравнивает их с сегодняшними pp, поэтому, пока pp в osu!standard берутся из реворка, он мало что значит.",
-  "ppRosu.failed": "Не получилось: {error}"
+  "ppRosu.failed": "Не получилось: {error}",
+  "installSettings.showCountryRank": "Показывать место в стране",
+  "installSettings.showOnlineStats": "Показывать Ranked Play и Daily Challenge",
+  "installSettings.detailsHint": "Эти три пункта всегда видны в «Показать больше подробностей»."
 }

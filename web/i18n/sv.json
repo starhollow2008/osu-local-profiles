@@ -1138,5 +1138,8 @@
   "ppRosu.inUse": "osu!standard-pp räknas ut av rosu-pp:s omarbetning från {rework}, och de andra lägenas av osu!:s egen räknare.",
   "note.rework": "osu!standard-pp räknas ut av rosu-pp:s omarbetning från {rework}, inte av en osu!-version.",
   "rank.fromRework": "Rangen jämför med dagens pp, så medan osu!standard-pp kommer från en omarbetning säger den lite.",
-  "ppRosu.failed": "Det fungerade inte: {error}"
+  "ppRosu.failed": "Det fungerade inte: {error}",
+  "installSettings.showCountryRank": "Visa placering i landet",
+  "installSettings.showOnlineStats": "Visa Ranked Play och Daily Challenge",
+  "installSettings.detailsHint": "De här tre visas alltid i Visa fler detaljer."
 }

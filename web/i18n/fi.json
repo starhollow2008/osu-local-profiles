@@ -1138,5 +1138,8 @@
   "ppRosu.inUse": "osu!standardin pp:n laskee rosu-pp:n uudistus ({rework}), ja muiden tilojen osu!:n oma laskin.",
   "note.rework": "osu!standardin pp:n laskee rosu-pp:n uudistus ({rework}), ei osu!-julkaisu.",
   "rank.fromRework": "Sijoitus vertaa sitä nykyiseen pp:hen, joten kun osu!standardin pp tulee uudistuksesta, se kertoo vähän.",
-  "ppRosu.failed": "Se ei onnistunut: {error}"
+  "ppRosu.failed": "Se ei onnistunut: {error}",
+  "installSettings.showCountryRank": "Näytä sijoitus maassa",
+  "installSettings.showOnlineStats": "Näytä Ranked Play ja Daily Challenge",
+  "installSettings.detailsHint": "Nämä kolme näkyvät aina kohdassa Näytä lisätiedot."
 }

@@ -131,7 +131,7 @@ export function rankChart(input) {
     sub: daysAgoLabel(p.at),
   }));
 
-  return render(plotted, { caption: dateCaption(minX, maxX) });
+  return render(plotted);
 }
 
 /**
@@ -190,7 +190,7 @@ export function ppChart(input, emptyMessage = t('chart.noRankedPlays')) {
     sub: daysAgoLabel(p.at),
   }));
 
-  return render(plotted, { area: true, caption: dateCaption(minX, maxX) });
+  return render(plotted, { area: true });
 }
 
 /**

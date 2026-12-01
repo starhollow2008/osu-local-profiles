@@ -702,8 +702,8 @@ function renderStats(next, medalTotal, imported) {
  * number would be worse than an honest dash.
  */
 function renderRank(data) {
-  // osu-web's tier colour (issue #30), unless Settings turned it off.
-  const tier = data.rank && app.config?.rankTiers !== false ? rankTier(data.rank.rank, data.rankSource?.players) : null;
+  // osu-web's tier colour (issue #30): always in Show more details, and in the first view when Settings asks.
+  const rankedTier = data.rank ? rankTier(data.rank.rank, data.rankSource?.players) : null;
   const title = data.rank
     ? t('rank.estimatedFrom', { dump: data.rankSource?.dump ?? data.rank.dump }) +
       (data.rankSource
@@ -720,6 +720,7 @@ function renderRank(data) {
       : t('rank.noPp');
   // Beside the chart, and in Show more details' Solo Play card.
   for (const el of [$('globalRank'), $('v2GlobalRank')]) {
+    const tier = el.id === 'v2GlobalRank' || app.config?.rankTiers === true ? rankedTier : null;
     el.classList.toggle('rank-value', tier !== null);
     for (const name of [...el.classList]) if (name.startsWith('rank-value--')) el.classList.remove(name);
     if (tier) el.classList.add(`rank-value--${tier}`);
@@ -765,9 +766,14 @@ $('detailToggle').onclick = () => {
   renderDetailToggle();
 };
 
-/** Ranked Play and Daily Challenge, in both views. */
+/**
+ * Ranked Play and Daily Challenge, in both views: in the first only when Settings asks, as is Country
+ * Ranking beside the global rank. Show more details shows them all.
+ */
 function renderOnline(next) {
   online = next ?? null;
+  $('detailBoxes').hidden = app.config?.showOnlineStats !== true;
+  $('countryRankBox').hidden = app.config?.showCountryRank === false;
   $('detailBoxes').innerHTML = rankedPlayBox(online) + dailyChallengeBox(online);
   $('v2RankedPlay').innerHTML = rankedPlayCard(online, rankedPool);
   $('v2DailyChallenge').innerHTML = dailyChallengeBig(online);
@@ -3639,7 +3645,9 @@ function fillInstallSettings() {
   $('scoreThumbnailsSetting').checked = app.config?.scoreThumbnails === true;
   fillCoverLook(coverLook(app.config));
   $('otherClientModsSetting').checked = app.config?.otherClientMods === true;
-  $('rankTiersSetting').checked = app.config?.rankTiers !== false;
+  $('rankTiersSetting').checked = app.config?.rankTiers === true;
+  $('showCountryRankSetting').checked = app.config?.showCountryRank !== false;
+  $('showOnlineStatsSetting').checked = app.config?.showOnlineStats === true;
   $('stickySectionTabsSetting').checked = app.config?.stickySectionTabs === true;
   $('lowerGradesSetting').value = ['off', 'always'].includes(app.config?.lowerGrades) ? app.config.lowerGrades : 'hover';
   const customName = app.config?.customFont ? app.config.customFontName ?? '' : '';
@@ -3821,7 +3829,7 @@ $('starRatingSetting').onchange = () => {
 };
 
 // How score rows and the profile look (issues #30, #31 and #37), and other clients' mods where mods are picked.
-for (const key of ['judgements', 'scoreBackgrounds', 'scoreThumbnails', 'otherClientMods', 'rankTiers']) {
+for (const key of ['judgements', 'scoreBackgrounds', 'scoreThumbnails', 'otherClientMods', 'rankTiers', 'showCountryRank', 'showOnlineStats']) {
   $(`${key}Setting`).onchange = () => void saveInstallSetting({ [key]: $(`${key}Setting`).checked });
 }
 $('lowerGradesSetting').onchange = () => void saveInstallSetting({ lowerGrades: $('lowerGradesSetting').value });
@@ -5987,7 +5995,7 @@ on('app-config', (e) => {
   applyCoverLook(coverLook(app.config));
   renderUpdate();
   // Changed in another tab: redraw the score rows, the rank's colour and the grade counts.
-  const redraw = ['starRating', 'starRatingBadge', 'judgements', 'scoreBackgrounds', 'scoreThumbnails', 'rankTiers', 'lowerGrades'].some((key) => before[key] !== app.config?.[key]);
+  const redraw = ['starRating', 'starRatingBadge', 'judgements', 'scoreBackgrounds', 'scoreThumbnails', 'rankTiers', 'showCountryRank', 'showOnlineStats', 'lowerGrades'].some((key) => before[key] !== app.config?.[key]);
   if (redraw) void loadProfile();
 });
 // Pin, unpin and remove all change what the page should be showing.

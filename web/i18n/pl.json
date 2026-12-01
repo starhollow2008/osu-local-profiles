@@ -1150,5 +1150,8 @@
   "ppRosu.inUse": "pp w osu!standard liczy rework rosu-pp z {rework}, a w innych trybach własny kalkulator osu!.",
   "note.rework": "pp w osu!standard liczy rework rosu-pp z {rework}, a nie wydanie osu!.",
   "rank.fromRework": "Ranga porównuje je z dzisiejszymi pp, więc dopóki pp w osu!standard pochodzą z reworku, niewiele znaczy.",
-  "ppRosu.failed": "Nie udało się: {error}"
+  "ppRosu.failed": "Nie udało się: {error}",
+  "installSettings.showCountryRank": "Pokaż ranking krajowy",
+  "installSettings.showOnlineStats": "Pokaż Ranked Play i Daily Challenge",
+  "installSettings.detailsHint": "Te trzy elementy są zawsze widoczne w Pokaż więcej szczegółów."
 }

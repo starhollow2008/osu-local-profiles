@@ -1138,5 +1138,8 @@
   "ppRosu.inUse": "osu!standard 的 pp 由 rosu-pp 的 {rework} 重製版本計算，其他模式由 osu! 自己的計算器計算。",
   "note.rework": "osu!standard 的 pp 由 rosu-pp 的 {rework} 重製版本計算，而非 osu! 的發行版本。",
   "rank.fromRework": "排名是與現在的 pp 比較，因此 osu!standard 的 pp 來自重製版本時意義不大。",
-  "ppRosu.failed": "沒有成功：{error}"
+  "ppRosu.failed": "沒有成功：{error}",
+  "installSettings.showCountryRank": "顯示國內排名",
+  "installSettings.showOnlineStats": "顯示 Ranked Play 與 Daily Challenge",
+  "installSettings.detailsHint": "這三項在「顯示更多詳細資料」中一律顯示。"
 }

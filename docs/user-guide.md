@@ -185,6 +185,11 @@ stretch may have gone.
 Global rank is an estimate (see [Known limitations](#known-limitations)). Country rank shows `-` on
 purpose.
 
+The button at the right of the figures, **Show more details**, shows Ranked Play and Daily Challenge
+(from a linked osu! account), Country Ranking, and the global rank coloured by its tier. In the first
+view, Country Ranking shows by default and the other two are off; **Settings -> Appearance** changes
+each.
+
 The page opens on the mode you played most recently.
 
 The flag in the top right switches the page's language, and the first launch asks.

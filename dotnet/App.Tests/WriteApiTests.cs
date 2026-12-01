@@ -209,9 +209,17 @@ public sealed class WriteApiTests : IAsyncLifetime
     [Fact]
     public async Task The_rank_tiers_and_lower_grades_options_start_on_and_on_hover_and_take_only_their_values()
     {
-        // Issues #30 and #31: on, and on hover, by default.
+        // Issue #31: on hover by default. The tier colour (issue #30), and Ranked Play with Daily Challenge,
+        // are off by default in the first view, and Country Ranking on; Show more details shows them all.
         var config = (await client.GetFromJson("/api/app-config")).GetProperty("config");
-        Assert.True(config.GetProperty("rankTiers").GetBoolean());
+        Assert.False(config.GetProperty("rankTiers").GetBoolean());
+        Assert.True(config.GetProperty("showCountryRank").GetBoolean());
+        Assert.False(config.GetProperty("showOnlineStats").GetBoolean());
+        var shown = (await Post("/api/app-config", new { showCountryRank = false, showOnlineStats = true })).Body.GetProperty("config");
+        Assert.False(shown.GetProperty("showCountryRank").GetBoolean());
+        Assert.True(shown.GetProperty("showOnlineStats").GetBoolean());
+        Assert.Equal("showOnlineStats must be true or false", Error((await Post("/api/app-config", new { showOnlineStats = "yes" })).Body));
+        Assert.True((await Post("/api/app-config", new { rankTiers = true })).Body.GetProperty("config").GetProperty("rankTiers").GetBoolean());
         Assert.Equal("hover", config.GetProperty("lowerGrades").GetString());
 
         var changed = (await Post("/api/app-config", new { rankTiers = false, lowerGrades = "always" })).Body.GetProperty("config");
@@ -232,7 +240,7 @@ public sealed class WriteApiTests : IAsyncLifetime
         File.WriteAllText(Path.Combine(DataDir, "config.json"), """{"port": 7272, "lowerGrades": "loud", "rankTiers": 3}""");
         var edited = AppConfig.Load(DataDir).PageView();
         Assert.Equal("hover", edited["lowerGrades"]);
-        Assert.Equal(true, edited["rankTiers"]);
+        Assert.Equal(false, edited["rankTiers"]);
     }
 
     [Fact]

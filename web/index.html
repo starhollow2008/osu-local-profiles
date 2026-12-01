@@ -269,7 +269,7 @@
             <div class="value-display__label" data-i18n="page.globalRanking">Global Ranking</div>
             <div class="value-display__value" id="globalRank">-</div>
           </div>
-          <div class="value-display value-display--rank">
+          <div class="value-display value-display--rank" id="countryRankBox">
             <div class="value-display__label" data-i18n="page.countryRanking">Country Ranking</div>
             <div class="value-display__value" id="countryRank"
                  title="Not shown: the offline player sample is far too thin to estimate a per-country rank" data-i18n-attr="title:countryRank.title">-</div>
@@ -1075,6 +1075,19 @@
               <span data-i18n="installSettings.rankTiers">Colour the global rank by tier</span>
               <input type="checkbox" id="rankTiersSetting">
             </label>
+          </div>
+          <div class="setting">
+            <label class="field">
+              <span data-i18n="installSettings.showCountryRank">Show Country Ranking</span>
+              <input type="checkbox" id="showCountryRankSetting">
+            </label>
+          </div>
+          <div class="setting">
+            <label class="field">
+              <span data-i18n="installSettings.showOnlineStats">Show Ranked Play and Daily Challenge</span>
+              <input type="checkbox" id="showOnlineStatsSetting">
+            </label>
+            <div class="setting__hint" data-i18n="installSettings.detailsHint">These three always show in Show more details.</div>
           </div>
           <div class="setting">
             <label class="field">
