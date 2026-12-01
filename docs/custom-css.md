@@ -58,15 +58,22 @@ Helps with a low background dim.
 
 For the whole page, use `body` in place of `.play-detail`.
 
-### A box around the judgement counts
+### The box around the judgement counts
 
-With **Show judgements and combo on scores** on:
+With **Show judgements and combo on scores** on, the counts sit in a dark box.
 
 ```css
-.play-detail__judgements {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background-color: rgb(0 0 0 / 0.4);
+/* No box */
+:root {
+  --judgements-box: transparent;
+}
+```
+
+```css
+/* Darker, and square */
+:root {
+  --judgements-box: rgb(0 0 0 / 0.6);
+  --judgements-box-radius: 0;
 }
 ```
 
@@ -126,6 +133,8 @@ Set these on `:root`.
 | `--fs-title-small` | Section text and links | `14px` |
 | `--rank-x`, `--rank-s`, `--rank-a`, `--rank-b`, `--rank-c`, `--rank-d` | Grade colours | osu!'s |
 | `--yellow` | Accuracy on score rows | `#ffcc22` |
+| `--judgements-box` | The box behind a score row's judgement counts | `rgb(0 0 0 / 0.35)` |
+| `--judgements-box-radius` | Its corners | `--radius-base` |
 
 The page's colours are hue, saturation and lightness triples built on the profile's hue, used as
 `hsl(var(--hsl-b3))`: `--hsl-b1` to `--hsl-b6` for backgrounds from light to dark, `--hsl-c1` and

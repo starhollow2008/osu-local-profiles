@@ -2159,6 +2159,22 @@ html.sticky-section-tabs {
   white-space: nowrap;
 }
 
+/*
+ * The judgement counts in a dark box of their own (#49), so they read apart from the combo under
+ * them and the beatmap's art behind the row. Custom CSS changes it through two variables:
+ * --judgements-box, its colour (transparent for none), and --judgements-box-radius, its corners.
+ * The combo is set in by the box's padding, so its numbers stay lined up with the counts.
+ */
+.play-detail__judgements {
+  padding: 1px 6px;
+  border-radius: var(--judgements-box-radius, var(--radius-base));
+  background-color: var(--judgements-box, rgb(0 0 0 / 0.35));
+}
+
+.play-detail__combo {
+  padding: 0 6px;
+}
+
 .play-detail__combo-value--full {
   color: hsl(var(--hsl-lime-1));
 }
