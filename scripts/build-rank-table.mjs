@@ -46,7 +46,7 @@ const STATS_TABLE = {
   catch: 'osu_user_stats_fruits',
   mania: 'osu_user_stats_mania',
 };
-const DEFAULT_DUMP = '2026_11_05';
+const DEFAULT_DUMP = '2026_12_01';
 /** How many points to thin the curve below the exact top to. It is smooth; this is far more than it needs. */
 const SAMPLES = 300;
 /** The best ranks kept one point each, so a pp among them gets its exact rank in the dump. */
