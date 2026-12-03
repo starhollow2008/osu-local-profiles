@@ -714,7 +714,9 @@ modelling: `performance_<mode>_random_10000`, a random sample across the whole l
 osu!standard, issue #23).
 
 - **The best 1,000 are exact** to the dump: one point per player (`exact` in the table), read as a
-  step, the rank of the best player the pp matches or beats.
+  step, the rank of the best player the pp matches or beats. The top dump is ranked by its pp, not
+  its stored `rank_score_index`, which osu! recomputes only now and then and which 2026_12_01's
+  carried up to 11 places stale. A stored rank more than 10 off its pp order fails the build.
 - **The rest is thinned** to about 300 points: the top dump down to #10,000, then the random
   sample. Interpolation is linear in log rank (6 orders of magnitude, against 3 for pp).
 

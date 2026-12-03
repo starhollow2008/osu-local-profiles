@@ -9,8 +9,8 @@
  * no modelling, because every point states its own rank.
  *
  * The random sample alone stopped at its best user (#376 in osu!standard, issue #23), so the
- * top dump supplies everything above that. Its best 1,000 are kept one point each and read
- * as exact ranks; the rest of the curve is thinned (`buildCurve`).
+ * top dump supplies everything above that, ranked by its pp (`rankedByPp`). Its best 1,000 are
+ * kept one point each and read as exact ranks; the rest of the curve is thinned (`buildCurve`).
  *
  *   npm run rank:refresh                                all four modes, newest dump
  *   node scripts/build-rank-table.mjs osu --latest      one mode, newest dump
@@ -212,6 +212,32 @@ function pairsFrom(sql) {
   return out;
 }
 
+/**
+ * The top dump's players ranked by their pp, which is what their rank is: osu! recomputes
+ * `rank_score_index` periodically, so a dump taken between two recomputes carries pp that has
+ * moved past it. 2026_12_01's top dump had players up to 11 places off it, and 82 of the best
+ * 1,000 ranks held by two players at once. Equal pp keeps the stored order, as osu! does.
+ *
+ * The stored ranks still have to agree with that order to within `DRIFT`, or the dump is not
+ * the top of the ladder (a player missing from it would shift everyone below).
+ */
+const DRIFT = EXACT / 100;
+function rankedByPp(pairs) {
+  const sorted = [...pairs].sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  if (sorted.length < EXACT) {
+    throw new Error(`the top dump has only ${sorted.length} players; the best ${EXACT} cannot be exact`);
+  }
+  let drift = 0;
+  const out = sorted.map(([pp, stored], i) => {
+    if (i < EXACT) drift = Math.max(drift, Math.abs(stored - (i + 1)));
+    return [pp, i + 1];
+  });
+  if (drift > DRIFT) {
+    throw new Error(`a stored rank among the top dump's best ${EXACT} is ${drift} places off its pp order; refusing to call them exact`);
+  }
+  return { pairs: out, drift };
+}
+
 /* ------------------------------------------------------------------ curve */
 
 /**
@@ -304,12 +330,9 @@ async function buildMode(mode) {
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `rank-${mode}-`));
 try {
   const randomPairs = await pairsOf(mode, 'random_10000', tmp);
-  const topPairs = await pairsOf(mode, 'top_10000', tmp);
-  const exactRanks = new Set(topPairs.filter(([, rank]) => rank <= EXACT).map(([, rank]) => rank)).size;
-  // The exact stretch is only exact if the top dump has every one of those ranks.
-  if (topPairs.length > 0 && exactRanks < EXACT * 0.95) {
-    throw new Error(`the top dump has only ${exactRanks} of the best ${EXACT} ranks; refusing to call them exact`);
-  }
+  const stored = await pairsOf(mode, 'top_10000', tmp);
+  const { pairs: topPairs, drift } = stored.length > 0 ? rankedByPp(stored) : { pairs: [], drift: 0 };
+  const exactRanks = Math.min(topPairs.length, EXACT);
 
   const points = buildCurve(randomPairs, topPairs);
   const table = {
@@ -329,7 +352,7 @@ try {
   const out = path.join(outDir, `${mode}.json`);
   fs.writeFileSync(out, `${JSON.stringify(table, null, 0)}\n`);
 
-  console.log(`\n  ${randomPairs.length} sampled + ${topPairs.length} top users -> ${points.length} curve points (${exactRanks} exact)`);
+  console.log(`\n  ${randomPairs.length} sampled + ${topPairs.length} top users -> ${points.length} curve points (${exactRanks} exact, stored ranks at most ${drift} off)`);
   // Print the shape of the curve: a silently inverted or collapsed one is otherwise very
   // easy to ship, since the JSON looks perfectly well formed either way.
   for (const at of [0, 0.25, 0.5, 0.75, 0.9, 0.99, 1]) {
