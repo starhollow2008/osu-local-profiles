@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.1
+
+- **Global rank estimates use osu!'s December 2026 ranking data.** The global rank on your profile
+  comes from data.ppy.sh's newest sample of the rankings, in all four modes.
+
 ## 1.38.0
 
 - **Settings is one dialog with a page for each topic.** Other settings becomes Settings, with a
