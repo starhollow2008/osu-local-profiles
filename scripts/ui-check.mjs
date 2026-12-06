@@ -160,7 +160,7 @@ if (languageBefore && languageBefore !== 'en') {
 const shown = (id) =>
   evaluate(`getComputedStyle(document.getElementById('${id}')).display`);
 
-/** Options -> Settings, at one of its pages, the way a person gets there. */
+/** Settings, at one of its pages, the way a person gets there. */
 const openSettingsAt = (page) =>
   evaluate(`(() => {
     document.getElementById('optionsBtn').click();
@@ -202,7 +202,22 @@ check(
 );
 check('options menu is hidden', await shown('optionsMenu'), 'none');
 
-console.log('\nafter clicking Options');
+console.log('\nShow more details layout');
+check('Daily Challenge stats fill the third card', await evaluate(`(() => {
+  const button = document.getElementById('detailToggle');
+  const before = localStorage.getItem('profileDetailV2');
+  const wasV2 = !document.getElementById('detailV2').hidden;
+  if (!wasV2) button.click();
+  const stats = document.getElementById('v2Stats').getBoundingClientRect();
+  const card = document.querySelector('.profile-detail-stats-card--extra').getBoundingClientRect();
+  const fills = Math.abs(stats.width - card.width) <= 1;
+  if (!wasV2) button.click();
+  if (before === null) localStorage.removeItem('profileDetailV2');
+  else localStorage.setItem('profileDetailV2', before);
+  return fills;
+})()`), true);
+
+console.log('\nafter clicking Settings');
 await evaluate("document.getElementById('optionsBtn').click()");
 check('options menu opens', await shown('optionsMenu'), 'block');
 check('reset dialog still hidden', await shown('resetModal'), 'none');
@@ -243,8 +258,8 @@ check('Escape closes it', await shown('resetModal'), 'none');
 
 console.log('\nimport scores dialog');
 check('import dialog is hidden on load', await shown('backfillModal'), 'none');
-await evaluate("document.getElementById('optionsBtn').click()");
-await evaluate("document.getElementById('optBackfill').click()");
+await openSettingsAt('tracking');
+await evaluate("document.getElementById('settingsBackfillOpen').click()");
 check('import dialog opens', await shown('backfillModal'), 'grid');
 check('options menu closed behind it', await shown('optionsMenu'), 'none');
 check(
@@ -543,8 +558,8 @@ check('a score entered by hand says so, and why', sources.tags === 0 ? SKIP : `$
 check('a score osu! has offers View osu! score link', sources.linked === null ? SKIP : sources.linked, true);
 check('one osu! never had does not', sources.unlinked === null ? SKIP : sources.unlinked, false);
 
-await evaluate("document.getElementById('optionsBtn').click()");
-await evaluate("document.getElementById('optBackfill').click()");
+await openSettingsAt('tracking');
+await evaluate("document.getElementById('settingsBackfillOpen').click()");
 
 /*
  * The other ways in: Import replay files, Import from a score link and Enter a score by hand,
@@ -789,16 +804,6 @@ await evaluate(
 check('Escape closes it', await shown('filterModal'), 'none');
 check('and leaves Settings open beneath it', await shown('settingsModal'), 'grid');
 await closeSettingsDialog();
-
-await evaluate("document.getElementById('optionsBtn').click()");
-await evaluate("document.getElementById('optFilter').click()");
-await evaluate(`(async () => {
-  for (let i = 0; i < 50 && document.getElementById('filterModal').hidden; i++) await new Promise((r) => setTimeout(r, 100));
-})()`);
-check('Options -> Play tracking filter opens it too', await shown('filterModal'), 'grid');
-check('on its own, with no Settings beneath it', await shown('settingsModal'), 'none');
-await evaluate("document.getElementById('filterCancel').click()");
-check('and Cancel closes it', await shown('filterModal'), 'none');
 
 console.log('\nfavorite beatmaps');
 check(
@@ -1246,7 +1251,7 @@ check(
   'export mode hides every control',
   await evaluate(`(() => {
     document.body.classList.add('export-mode');
-    const hidden = ['.menu-wrap', '.tracking-pill', '.section-order', '.play-detail__menu', '#coverEdit', '#coverToggle', '#aboutActions']
+    const hidden = ['.menu-wrap', '.section-order', '.play-detail__menu', '#coverEdit', '#coverToggle', '#aboutActions']
       .map((sel) => document.querySelector(sel))
       .filter(Boolean)
       .every((el) => getComputedStyle(el).display === 'none');
@@ -1362,7 +1367,7 @@ check(
 );
 check(
   'and the tracking dot is a flat colour, not a lamp',
-  await evaluate("getComputedStyle(document.querySelector('.tracking-pill__dot')).boxShadow"),
+  await evaluate("getComputedStyle(document.querySelector('.tracking-menu-status'), '::before').boxShadow"),
   'none',
 );
 
@@ -1655,7 +1660,7 @@ check(
 );
 
 /*
- * The app's own buttons (tracking, language, Options, Quit) are at the right end of the bar,
+ * The app's own buttons (language, Settings, Quit) are at the right end of the bar,
  * off the cover and ending where the banner pencil below them ends, and the menus they open
  * still land on top of the cover.
  */
@@ -1663,7 +1668,7 @@ console.log('\nthe app\'s buttons are in the bar');
 const actions = JSON.parse(
   await evaluate(`(async () => {
     scrollTo(0, 0);
-    const ids = ['toggle', 'langBtn', 'optionsBtn', 'quitBtn'];
+    const ids = ['langBtn', 'optionsBtn', 'quitBtn'];
     const pencil = document.getElementById('coverEdit').getBoundingClientRect();
     const cover = document.getElementById('cover').getBoundingClientRect();
     const boxes = ids.map((id) => document.getElementById(id).getBoundingClientRect());
@@ -1681,10 +1686,10 @@ const actions = JSON.parse(
     });
   })()`),
 );
-check('tracking, language, Options and Quit are in the bar', actions.inBar, true);
+check('language, Settings and Quit are in the bar', actions.inBar, true);
 check('and above the cover, not on it', actions.aboveCover, true);
 check('at the right end of the bar, level with the banner pencil', actions.rightEnd, 0);
-check('and the Options menu opens over the cover', actions.menuOverCover, true);
+check('and the Settings menu opens over the cover', actions.menuOverCover, true);
 
 /*
  * The level row's text, as `profile-detail-bar.less` sets it: bold white, which the progress
@@ -2057,7 +2062,7 @@ check(
 );
 
 /*
- * Options -> pp calculator, on the first beatmap a search for "a" finds: it opens at a perfect
+ * Settings -> Calculator -> pp calculator, on the first beatmap a search for "a" finds: it opens at a perfect
  * full combo, the 300s are whatever the other judgements leave, a miss costs pp, and choosing
  * Double Time takes Half Time off. Before a beatmap it is laid out already, waiting for one; a
  * mod that changes no pp is there but cannot be chosen; the search loads more as it scrolls; an
@@ -2073,8 +2078,11 @@ const ppCalc = JSON.parse(
     const until = async (test) => { for (let i = 0; i < 80 && !test(); i++) await wait(100); return test(); };
     const $ = (id) => document.getElementById(id);
     const pp = () => Number(($('ppCalcResult').querySelector('.pp-calc__pp')?.firstChild?.textContent ?? 'NaN').replace(/[^0-9.]/g, ''));
-    $('optionsBtn').click();
-    $('optPpCalc').click();
+    await (async () => {
+      $('optionsBtn').click(); $('optSettings').click();
+      document.querySelector('#settingsNav [data-settings-page="calculator"]').click();
+      $('settingsOpenPpCalculator').click();
+    })();
     const out = { opens: !$('ppCalcModal').hidden };
     // Selecting text in the search, and letting go outside the dialog: the browser's click on the backdrop.
     $('ppCalcQuery').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -2227,8 +2235,9 @@ const ppCalc = JSON.parse(
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     out.escape = $('ppCalcModal').hidden;
     const kept = $('ppCalcChosen').textContent.trim();
-    $('optionsBtn').click();
-    $('optPpCalc').click();
+    $('optionsBtn').click(); $('optSettings').click();
+    document.querySelector('#settingsNav [data-settings-page="calculator"]').click();
+    $('settingsOpenPpCalculator').click();
     out.keepsBeatmap = !$('ppCalcModal').hidden && !$('ppCalcChosen').hidden && $('ppCalcChosen').textContent.trim() === kept;
     $('ppCalcModal').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     $('ppCalcModal').dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -2236,7 +2245,7 @@ const ppCalc = JSON.parse(
     return JSON.stringify(out);
   })()`),
 );
-check('Options -> pp calculator opens it', ppCalc.opens, true);
+check('Settings -> Calculator opens the pp calculator', ppCalc.opens, true);
 check('a beatmap opens at a perfect play', ppCalc.none ? SKIP : ppCalc.perfect, true);
 check('the best judgement is the one worked out', ppCalc.none ? SKIP : ['c300', 'geki'].includes(ppCalc.auto), true);
 check('a miss comes out of it', ppCalc.none ? SKIP : ppCalc.remainder, true);
@@ -2268,41 +2277,46 @@ check('opened again, the beatmap chosen last is still there', ppCalc.none ? SKIP
 check('a click on the backdrop closes it', ppCalc.none ? SKIP : ppCalc.backdropCloses, true);
 
 /*
- * The options menu, as the user asked for it: actions, Lazer scoring, and Settings for the rest.
- * No trailing ellipses.
+ * The Settings menu contains only tracking state, Lazer scoring and the Settings page entry.
  */
 console.log('\noptions menu');
-const menuLabels = JSON.parse(
-  await evaluate("JSON.stringify([...document.querySelectorAll('#optionsMenu > button')].map((b) => b.textContent.trim()))"),
+check(
+  'it contains only Tracking, Lazer scoring and Settings',
+  await evaluate("JSON.stringify([...document.querySelectorAll('#optionsMenu > button')].map((b) => b.id))"),
+  JSON.stringify(['toggle', 'optLazerScoring', 'optSettings']),
 );
 check(
-  'no option ends in an ellipsis',
-  JSON.stringify(menuLabels.filter((l) => l.endsWith('…') || l.endsWith('...'))),
-  '[]',
+  'Tracking shows its paused or active state in the menu',
+  await evaluate("document.getElementById('tracklabel').textContent.trim() === (document.getElementById('toggle').getAttribute('aria-checked') === 'true' ? 'tracking' : 'paused')"),
+  true,
 );
 check(
-  'it is Profiles, pp calculator, Import scores, Play tracking filter, Lazer scoring, Launch on startup and Settings',
-  JSON.stringify(menuLabels),
-  JSON.stringify(['Profiles', 'pp calculator', 'Import scores', 'Play tracking filter', 'Lazer scoring', 'Launch on startup', 'Settings']),
-);
-check(
-  'Import scores and Play tracking filter sit under a Tracking heading',
-  await evaluate(`(() => {
-    const heading = [...document.querySelectorAll('#optionsMenu .menu__heading')]
-      .find((h) => h.textContent.trim() === 'Tracking');
-    const first = heading?.nextElementSibling;
-    return first?.id === 'optBackfill' && first.nextElementSibling?.id === 'optFilter';
+  'the Tracking switch pauses and resumes tracking',
+  await evaluate(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const state = async () => (await (await fetch('/api/state')).json()).tracking;
+    const before = await state();
+    document.getElementById('optionsBtn').click();
+    document.getElementById('toggle').click();
+    for (let i = 0; i < 30 && await state() === before; i++) await wait(100);
+    const paused = await state();
+    document.getElementById('toggle').click();
+    for (let i = 0; i < 30 && await state() !== before; i++) await wait(100);
+    const restored = await state();
+    document.getElementById('optionsBtn').click();
+    return paused === !before && restored === before;
   })()`),
   true,
 );
-// Launch on startup is in both places, and the two are one answer.
 check(
-  'Launch on startup is shown in the menu exactly where Settings offers it',
-  await evaluate(`(async () => {
-    const d = await (await fetch('/api/startup')).json();
-    return document.getElementById('optStartup').hidden === (d.available !== true) &&
-      document.getElementById('startupRow').hidden === (d.available !== true);
-  })()`),
+  'the menu trigger is renamed Settings',
+  await evaluate("document.querySelector('#optionsBtn [data-i18n=\"optSettings\"]').textContent.trim()"),
+  'Settings',
+);
+check(
+  'profiles, import scores, filter, calculator and startup are available from their settings pages',
+  await evaluate(`['profileList', 'settingsBackfillOpen', 'settingsFilterOpen', 'settingsOpenPpCalculator', 'startupSetting']
+    .every((id) => document.getElementById(id) && document.getElementById(id).closest('#settingsModal'))`),
   true,
 );
 check(
@@ -2312,8 +2326,8 @@ check(
   true,
 );
 check(
-  'Open in browser, Export, Back up, Reset, Share and the settings that moved have left the menu',
-  await evaluate("['optOpenBrowser', 'optExport', 'optBackup', 'optReset', 'optShare', 'optFolders', 'optAutoUpdate'].filter((id) => document.getElementById(id)).length"),
+  'the old profile modal and action entries have been removed',
+  await evaluate("['profilesModal', 'optProfiles', 'optPpCalc', 'optBackfill', 'optFilter', 'optStartup'].filter((id) => document.getElementById(id)).length"),
   0,
 );
 check(
@@ -2847,11 +2861,10 @@ console.log('\nplays not tracked');
   await closeSettingsDialog();
 }
 
-console.log('\nprofiles dialog');
-check('profiles dialog is hidden on load', await shown('profilesModal'), 'none');
-await evaluate("document.getElementById('optionsBtn').click()");
-await evaluate("document.getElementById('optProfiles').click()");
-check('profiles dialog opens', await shown('profilesModal'), 'grid');
+console.log('\nprofile selection');
+await openSettingsAt('profile');
+check('profile selection is inside Edit profile', await evaluate("document.getElementById('profileEdit').contains(document.getElementById('profileSelection'))"), true);
+check('profile selection is inside Settings -> Profile', await evaluate("document.getElementById('settingsModal').contains(document.getElementById('profileList'))"), true);
 check(
   'the active profile is listed and marked',
   await evaluate("document.querySelectorAll('.profile-row--active').length"),
@@ -2874,21 +2887,8 @@ check(
   ),
   true,
 );
-await evaluate("document.getElementById('profilesClose').click()");
-check('Close closes the profiles dialog', await shown('profilesModal'), 'none');
-
-await evaluate("document.getElementById('optionsBtn').click()");
-await evaluate("document.getElementById('optProfiles').click()");
-await evaluate("document.getElementById('profilesEdit').click()");
-check('Edit profile goes to Settings -> Profile', await evaluate("!document.getElementById('settingsModal').hidden && document.getElementById('profilesModal').hidden && document.querySelector('#settingsNav .settings-nav__item--active').dataset.settingsPage"), 'profile');
+check('profile selector is part of the Profile settings page', await evaluate("document.querySelector('#settingsNav .settings-nav__item--active').dataset.settingsPage"), 'profile');
 await closeSettingsDialog();
-
-await evaluate("document.getElementById('optionsBtn').click()");
-await evaluate("document.getElementById('optProfiles').click()");
-await evaluate(
-  "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))",
-);
-check('Escape closes the profiles dialog', await shown('profilesModal'), 'none');
 
 /*
  * A profile counting things osu! does not must say so where the total is, not only on the

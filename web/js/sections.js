@@ -298,6 +298,7 @@ function judgementsCell(play) {
 export function playRow(play, {
   showWeight = false, actions = false, reorderable = false,
   starRating = false, starBadge = false, judgements = false, background = false, thumbnail = false,
+  leadingContent = '',
 } = {}) {
   const artist = playArtist(play);
   const title = maybeLink(
@@ -320,7 +321,7 @@ export function playRow(play, {
   // Settings -> Star rating on scores. osu! shows none here, so off by default; as text
   // after the difficulty's name, or as osu!'s badge before it.
   const shown = starRating && play.stars != null;
-  const stars = shown && !starBadge ? ` &middot; ${fmt(play.stars, 2)}&#9733;` : '';
+  const stars = shown && !starBadge ? `, ${fmt(play.stars, 2)}&#9733;` : '';
   const badge = shown && starBadge ? difficultyBadge(play.stars) : '';
 
   // Settings -> Show beatmap backgrounds on scores: the set's cover behind the row.
@@ -350,6 +351,7 @@ export function playRow(play, {
     data-score-id="${play.id}"${reorderable ? ' draggable="true"' : ''}${cover ? ` style="--cover: url('${cover}')"` : ''}>
   ${grip}
   <div class="play-detail__group play-detail__group--top">
+    ${leadingContent}
     <div class="play-detail__icon">${gradeBadge(play.grade)}</div>
     ${thumb}
     <div class="play-detail__detail">

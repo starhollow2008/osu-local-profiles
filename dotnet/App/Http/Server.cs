@@ -363,6 +363,18 @@ internal static partial class Server
             await Json(context, ExportApi.ScoreList(request, opts, Current()));
             return;
         }
+        if (pathname == "/api/score-list/multi" && method is "GET" or "HEAD")
+        {
+            var answer = MultiProfileApi.ScoreList(request, opts);
+            await Json(context, answer.Body, answer.Status);
+            return;
+        }
+        if (pathname == "/api/leaderboard" && method is "GET" or "HEAD")
+        {
+            var answer = MultiProfileApi.Leaderboard(request, opts);
+            await Json(context, answer.Body, answer.Status);
+            return;
+        }
         if (pathname == "/api/score-list/export" && method == "GET")
         {
             await ExportApi.ScoreListExport(context, opts, Current());

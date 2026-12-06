@@ -89,6 +89,50 @@ public sealed class ServerTests : IAsyncLifetime
     private static IEnumerable<string> SettingsStore_Keys() => Settings.SettingsStore.Keys;
 
     [Fact]
+    public async Task Multi_profile_score_list_and_leaderboard_validate_profiles_and_include_owners()
+    {
+        var second = data!.Db.GetOrCreateProfile("Second");
+        data.InsertScore(data.ProfileId, "first-map");
+        data.InsertScore(second, "second-map");
+        var firstScore = Convert.ToInt64(data.Db.Scalar("SELECT id FROM scores WHERE profile_id = ?", data.ProfileId));
+        var secondScore = Convert.ToInt64(data.Db.Scalar("SELECT id FROM scores WHERE profile_id = ?", second));
+        data.Db.Run("UPDATE scores SET pp = 250 WHERE id = ?", secondScore);
+        data.Db.Run("UPDATE scores SET mods_json = ?, grade = ?, client = ? WHERE id = ?",
+            """[{"acronym":"DT"}]""", "S", "lazer", firstScore);
+        data.Db.Run("UPDATE scores SET mods_json = ?, grade = ?, client = ? WHERE id = ?",
+            """[{"acronym":"HD"}]""", "A", "stable", secondScore);
+
+        var multi = await GetJson($"/api/score-list/multi?profiles={data.ProfileId},{second}");
+        Assert.Equal(2, multi.GetProperty("profiles").GetArrayLength());
+        var first = multi.GetProperty("profiles")[0];
+        Assert.Equal(data.ProfileId, first.GetProperty("profile").GetProperty("id").GetInt64());
+        Assert.Equal("First", first.GetProperty("profile").GetProperty("name").GetString());
+        Assert.Equal(firstScore, first.GetProperty("rows")[0].GetProperty("id").GetInt64());
+        var choices = multi.GetProperty("choices");
+        Assert.Equal(new[] { "DT", "HD" }, choices.GetProperty("mods").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(new[] { "S", "A" }, choices.GetProperty("grades").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(new[] { "lazer", "stable" }, choices.GetProperty("clients").EnumerateArray().Select(x => x.GetString()));
+
+        var leaderboard = await GetJson($"/api/leaderboard?profiles={data.ProfileId},{second}");
+        var rows = leaderboard.GetProperty("rows");
+        Assert.Equal(2, rows.GetArrayLength());
+        Assert.Equal(second, rows[0].GetProperty("profile").GetProperty("id").GetInt64());
+        Assert.True(rows[0].GetProperty("stats").GetProperty("totalPp").GetDouble() >= 250);
+        Assert.True(rows[0].GetProperty("stats").TryGetProperty("rankedScore", out _));
+        Assert.True(rows[0].GetProperty("stats").TryGetProperty("playcount", out _));
+        Assert.True(rows[0].TryGetProperty("rank", out _));
+        Assert.False(rows[0].TryGetProperty("score", out _));
+        Assert.True(rows[0].GetProperty("stats").GetProperty("totalPp").GetDouble()
+            > rows[1].GetProperty("stats").GetProperty("totalPp").GetDouble());
+        Assert.Equal(data.ProfileId, rows[1].GetProperty("profile").GetProperty("id").GetInt64());
+
+        var invalid = await client.GetAsync("/api/leaderboard?profiles=999999");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var missing = await client.GetAsync("/api/leaderboard");
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+    }
+
+    [Fact]
     public async Task App_config_and_declined_plays_answer()
     {
         var config = (await GetJson("/api/app-config")).GetProperty("config");
