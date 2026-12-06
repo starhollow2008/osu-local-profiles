@@ -134,6 +134,34 @@ internal static class DevCommands
                     Console.WriteLine(JsonText.Stringify(new { replay.File, requests = PpRequests(replay.File, replay.Beatmap, score) }));
                 }
                 return 0;
+            case "rank-dump" when args.Length is 3 or 4 or 5:
+            {
+                // One table out of a data.ppy.sh archive by range (docs/rank-self-update.md): what it cost,
+                // where it starts, and the table written to the file named, to compare with a full extraction.
+                // `<url> <entry> [out.sql|-] [hint]`; OLP_TRACE=1 prints each probe.
+                using var http = new HttpClient();
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("osu-local-profiles");
+                double? hint = args.Length == 5 ? double.Parse(args[4], System.Globalization.CultureInfo.InvariantCulture) : null;
+                var trace = Environment.GetEnvironmentVariable("OLP_TRACE") is null ? null : (Action<string>)Console.Error.WriteLine;
+                var fetched = Calc.RankDump.Table(http, args[1], args[2], hint, trace).GetAwaiter().GetResult();
+                if (args.Length >= 4 && args[3] != "-") File.WriteAllText(args[3], fetched.Sql, new System.Text.UTF8Encoding(false));
+                Console.WriteLine(JsonText.Stringify(new
+                {
+                    fetched.Downloaded, fetched.Requests, fetched.Start, fetched.ArchiveLength,
+                    sqlBytes = System.Text.Encoding.UTF8.GetByteCount(fetched.Sql),
+                }));
+                return 0;
+            }
+            case "rank-build" when args.Length == 5:
+            {
+                // A mode's curve from its two stats tables, as the app builds it: `<mode> <dump> <random.sql> <top.sql>`.
+                var (mode, dump) = (args[1], args[2]);
+                string Source(string kind) => $"https://data.ppy.sh/{dump}_performance_{mode}_{kind}_10000.tar.bz2";
+                var table = Calc.RankCurve.Table(mode, dump, Source("random"), File.ReadAllText(args[3]), Source("top"), File.ReadAllText(args[4]),
+                    DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+                Console.WriteLine(JsonText.Stringify(table));
+                return 0;
+            }
             case "release-notes" when args.Length == 2:
             {
                 // A package's release-notes.json, read as the app reads it (scripts/release-notes.mjs writes it).

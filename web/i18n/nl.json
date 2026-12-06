@@ -592,6 +592,8 @@
   "openDataFolder": "Map openen",
   "installSettings.autoUpdate": "Automatisch bijwerken",
   "installSettings.autoUpdateHint": "Nieuwe versies op de achtergrond downloaden en installeren wanneer je de app afsluit, of wanneer hij de volgende keer start. Nooit via een verbinding met datalimiet.",
+  "installSettings.updateRankEstimates": "Geschatte wereldranglijst bijwerken",
+  "installSettings.updateRankEstimatesHint": "Downloadt elke maand een paar MB ranglijstgegevens van osu! van data.ppy.sh.",
   "installSettings.startup": "Starten bij opstarten",
   "installSettings.startupHint": "Start in het systeemvak wanneer je je aanmeldt op je computer, zonder deze pagina te openen.",
   "rankedPlay.losses": "Verliezen",

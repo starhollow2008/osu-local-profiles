@@ -97,9 +97,11 @@ and deletes the table once the curve is written. The archives are large: the 202
 samples were 0.2-1GB per mode and the top 10,000 1.2-5.3GB (osu! the largest). The result is about
 15-20KB per mode. All four modes currently use the 2026_12_01 dump.
 
-It's a multi-gigabyte download, so nothing in the app runs it. The owner's daily maintenance job
-(`docs/automated-maintenance.md`) runs it when data.ppy.sh publishes a newer dump, and releases
-the result. By hand, run it when osu! reworks pp (the curve maps pp to rank, so a rework breaks it
+It's a multi-gigabyte download, so nothing in the app runs it. The app keeps its own curves current
+anyway, reading only the stats tables by range (`docs/rank-self-update.md`), so a refresh here only
+moves the curves a new install starts with. The owner's daily maintenance job
+(`docs/automated-maintenance.md`) runs it when data.ppy.sh publishes a newer dump, and merges
+the result into `main` without a release. By hand, run it when osu! reworks pp (the curve maps pp to rank, so a rework breaks it
 at once) and when a new dump is out, since the same pp slowly buys a worse rank. data.ppy.sh
 publishes monthly, re-running against a dump you already used just rewrites the same curve, and it
 takes from about 15 minutes (taiko) to the better part of an hour (osu!) per mode, mostly download.

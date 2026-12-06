@@ -592,6 +592,8 @@
   "openDataFolder": "Öppna mapp",
   "installSettings.autoUpdate": "Automatisk uppdatering",
   "installSettings.autoUpdateHint": "Hämta nya versioner i bakgrunden och installera dem när du stänger appen, eller när den startar nästa gång. Aldrig på en anslutning med datapriser.",
+  "installSettings.updateRankEstimates": "Uppdatera uppskattad global rank",
+  "installSettings.updateRankEstimatesHint": "Laddar ner några MB av osu!:s rankningsdata varje månad från data.ppy.sh.",
   "installSettings.startup": "Starta vid uppstart",
   "installSettings.startupHint": "Startar i meddelandefältet när du loggar in på datorn, utan att öppna den här sidan.",
   "rankedPlay.losses": "Förluster",

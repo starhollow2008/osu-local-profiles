@@ -592,6 +592,8 @@
   "openDataFolder": "フォルダーを開く",
   "installSettings.autoUpdate": "自動アップデート",
   "installSettings.autoUpdateHint": "新しいバージョンをバックグラウンドでダウンロードし、アプリを終了したときか次に起動したときにインストールします。従量制課金接続では行いません。",
+  "installSettings.updateRankEstimates": "推定グローバルランクを更新",
+  "installSettings.updateRankEstimatesHint": "毎月 data.ppy.sh から osu! のランキングデータを数 MB ダウンロードします。",
   "installSettings.startup": "起動時に開始",
   "installSettings.startupHint": "コンピューターにサインインしたとき、このページを開かずにトレイで起動します。",
   "rankedPlay.losses": "敗北数",

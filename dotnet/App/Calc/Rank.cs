@@ -21,32 +21,49 @@ internal sealed record RankEstimate(long Rank, string Dump);
 
 /// <summary>
 /// Estimating the global rank a profile's pp would put it at: src/calc/rank.ts. The tables are
-/// dotnet/App/Calc/rank-tables/*.json, embedded when the app is built; the weekly job refreshes them.
+/// dotnet/App/Calc/rank-tables/*.json, embedded when the app is built, and the ones the app builds
+/// itself from newer dumps (<see cref="RankRefresh"/>); whichever is from the newer dump is used.
 /// </summary>
 internal static class Ranks
 {
-    private static readonly string[] ModeFiles = ["osu", "taiko", "catch", "mania"];
-    private static readonly ConcurrentDictionary<int, RankTable?> Cache = new();
+    public static readonly string[] ModeFiles = ["osu", "taiko", "catch", "mania"];
+    private static readonly ConcurrentDictionary<int, RankTable?> Embedded = new();
+    private static readonly ConcurrentDictionary<int, RankTable> Built = new();
 
     /// <summary>The curve for a mode, or null when there is none (an unknown mode included).</summary>
     public static RankTable? Table(double mode)
     {
         if (mode is not (0 or 1 or 2 or 3)) return null;
-        return Cache.GetOrAdd((int)mode, static m =>
-        {
-            using var stream = typeof(Ranks).Assembly.GetManifestResourceStream($"rank-tables/{ModeFiles[m]}.json");
-            if (stream is null) return null;
-            try
-            {
-                var table = JsonSerializer.Deserialize<RankTable>(stream, JsonText.Options);
-                return table is { Points.Length: >= 2 } ? table : null;
-            }
-            catch (JsonException)
-            {
-                return null;
-            }
-        });
+        var embedded = EmbeddedTable((int)mode);
+        return Built.TryGetValue((int)mode, out var built) && (embedded is null || string.CompareOrdinal(built.Dump, embedded.Dump) > 0) ? built : embedded;
     }
+
+    /// <summary>The curve this build of the app carries for a mode.</summary>
+    public static RankTable? EmbeddedTable(int mode) => Embedded.GetOrAdd(mode, static m =>
+    {
+        using var stream = typeof(Ranks).Assembly.GetManifestResourceStream($"rank-tables/{ModeFiles[m]}.json");
+        return stream is null ? null : Parse(stream);
+    });
+
+    /// <summary>A curve from its JSON, or null when it is not one.</summary>
+    public static RankTable? Parse(Stream json)
+    {
+        try
+        {
+            var table = JsonSerializer.Deserialize<RankTable>(json, JsonText.Options);
+            return table is { Points.Length: >= 2, Dump: not null } ? table : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>A curve the app built itself, used from now on wherever it is newer than the embedded one.</summary>
+    public static void UseBuilt(int mode, RankTable table) => Built[mode] = table;
+
+    /// <summary>Forget the built curves, for a test.</summary>
+    internal static void ForgetBuilt() => Built.Clear();
 
     public static RankEstimate? Estimate(double pp, double mode)
     {

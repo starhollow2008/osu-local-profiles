@@ -109,6 +109,8 @@ internal sealed class AppConfig
         ["tagline"] = JsonText.From(""),
         ["checkForUpdates"] = JsonText.From(true),
         ["autoUpdate"] = JsonText.From(false),
+        // Rank curves built from data.ppy.sh's newer dumps (Calc/RankRefresh.cs). Off, nothing is asked of it.
+        ["updateRankEstimates"] = JsonText.From(true),
         ["sharedFavorites"] = JsonText.From(true),
         ["ppSource"] = JsonText.From(""),
     };
@@ -318,6 +320,7 @@ internal sealed class AppConfig
         ["scoreBackgroundBlur"] = ScoreBackgroundBlur(this["scoreBackgroundBlur"]) ?? 0,
         ["scoreThumbnails"] = this["scoreThumbnails"] is { ValueKind: JsonValueKind.True },
         ["autoUpdate"] = this["autoUpdate"] is { ValueKind: JsonValueKind.True },
+        ["updateRankEstimates"] = this["updateRankEstimates"] is not { ValueKind: JsonValueKind.False },
     };
 
     /// <summary>

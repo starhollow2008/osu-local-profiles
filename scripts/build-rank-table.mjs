@@ -16,6 +16,7 @@
  *   node scripts/build-rank-table.mjs osu --latest      one mode, newest dump
  *   node scripts/build-rank-table.mjs osu --dump 2026_09_01
  *   node scripts/build-rank-table.mjs osu --from random/osu_user_stats.sql [--from-top top/osu_user_stats.sql]
+ *   ... --out <dir>                                     write the curve there instead (test/rank-curve.test.ts)
  *
  * Without `--from` each archive is streamed straight through `bzip2` and `tar`, so nothing
  * large lands on disk: only the one table inside it is kept, and only for as long as it
@@ -53,7 +54,8 @@ const SAMPLES = 300;
 const EXACT = 1000;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const outDir = path.join(here, '..', 'dotnet', 'App', 'Calc', 'rank-tables');
+const outArg = process.argv.indexOf('--out');
+const outDir = outArg > 0 ? path.resolve(process.argv[outArg + 1]) : path.join(here, '..', 'dotnet', 'App', 'Calc', 'rank-tables');
 
 function usage(message) {
   console.error(

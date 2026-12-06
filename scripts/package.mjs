@@ -211,7 +211,13 @@ if (!output.includes("pp: osu!'s official calculator")) {
     'the packaged build could not find its pp calculator -- it would track scores with no pp',
   );
 }
-console.log('    starts from any directory, and finds its pp calculator');
+if (!output.includes("rank curves: can read data.ppy.sh's archives")) {
+  console.error(output.split('
+').slice(-15).join('
+'));
+  throw new Error('the packaged build cannot read data.ppy.sh's archives -- its rank curves would never update (docs/rank-self-update.md)');
+}
+console.log('    starts from any directory, finds its pp calculator, and can read data.ppy.sh's archives');
 
 // The launcher is a separate program, built for this package: check it runs and is this release.
 const launcherVersion = spawnSync(trayExecutable, ['--version'], { encoding: 'utf8', timeout: 30_000 });

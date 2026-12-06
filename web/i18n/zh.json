@@ -592,6 +592,8 @@
   "openDataFolder": "打开文件夹",
   "installSettings.autoUpdate": "自动更新",
   "installSettings.autoUpdateHint": "在后台下载新版本，并在你退出应用或下次启动时安装。按流量计费的连接下绝不下载。",
+  "installSettings.updateRankEstimates": "更新全球排名估计",
+  "installSettings.updateRankEstimatesHint": "每月从 data.ppy.sh 下载几 MB 的 osu! 排名数据。",
   "installSettings.startup": "开机时启动",
   "installSettings.startupHint": "登录电脑时在托盘中启动，不打开此页面。",
   "rankedPlay.losses": "失败次数",

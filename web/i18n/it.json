@@ -592,6 +592,8 @@
   "openDataFolder": "Apri cartella",
   "installSettings.autoUpdate": "Aggiornamento automatico",
   "installSettings.autoUpdateHint": "Scarica le nuove versioni in background e le installa quando chiudi l'app o al suo prossimo avvio. Mai su una connessione a consumo.",
+  "installSettings.updateRankEstimates": "Aggiorna la stima del rango globale",
+  "installSettings.updateRankEstimatesHint": "Scarica ogni mese pochi MB dei dati di classifica di osu! da data.ppy.sh.",
   "installSettings.startup": "Avvia all'accensione",
   "installSettings.startupHint": "Si avvia nell'area di notifica quando accedi al computer, senza aprire questa pagina.",
   "rankedPlay.losses": "Sconfitte",

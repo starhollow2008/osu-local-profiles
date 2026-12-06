@@ -3656,6 +3656,7 @@ function fillInstallSettings() {
   $('fontSetting').value = pageFont() === 'custom' && !app.config?.customFont ? 'nunito' : pageFont();
   $('ppDecimalsSetting').value = String(app.config?.ppDecimals ?? 0);
   $('autoUpdateSetting').checked = app.config?.autoUpdate === true;
+  $('updateRankEstimatesSetting').checked = app.config?.updateRankEstimates !== false;
 }
 
 /** The counts beside Removed scores and Plays not tracked, and the mark beside Tracking. */
@@ -3829,7 +3830,8 @@ $('starRatingSetting').onchange = () => {
 };
 
 // How score rows and the profile look (issues #30, #31 and #37), and other clients' mods where mods are picked.
-for (const key of ['judgements', 'scoreBackgrounds', 'scoreThumbnails', 'otherClientMods', 'rankTiers', 'showCountryRank', 'showOnlineStats']) {
+// And whether the rank curves keep themselves current from data.ppy.sh (docs/rank-self-update.md).
+for (const key of ['judgements', 'scoreBackgrounds', 'scoreThumbnails', 'otherClientMods', 'rankTiers', 'showCountryRank', 'showOnlineStats', 'updateRankEstimates']) {
   $(`${key}Setting`).onchange = () => void saveInstallSetting({ [key]: $(`${key}Setting`).checked });
 }
 $('lowerGradesSetting').onchange = () => void saveInstallSetting({ lowerGrades: $('lowerGradesSetting').value });

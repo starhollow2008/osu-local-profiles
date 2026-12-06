@@ -1,7 +1,10 @@
 # Automated maintenance
 
 The two things this app has to keep up with, the rank curves and osu!'s pp, are followed by a
-daily job on the owner's VM. It publishes a release when either changes, with nobody involved.
+daily job on the owner's VM. It publishes a release when osu!'s pp changes, with nobody involved.
+New rank curves are merged into `main` without a release: installs build their own from each
+new dump (`docs/rank-self-update.md`), and the merged curves ship with the next release, so a
+new install starts near-current.
 This page is how it works and, from [The procedure](#the-procedure) on, the instructions the
 job's agent follows. Doing either by hand is still in `docs/maintaining.md`.
 
@@ -38,7 +41,7 @@ biggest run, a rank refresh, peaked at 5GB), and the first thing killed if the V
    a newer .NET) is left due for the agent, which runs the comparison again itself.
 4. When something is still due, it starts Claude Code in the clone with what was found, and the
    agent follows the procedure below: a branch, a pull request, every CI check passed, a rebase
-   merge, a tag.
+   merge, and a tag when it releases.
    The tag's `release.yml` run builds and publishes the release as for any other.
 5. The agent writes a result file. A failure, or no result at all, opens an issue titled
    *Automated maintenance failed* (or comments on the open one), which GitHub emails the owner.
@@ -169,13 +172,18 @@ the download may be left behind: check that `git status` shows only those files 
 
 ### 4. README, CHANGELOG and version
 
+**Only when this run releases:** a rework, or `release.due`. A rank refresh alone is not
+released: installs build their own curves from each dump (`docs/rank-self-update.md`), and these
+ship with the next release. For a refresh alone, skip this step, commit only the curves in step 5,
+merge in step 6, skip [Tag](#7-tag), and write the result as `merged`.
+
 In `README.md`:
 
 - A rework: the `pp version` badge's month and year (`pp%20version-<Month>%20<Year>`), and the
   **pp:** line under *Last Updated*: the version, its release link, and "which includes the
   <Month Year> pp rework".
-- A refresh: the **Global rank estimate:** line, as the dump's month and year
-  (`2026_10_01` is October 2026), still linking to https://data.ppy.sh/.
+- A refresh, when this run releases anyway: the **Global rank estimate:** line, as the dump's
+  month and year (`2026_10_01` is October 2026), still linking to https://data.ppy.sh/.
 
 In `CHANGELOG.md`, a new section above the newest one, in its style (a bold lead saying what
 changed on its own, then a plain sentence or two):
@@ -183,14 +191,14 @@ changed on its own, then a plain sentence or two):
 - A rework: `**pp is calculated by osu! <version>, with the <Month Year> pp rework.**`, what it
   changed for players, and that every score is recalculated on the first launch after updating.
   Put `<!-- important -->` on its own line in the section.
-- A refresh: `**Global rank estimates use osu!'s <Month Year> ranking data.**`
+- A refresh, when this run releases anyway: `**Global rank estimates use osu!'s <Month Year> ranking data.**`
 - Every commit since the last `v*` tag that changes the app (`feat`, `fix`, `perf`, and a
   `style` that changes what players see) and has no entry yet gets one, written from its commit
   and diff, keeping any `Reported in` and `By ... in` credit lines its commit names. Small related
   changes can share an entry. Docs, tests and chores get none. They ship in this release.
 
 The version: the next minor (`1.31.0` to `1.32.0`) for a rework or when any unreleased commit is
-a `feat`, otherwise the next patch. If the newest CHANGELOG section is already a version newer
+a `feat`, otherwise the next patch. A refresh alone has none. If the newest CHANGELOG section is already a version newer
 than `package.json`'s, it's unreleased: add to it and use its version.
 
 ### 5. Commit and check
@@ -199,8 +207,8 @@ Commits, each ending in a `Co-Authored-By:` trailer for the model you are, as ea
 
 - a rework: `feat(pp): osu! <version>, with the <Month Year> pp rework`
 - a refresh: `chore: rank curves from data.ppy.sh's <dump> dump`
-- `docs: README and changelog for <version>`
-- `npm version <version> --no-git-tag-version`, committed as `chore: release v<version>`
+- `docs: README and changelog for <version>` (a release only)
+- `npm version <version> --no-git-tag-version`, committed as `chore: release v<version>` (a release only)
 
 Then `npm run check` and `npm run check:port` must pass, and
 `dotnet run --project dotnet/App -c Release -- --check-only` must print
@@ -247,8 +255,8 @@ Always write the result file, even when stopping early:
 
 ```json
 {
-  "status": "released | nothing | dry-run | failed",
-  "version": "1.32.0 or null",
+  "status": "released | merged | nothing | dry-run | failed",
+  "version": "1.32.0, or null when nothing was released",
   "ppEvaluated": "the version priced in step 2, or null",
   "ppRework": true,
   "rankDump": "the dump the curves now use, or null",
@@ -256,5 +264,6 @@ Always write the result file, even when stopping early:
 }
 ```
 
-`nothing` is a run where pp turned out not to be a rework and no refresh was due. `run.sh`
+`merged` is a rank refresh merged into `main` with no release. `nothing` is a run where pp
+turned out not to be a rework and no refresh was due. `run.sh`
 records a `ppRework: false` version so it isn't priced again, and opens an issue for `failed`.

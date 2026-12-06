@@ -592,6 +592,8 @@
   "openDataFolder": "Ordner öffnen",
   "installSettings.autoUpdate": "Automatische Updates",
   "installSettings.autoUpdateHint": "Neue Versionen im Hintergrund herunterladen und installieren, wenn du die App beendest oder sie das nächste Mal startet. Nie über eine getaktete Verbindung.",
+  "installSettings.updateRankEstimates": "Globale Rangschätzung aktualisieren",
+  "installSettings.updateRankEstimatesHint": "Lädt jeden Monat ein paar MB der Ranglistendaten von osu! von data.ppy.sh.",
   "installSettings.startup": "Beim Hochfahren starten",
   "installSettings.startupHint": "Beim Anmelden am Computer im Infobereich starten, ohne diese Seite zu öffnen.",
   "rankedPlay.losses": "Niederlagen",

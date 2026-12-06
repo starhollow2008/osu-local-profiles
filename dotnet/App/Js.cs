@@ -230,6 +230,37 @@ internal static partial class Js
         return x - floor >= 0.5 ? floor + 1 : floor;
     }
 
+    /// <summary>
+    /// <c>Number(x.toFixed(digits))</c> for a finite, non-negative x below 1e21: x rounded at the
+    /// digit from its exact binary value, a half going up, as the spec says. Not
+    /// <see cref="Math.Round(double, int)"/>, which multiplies first and can land on the other side of
+    /// a half.
+    /// </summary>
+    public static double ToFixed(double x, int digits)
+    {
+        if (!double.IsFinite(x) || x < 0 || x >= 1e21) throw new ArgumentOutOfRangeException(nameof(x));
+        var bits = BitConverter.DoubleToInt64Bits(x);
+        var exponent = (int)((bits >> 52) & 0x7FF);
+        var mantissa = bits & 0xFFFFFFFFFFFFFL;
+        if (exponent == 0) exponent++;
+        else mantissa |= 1L << 52;
+        exponent -= 1075;
+        // x = mantissa * 2^exponent exactly; n = floor(x * 10^digits + 1/2).
+        var scaled = new System.Numerics.BigInteger(mantissa) * System.Numerics.BigInteger.Pow(10, digits);
+        System.Numerics.BigInteger n;
+        if (exponent >= 0)
+        {
+            n = scaled << exponent;
+        }
+        else
+        {
+            var denominator = System.Numerics.BigInteger.One << -exponent;
+            n = (2 * scaled + denominator) / (2 * denominator);
+        }
+        var text = n.ToString(CultureInfo.InvariantCulture).PadLeft(digits + 1, '0');
+        return double.Parse(digits == 0 ? text : $"{text[..^digits]}.{text[^digits..]}", CultureInfo.InvariantCulture);
+    }
+
     /* ------------------------------------------------------------------- text */
 
     /// <summary>The characters <c>String.prototype.trim</c> removes: the spec's WhiteSpace and LineTerminator.</summary>

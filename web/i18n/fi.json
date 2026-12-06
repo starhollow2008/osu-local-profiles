@@ -592,6 +592,8 @@
   "openDataFolder": "Avaa kansio",
   "installSettings.autoUpdate": "Automaattiset päivitykset",
   "installSettings.autoUpdateHint": "Lataa uudet versiot taustalla ja asenna ne, kun suljet sovelluksen tai kun se seuraavan kerran käynnistyy. Ei koskaan käytön mukaan laskutettavalla yhteydellä.",
+  "installSettings.updateRankEstimates": "Päivitä arvioitu maailmanlaajuinen sijoitus",
+  "installSettings.updateRankEstimatesHint": "Lataa joka kuukausi muutaman Mt osu!n sijoitustietoja osoitteesta data.ppy.sh.",
   "installSettings.startup": "Käynnistä käynnistyksen yhteydessä",
   "installSettings.startupHint": "Käynnistyy ilmoitusalueelle, kun kirjaudut tietokoneelle, avaamatta tätä sivua.",
   "rankedPlay.losses": "Häviöt",

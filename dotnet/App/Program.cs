@@ -136,6 +136,7 @@ if (installs.Count == 0)
     if (checkOnly)
     {
         ReportPpCalculator();
+        ReportRankCurves();
         return 1;
     }
 }
@@ -161,6 +162,8 @@ var firstRun = !File.Exists(dbFile);
 using var db = Database.Open(dbFile);
 AppReset.ApplyToDatabase(db, reset, config.ProfileName);
 OsuLocalProfiles.Update.Notes.SeedSeenVersion(db, paths.Version(), paths.DataDir);
+// Rank curves this install built from newer dumps than the ones it carries (docs/rank-self-update.md).
+OsuLocalProfiles.Calc.RankRefresh.LoadStored(db);
 // A restored database remembers the app last running when the backup was made: without this,
 // importPlaysWhileClosed would read everything since as a gap the app was closed for.
 if (restored.Applied) OsuLocalProfiles.Tracker.CatchUp.MarkRunning(db);
@@ -177,7 +180,7 @@ var gapSince = OsuLocalProfiles.Tracker.CatchUp.Since(OsuLocalProfiles.Tracker.C
 // --check-only stops here, before the beatmap index, which is slow and beside the question.
 if (checkOnly)
 {
-    var ok = ReportPpCalculator();
+    var ok = ReportPpCalculator() & ReportRankCurves();
     Console.WriteLine($"  data: {paths.DataDir}");
     return ok ? 0 : 1;
 }
@@ -324,6 +327,12 @@ if (leftovers.Removed.Count > 0)
 }
 // Once a day, and an hour after a failed check; nothing while checkForUpdates is off.
 using var updateChecks = updater.KeepChecking();
+// Newer rank curves from data.ppy.sh, at most once a day and only when one may be out; nothing
+// while updateRankEstimates is off.
+using var rankHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+rankHttp.DefaultRequestHeaders.UserAgent.ParseAdd("osu-local-profiles");
+using var rankChecks = new OsuLocalProfiles.Calc.RankRefresh(db,
+    () => config["updateRankEstimates"] is not { ValueKind: System.Text.Json.JsonValueKind.False }, rankHttp).KeepChecking();
 
 var (exitCode, deliberate) = await stopped.Task;
 Console.WriteLine("\n  stopping...");
@@ -364,6 +373,14 @@ partial class Program
         }
         Console.WriteLine($"\n  pp: NOT AVAILABLE -- scores would be tracked with no pp or star rating ({problem})");
         return false;
+    }
+
+    /// <summary>Whether this build can read data.ppy.sh's archives, to keep its rank curves current (docs/rank-self-update.md).</summary>
+    private static bool ReportRankCurves()
+    {
+        var ok = OsuLocalProfiles.Calc.Bzip2Blocks.SelfCheck();
+        Console.WriteLine(ok ? "  rank curves: can read data.ppy.sh's archives" : "  rank curves: CANNOT read data.ppy.sh's archives -- they would never update");
+        return ok;
     }
 
     /// <summary>What tells the tray launcher to start the app again (src/update/index.ts).</summary>

@@ -1414,6 +1414,14 @@
             </label>
             <div class="setting__hint" data-i18n="installSettings.autoUpdateHint">Download new versions in the background and install them when you quit the app, or when it next starts. Never on a metered connection.</div>
           </div>
+          <!-- In config.json: see updateRankEstimates in dotnet/App/Calc/RankRefresh.cs (docs/rank-self-update.md). -->
+          <div class="setting">
+            <label class="field">
+              <span data-i18n="installSettings.updateRankEstimates">Update global rank estimates</span>
+              <input type="checkbox" id="updateRankEstimatesSetting">
+            </label>
+            <div class="setting__hint" data-i18n="installSettings.updateRankEstimatesHint">Downloads a few MB of osu!'s ranking data each month, from data.ppy.sh.</div>
+          </div>
 
           <h5 class="settings-group" data-i18n="shareModal.backUp">Back up</h5>
 

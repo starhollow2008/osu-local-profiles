@@ -479,6 +479,8 @@
   "index.waitingOne": "{n} play is waiting to be added.",
   "installSettings.autoUpdate": "Auto-update",
   "installSettings.autoUpdateHint": "Download new versions in the background and install them when you quit the app, or when it next starts. Never on a metered connection.",
+  "installSettings.updateRankEstimates": "Update global rank estimates",
+  "installSettings.updateRankEstimatesHint": "Downloads a few MB of osu!'s ranking data each month, from data.ppy.sh.",
   "installSettings.font": "Font",
   "installSettings.fontNunito": "Nunito",
   "installSettings.fontSystem": "System font",

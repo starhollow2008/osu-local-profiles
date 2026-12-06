@@ -599,6 +599,8 @@
   "openDataFolder": "Otwórz folder",
   "installSettings.autoUpdate": "Automatyczne aktualizacje",
   "installSettings.autoUpdateHint": "Pobieraj nowe wersje w tle i instaluj je przy zamknięciu aplikacji albo przy jej następnym uruchomieniu. Nigdy przez połączenie taryfowe.",
+  "installSettings.updateRankEstimates": "Aktualizuj szacowaną pozycję globalną",
+  "installSettings.updateRankEstimatesHint": "Co miesiąc pobiera kilka MB danych rankingowych osu! z data.ppy.sh.",
   "installSettings.startup": "Uruchamiaj przy starcie",
   "installSettings.startupHint": "Uruchamia się w zasobniku po zalogowaniu do komputera, bez otwierania tej strony.",
   "rankedPlay.losses": "Przegrane",

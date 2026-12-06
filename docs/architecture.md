@@ -724,6 +724,19 @@ About 15-20KB per mode. It's labelled as an estimate. It's allowed where a secon
 isn't, because a stale curve degrades gradually. Refresh it with a newer `--dump` (see
 `docs/maintaining.md`).
 
+**Each install also keeps its curves current itself** (`docs/rank-self-update.md`). When
+data.ppy.sh lists a newer dump, the app reads only the stats table out of each of a played mode's
+two archives, by range, without the rest (`Calc/RankDump.cs`): bzip2 blocks decode alone, and
+tables sit in name order, so a binary search finds the table's block. That costs 3-5MB an archive
+against 0.2-5.6GB for the whole thing. `Calc/RankCurve.cs` builds the curve as the script does
+(`test/rank-curve.test.ts` holds them to the same answer), the maintenance job's checks must pass,
+and the curve goes in `kv` (`rankTable:<mode>`, with where each table started, the next search's
+first guess), so the profile cache moves with it. `Ranks.Table` uses whichever of it and the
+embedded curve is from the newer dump. At most one check a day, none while every played mode's
+curve is under 25 days old, and none with `updateRankEstimates` off. A failure keeps the curves
+as they were and tries again the next day. `--check-only` decodes a sample block, so a trimmed
+package that lost the decoder fails its build.
+
 **Country rank is deliberately not shown.** 10,000 sampled users over about 200 countries is far
 too thin, and a made-up number would be worse than a dash.
 

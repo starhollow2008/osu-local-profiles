@@ -311,7 +311,7 @@ if [ -n "$not_rework" ] && [ "$outcome" != failed ] && [ "$DRY_RUN" != 1 ]; then
 fi
 
 case "$outcome" in
-  released | nothing | dry-run)
+  released | merged | nothing | dry-run)
     echo "done: $outcome. $summary"
     # An email too, through the VM's own alerts (github.com/jonathant09/oracle-vm) when it has them.
     if [ "$outcome" = released ] && command -v vm-alert >/dev/null; then
