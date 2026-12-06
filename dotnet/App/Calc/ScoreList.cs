@@ -217,4 +217,17 @@ internal static partial class Stats
             [.. ScoreListView.GradeNames.Where(grades.Contains)],
             clients);
     }
+
+    /// <summary>Combine the available filter values for several profiles in the same canonical order.</summary>
+    public static ScoreListChoices CombineScoreListChoices(IEnumerable<ScoreListChoices> choices)
+    {
+        var all = choices.ToList();
+        var mods = all.SelectMany(c => c.Mods).Distinct(StringComparer.Ordinal)
+            .OrderBy(m => Array.IndexOf(ModOrder, m) is var i && i >= 0 ? i : ModOrder.Length)
+            .ThenBy(m => m, StringComparer.Ordinal).ToList();
+        var grades = all.SelectMany(c => c.Grades).Distinct(StringComparer.Ordinal).ToList();
+        var clients = all.SelectMany(c => c.Clients).Distinct(StringComparer.Ordinal)
+            .OrderBy(c => c, StringComparer.Ordinal).ToList();
+        return new ScoreListChoices(mods, [.. ScoreListView.GradeNames.Where(grades.Contains)], clients);
+    }
 }

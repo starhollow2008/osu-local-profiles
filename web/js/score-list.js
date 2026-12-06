@@ -9,7 +9,7 @@
  * this only asks and draws.
  */
 import { escapeHtml, fmt, fmtPp, fullDate, pct, timeAgo } from './format.js';
-import { gradeBadge, modList, modPill } from './badges.js';
+import { gradeBadge, guestAvatar, modList, modPill } from './badges.js';
 import { t } from './i18n.js';
 import { beatmapArtist, beatmapName, beatmapTitle } from './metadata.js';
 import { playMenuButton, playRow, rowLooks } from './sections.js';
@@ -197,7 +197,7 @@ function clientName(client) {
 
 /** The table's columns: the sort each one is, where it is one. */
 const COLUMNS = [
-  { key: 'place', label: '', className: 'score-table__place' },
+  { key: 'place', label: '#№', className: 'score-table__place' },
   { key: 'grade', label: () => t('scoreList.colGrade'), sort: 'grade' },
   { key: 'beatmap', label: () => t('scoreList.colBeatmap'), sort: 'beatmap', className: 'score-table__beatmap' },
   { key: 'mods', label: () => t('scoreList.colMods'), sort: 'mods' },
@@ -216,6 +216,15 @@ const COLUMNS = [
  */
 export function tableHtml(plays, view, offset = 0, picked = null) {
   const v = normaliseView(view);
+  const identities = plays.some((p) => p.profile);
+  if (identities) {
+    const header = ['#№', t('rankings.player'), t('scoreList.colBeatmap'), t('rankings.maxCombo'), t('scoreList.colAccuracy'), t('rankings.miss'), 'pp', t('rankings.time'), t('scoreList.colMods')];
+    const body = plays.map((p, i) => {
+      const title = (beatmapArtist(p) ? beatmapArtist(p) + ' - ' : '') + (beatmapTitle(p) ?? beatmapName(p) ?? '') + ' [' + (p.version ?? '') + ']';
+      return '<tr class="score-table__row" data-score-id="' + p.id + '">' + (picked ? '<td class="score-table__pick">' + pickBox(p, picked) + '</td>' : '') + '<td class="score-table__place">#' + (offset + i + 1) + '</td><td>' + profileIdentity(p.profile, 'table') + '</td><td class="leaderboard-table__beatmap" title="' + escapeHtml(title) + '">' + escapeHtml(title) + '</td><td class="num">' + fmt(p.maxCombo ?? 0) + 'x</td><td class="num">' + pct(p.accuracy) + '</td><td class="num">' + fmt(p.misses ?? 0) + '</td><td class="num score-table__pp">' + (p.pp == null ? '-' : fmtPp(p.pp) + 'pp') + '</td><td>' + escapeHtml(timeAgo(p.playedAt)) + '</td><td><div class="score-table__mods">' + modList(p.mods, p.client) + '</div></td></tr>';
+    }).join('');
+    return '<div class="score-table__scroll rankings-score-table-wrap"><table class="score-table rankings-score-table"><thead><tr>' + (picked ? '<th class="score-table__pick"></th>' : '') + header.map((name, index) => '<th' + (index === 0 ? ' class="score-table__place"' : '') + '>' + escapeHtml(name) + '</th>').join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
   const pickHead = picked ? '<th class="score-table__pick" scope="col"></th>' : '';
   const head = pickHead + COLUMNS.map((c) => {
     const label = typeof c.label === 'function' ? c.label() : c.label;
@@ -245,7 +254,7 @@ function tableRow(play, place, picked = null) {
     ? '<span class="score-table__muted">-</span>'
     : `${fmtPp(play.pp)}<small>pp</small>`;
   return `<tr class="score-table__row${play.counted ? '' : ' score-table__row--uncounted'}" data-score-id="${play.id}">
-  ${picked ? `<td class="score-table__pick">${pickBox(play, picked)}</td>` : ''}<td class="score-table__place">${place}</td>
+  ${picked ? `<td class="score-table__pick">${pickBox(play, picked)}</td>` : ''}<td class="score-table__place">#${place}</td>
   <td class="score-table__grade">${gradeBadge(play.grade)}</td>
   <td class="score-table__beatmap" title="${escapeHtml(full)}">
     <span class="score-table__title">${escapeHtml(title)}</span>${artist ? ` <small>by ${escapeHtml(artist)}</small>` : ''}
@@ -258,7 +267,7 @@ function tableRow(play, place, picked = null) {
   <td class="num score-table__pp">${pp}</td>
   <td class="num">${fmt(play.playcount ?? 1)}</td>
   <td class="score-table__date" title="${escapeHtml(fullDate(play.playedAt))}">${escapeHtml(timeAgo(play.playedAt))}</td>
-  <td class="score-table__menu">${playMenuButton(play)}</td>
+  <td class="score-table__menu">${play.profile && !play.profile.active ? '' : playMenuButton(play)}</td>
 </tr>`;
 }
 
@@ -269,10 +278,26 @@ function tableRow(play, place, picked = null) {
 export function rowsHtml(plays, looks = {}, picked = null) {
   return plays
     .map((p) => {
-      const row = playRow(p, { ...looks, actions: true });
+      const identity = p.profile ? profileIdentity(p.profile, 'rows') : '';
+      const row = playRow(p, {
+        ...looks,
+        actions: !p.profile || p.profile.active === true,
+        leadingContent: identity,
+      });
       return picked ? `<div class="score-list__pick" data-pick-row="${p.id}">${pickBox(p, picked)}${row}</div>` : row;
     })
     .join('');
+}
+
+function profileIdentity(profile, layout) {
+  const country = String(profile.country ?? '').toLowerCase();
+  const flag = /^[a-z]{2}$/.test(country) ? `<img class="leaderboard-table__flag" src="/flags/${country}.svg" alt="${escapeHtml(country.toUpperCase())}">` : '';
+  const avatar = layout !== 'table'
+    ? profile.avatarUrl
+      ? `<img class="leaderboard-table__avatar" src="${escapeHtml(profile.avatarUrl)}" alt="">`
+      : `<span class="leaderboard-table__avatar-placeholder">${guestAvatar(profile.name ?? '')}</span>`
+    : '';
+  return `<span class="leaderboard-table__player leaderboard-table__player--${layout}">${avatar}${flag}<span class="leaderboard-table__name">${escapeHtml(profile.name ?? '')}</span></span>`;
 }
 
 /* ------------------------------------------------------------------ the page */
@@ -285,6 +310,11 @@ let total = 0;
 /** Whether the first page has arrived: until then the list says nothing rather than "no scores". */
 let loaded = false;
 let choices = { mods: [], grades: [], clients: [] };
+let rankingTab = 'leaderboard';
+let selectedProfileIds = null;
+let leaderboardRows = [];
+let leaderboardTotal = 0;
+let leaderboardGeneration = 0;
 /** Bumped by each load, so an answer that arrives after a newer request is dropped. */
 let generation = 0;
 let saveTimer = null;
@@ -295,6 +325,69 @@ const picked = new Set();
 
 export function scoreListOpen() {
   return document.body.classList.contains('view-scores');
+}
+
+function renderRankingTabs() {
+  for (const button of $('rankingsTabs').querySelectorAll('[data-ranking-tab]')) {
+    const active = button.dataset.rankingTab === rankingTab;
+    button.classList.toggle('rankings-tabs__tab--active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  $('leaderboardView').hidden = rankingTab !== 'leaderboard';
+  $('rankingsScoresView').hidden = rankingTab !== 'scores';
+}
+
+function renderProfileFilter() {
+  const profiles = ctx.getProfiles?.() ?? [];
+  const selected = selectedProfileIds ?? profiles.map((p) => p.id);
+  $('scoreListProfiles').innerHTML = `<label><input type="checkbox" data-profile-all ${selected.length === profiles.length ? 'checked' : ''}>${escapeHtml(t('rankings.allProfiles'))}</label>`
+    + profiles.map((p) => `<label><input type="checkbox" data-profile-id="${p.id}" ${selected.includes(p.id) ? 'checked' : ''}>${escapeHtml(p.name)}</label>`).join('');
+  $('scoreListProfilesCount').textContent = selected.length === profiles.length ? '' : String(selected.length);
+}
+
+function leaderboardHtml(items, offset = 0) {
+  const columns = [
+    '#№', t('rankings.player'), t('scoreList.colAccuracy'), t('rankings.playCount'),
+    t('rankings.rankedScore'), t('rankings.performance'), 'SS', 'S', 'A',
+  ];
+  const header = `<thead><tr>${columns.map((name) => `<th>${escapeHtml(name)}</th>`).join('')}</tr></thead>`;
+  const rows = items.map((item, index) => {
+    const profile = item.profile ?? {};
+    const stats = item.stats ?? {};
+    const grades = stats.grades ?? {};
+    return `<tr><td class="leaderboard-table__place">#${item.rank ?? offset + index + 1}</td><td>${profileIdentity(profile, 'leaderboard')}</td><td class="leaderboard-table__num">${pct(stats.accuracy ?? 0)}</td><td class="leaderboard-table__num">${fmt(stats.playcount ?? 0)}</td><td class="leaderboard-table__num">${fmt(stats.rankedScore ?? 0)}</td><td class="leaderboard-table__num"><b>${fmtPp(stats.totalPp ?? 0)}</b></td><td class="leaderboard-table__num">${fmt((grades.XH ?? 0) + (grades.X ?? 0))}</td><td class="leaderboard-table__num">${fmt((grades.SH ?? 0) + (grades.S ?? 0))}</td><td class="leaderboard-table__num">${fmt(grades.A ?? 0)}</td></tr>`;
+  }).join('');
+  return `<table class="leaderboard-table leaderboard-table--profiles">${header}<tbody>${rows}</tbody></table>`;
+}
+
+async function loadLeaderboard({ append = false } = {}) {
+  const mine = ++leaderboardGeneration;
+  const offset = append ? leaderboardRows.length : 0;
+  if (!append) {
+    leaderboardRows = [];
+    $('leaderboardBody').innerHTML = '';
+  }
+  $('leaderboardMore').disabled = true;
+  try {
+    const profileIds = (ctx.getProfiles?.() ?? []).map((p) => p.id).join(',');
+    if (!profileIds) {
+      $('leaderboardEmpty').hidden = false;
+      return;
+    }
+    const response = await fetch('/api/leaderboard?mode=' + encodeURIComponent(ctx.getMode()) + '&profiles=' + encodeURIComponent(profileIds) + '&offset=' + offset + '&limit=50');
+    const data = await response.json();
+    if (mine !== leaderboardGeneration) return;
+    leaderboardTotal = data.total ?? 0;
+    leaderboardRows = append ? [...leaderboardRows, ...(data.rows ?? [])] : (data.rows ?? []);
+    $('leaderboardBody').innerHTML = leaderboardHtml(leaderboardRows);
+    $('leaderboardEmpty').hidden = leaderboardRows.length > 0;
+    $('leaderboardMore').hidden = leaderboardRows.length >= leaderboardTotal;
+  } catch {
+    if (mine !== leaderboardGeneration) return;
+    $('leaderboardEmpty').hidden = false;
+  } finally {
+    if (mine === leaderboardGeneration) $('leaderboardMore').disabled = false;
+  }
 }
 
 /** How many rows a page holds, as picked under the list: 100 unless changed. */
@@ -310,18 +403,40 @@ async function load({ append = false, all = false } = {}) {
   const mine = ++generation;
   for (const id of ['scoreListMore', 'scoreListAll']) $(id).disabled = true;
   try {
-    let next = append || all ? rows : [];
-    do {
-      const limit = all ? MOST_AT_ONCE : pageSize();
-      const r = await fetch(scoreListUrl('/api/score-list', view, ctx.getMode(), { offset: next.length, limit }));
-      const d = await r.json();
-      if (mine !== generation) return;
-      next = [...next, ...d.rows];
-      total = d.total;
-      if (d.choices) choices = d.choices;
-      if (d.rows.length === 0) break;
-    } while (all && next.length < total);
-    rows = next;
+    const profileIds = (selectedProfileIds ?? (ctx.getProfiles?.() ?? []).map((p) => p.id)).join(',');
+    const limit = all ? MOST_AT_ONCE : (append ? rows.length + pageSize() : pageSize());
+    const r = await fetch(scoreListUrl('/api/score-list/multi', view, ctx.getMode(), { offset: 0, limit, profiles: profileIds }));
+    const d = await r.json();
+    if (mine !== generation) return;
+    total = (d.profiles ?? []).reduce((sum, p) => sum + p.total, 0);
+    choices = {
+      mods: [...new Set((d.profiles ?? []).flatMap((p) => p.choices?.mods ?? []))],
+      grades: [...new Set((d.profiles ?? []).flatMap((p) => p.choices?.grades ?? []))],
+      clients: [...new Set((d.profiles ?? []).flatMap((p) => p.choices?.clients ?? []))],
+    };
+    const activeId = ctx.getProfile?.()?.id;
+    const merged = (d.profiles ?? []).flatMap((entry) => (entry.rows ?? []).map((play) => ({
+      ...play,
+      profile: { ...entry.profile, active: entry.profile.id === activeId },
+    })));
+    merged.sort((a, b) => {
+      for (const level of sortLevels(view)) {
+        const key = ({ pp: 'pp', score: 'totalScore', accuracy: 'accuracy', combo: 'maxCombo', stars: 'stars', misses: 'misses', playcount: 'playcount', date: 'playedAt', beatmap: 'title', grade: 'grade', mods: 'mods' })[level.sort];
+        let av = a[key], bv = b[key];
+        if (level.sort === 'misses') { av ??= 0; bv ??= 0; }
+        if (level.sort === 'mods') { av = JSON.stringify(a.mods ?? []); bv = JSON.stringify(b.mods ?? []); }
+        if (av == null && bv == null) continue;
+        if (av == null) return 1;
+        if (bv == null) return -1;
+        const gradeOrder = { XH: 9, X: 8, SH: 7, S: 6, A: 5, B: 4, C: 3, D: 2, F: 1 };
+        const cmp = level.sort === 'grade'
+          ? (gradeOrder[av] ?? 0) - (gradeOrder[bv] ?? 0)
+          : typeof av === 'string' ? String(av).localeCompare(String(bv)) : Number(av) - Number(bv);
+        if (cmp) return cmp * (level.order === 'asc' ? 1 : -1);
+      }
+      return Number(b.playedAt ?? 0) - Number(a.playedAt ?? 0);
+    });
+    rows = merged.slice(0, limit);
     loaded = true;
     render();
   } catch {
@@ -366,6 +481,11 @@ function render() {
   $('scoreListAllCount').textContent = more ? `(${fmt(total)})` : '';
   $('scoreListPaging').hidden = rows.length === 0;
   $('scoreListPageSize').value = String(pageSize());
+  const selected = selectedProfileIds ?? (ctx.getProfiles?.() ?? []).map((p) => p.id);
+  const canEdit = selected.length === 1 && selected[0] === ctx.getProfile?.()?.id;
+  $('scoreListWho').hidden = !canEdit;
+  $('scoreListSelectBtn').hidden = !canEdit;
+  $('scoreListExportBtn').disabled = !canEdit;
 }
 
 /** Select's bar: how many are ticked, and what can be done with them. */
@@ -445,7 +565,7 @@ function renderControls() {
 }
 
 function closePopovers(except = null) {
-  for (const id of ['scoreListFilters', 'scoreListExport']) {
+  for (const id of ['scoreListFilters', 'scoreListExport', 'scoreListProfiles']) {
     if (id !== except) {
       $(id).hidden = true;
       $(`${id}Btn`).setAttribute('aria-expanded', 'false');
@@ -462,7 +582,7 @@ function togglePopover(id) {
 
 /** Whether a popover or the custom sort dialog is open, so Escape closes that first. */
 export function scoreListPopoverOpen() {
-  return !$('scoreListFilters').hidden || !$('scoreListExport').hidden || !$('sortModal').hidden;
+  return !$('scoreListFilters').hidden || !$('scoreListExport').hidden || !$('scoreListProfiles').hidden || !$('sortModal').hidden;
 }
 
 export function closeScoreListPopovers() {
@@ -564,14 +684,39 @@ function bindSortDialog() {
 }
 
 /** Show the view, with the profile's saved setup, and ask for its first page. */
-export function openScoreList() {
+export function openScoreList(tab = 'leaderboard') {
   view = normaliseView(ctx.getSettings().scoreList);
+  rankingTab = tab === 'scores' ? 'scores' : 'leaderboard';
+  selectedProfileIds = null;
+  selecting = false;
+  picked.clear();
   rows = [];
   loaded = false;
   document.body.classList.add('view-scores');
   renderViewTabs();
+  renderRankingTabs();
+  renderProfileFilter();
   render();
-  void load();
+  if (rankingTab === 'leaderboard') void loadLeaderboard();
+  else void load();
+}
+
+export function setRankingTab(tab, { push = true } = {}) {
+  const next = tab === 'scores' ? 'scores' : 'leaderboard';
+  if (rankingTab === next) return;
+  rankingTab = next;
+  if (push) {
+    const params = new URLSearchParams(location.search);
+    params.set('view', 'rankings');
+    params.set('tab', rankingTab);
+    history.pushState(null, '', location.pathname + '?' + params);
+  }
+  renderRankingTabs();
+  if (rankingTab === 'leaderboard') void loadLeaderboard();
+  else {
+    render();
+    if (!loaded) void load();
+  }
 }
 
 export function closeScoreList() {
@@ -582,9 +727,9 @@ export function closeScoreList() {
 }
 
 function renderViewTabs() {
-  const scores = scoreListOpen();
+  const rankings = scoreListOpen();
   for (const link of document.querySelectorAll('[data-view-tab]')) {
-    const on = (link.dataset.viewTab === 'scores') === scores;
+    const on = (link.dataset.viewTab === 'rankings') === rankings;
     link.classList.toggle('header-nav-v4__link--active', on);
     if (on) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -606,7 +751,9 @@ async function applyToPicked(action) {
 }
 
 export function refreshScoreList() {
-  if (scoreListOpen()) void load();
+  if (!scoreListOpen()) return;
+  if (rankingTab === 'leaderboard') void loadLeaderboard();
+  else void load();
 }
 
 /**
@@ -616,11 +763,20 @@ export function refreshScoreList() {
 export function scoreListProfileChanged() {
   clearTimeout(saveTimer);
   if (!scoreListOpen()) return;
+  const validIds = new Set((ctx.getProfiles?.() ?? []).map((p) => p.id));
+  if (selectedProfileIds) {
+    selectedProfileIds = selectedProfileIds.filter((id) => validIds.has(id));
+    if (selectedProfileIds.length === 0) selectedProfileIds = null;
+    renderProfileFilter();
+  }
+  selecting = false;
+  picked.clear();
   view = normaliseView(ctx.getSettings().scoreList);
   rows = [];
   loaded = false;
   render();
-  void load();
+  if (rankingTab === 'leaderboard') void loadLeaderboard();
+  else void load();
 }
 
 /**
@@ -629,6 +785,41 @@ export function scoreListProfileChanged() {
  */
 export function bindScoreList(context) {
   ctx = context;
+  $('rankingsTabs').onclick = (e) => {
+    const button = e.target.closest('[data-ranking-tab]');
+    if (button) setRankingTab(button.dataset.rankingTab);
+  };
+  $('leaderboardMore').onclick = () => void loadLeaderboard({ append: true });
+  $('scoreListProfilesBtn').onclick = (e) => {
+    e.stopPropagation();
+    const panel = $('scoreListProfiles');
+    panel.hidden = !panel.hidden;
+    $('scoreListProfilesBtn').setAttribute('aria-expanded', String(!panel.hidden));
+  };
+  $('scoreListProfiles').onchange = (e) => {
+    const profiles = ctx.getProfiles?.() ?? [];
+    const allIds = profiles.map((p) => p.id);
+    const input = e.target;
+    if (input.matches('[data-profile-all]')) selectedProfileIds = input.checked ? null : [ctx.getProfile?.()?.id].filter(Boolean);
+    else if (input.matches('[data-profile-id]')) {
+      const current = selectedProfileIds ?? allIds;
+      const id = Number(input.dataset.profileId);
+      const next = input.checked ? [...current, id] : current.filter((value) => value !== id);
+      if (next.length === 0) {
+        renderProfileFilter();
+        return;
+      }
+      selectedProfileIds = next.length === allIds.length ? null : next;
+    } else return;
+    renderProfileFilter();
+    rows = [];
+    loaded = false;
+    selecting = false;
+    picked.clear();
+    closePopovers();
+    render();
+    void load();
+  };
   $('scoreListShow').onclick = (e) => {
     const b = e.target.closest('[data-show]');
     if (b && b.dataset.show !== view.show) change({ ...view, show: b.dataset.show });

@@ -123,8 +123,9 @@ test('the list is asked for with the view, how it is looked at left out', () => 
 
 test('the table numbers its rows, sorts from its heads, and escapes what came from files', () => {
   const html = tableHtml([play, { ...play, id: 8, counted: false, pp: null }], { sort: 'pp' }, 25);
-  assert.match(html, /<td class="score-table__place">26<\/td>/);
-  assert.match(html, /<td class="score-table__place">27<\/td>/);
+  assert.match(html, /<th class="score-table__place" scope="col">#№<\/th>/);
+  assert.match(html, /<td class="score-table__place">#26<\/td>/);
+  assert.match(html, /<td class="score-table__place">#27<\/td>/);
   assert.match(html, /aria-sort="descending"><button[^>]*data-sort="pp"/);
   assert.match(html, /data-sort="playcount"/);
   assert.match(html, /data-sort="grade"/);
@@ -141,4 +142,23 @@ test('the rows are osu!s, and how often a beatmap was played is left to the tabl
   const html = rowsHtml([play]);
   assert.match(html, /class="play-detail"/);
   assert.doesNotMatch(html, /play-detail__playcount|4 plays/);
+});
+
+test('combined profile scores show avatar, flag and name in rows, and flag and name in the table', () => {
+  const owned = { ...play, profile: { id: 2, name: 'Second', country: 'pl', avatarUrl: '/api/image/avatar?profile=2' } };
+  const rows = rowsHtml([owned]);
+  assert.match(rows, /play-detail__group play-detail__group--top">\s*<span class="leaderboard-table__player/);
+  assert.doesNotMatch(rows, /score-list__profile-identity|score-list__profiled-row/);
+  assert.match(rows, /leaderboard-table__avatar/);
+  assert.match(rows, /leaderboard-table__flag/);
+  assert.match(rows, /Second/);
+  const table = tableHtml([owned], DEFAULT_VIEW);
+  assert.match(table, /rankings-score-table/);
+  assert.match(table, /<th class="score-table__place">#№<\/th>/);
+  assert.match(table, /<td class="score-table__place">#1<\/td>/);
+  assert.match(table, /leaderboard-table__flag/);
+  assert.match(table, /Second/);
+  assert.doesNotMatch(table, /leaderboard-table__avatar/);
+  assert.ok(table.indexOf('score-table__place') < table.indexOf('leaderboard-table__player'));
+  assert.ok(table.indexOf('leaderboard-table__player') < table.indexOf('leaderboard-table__beatmap'));
 });

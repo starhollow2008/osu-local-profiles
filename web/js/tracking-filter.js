@@ -463,7 +463,7 @@ function nameWhere(n) {
   if (n.clients.length > 0) parts.push(n.clients.map(clientName).join(', '));
   if (n.plays > 0) parts.push(playCount(n.plays));
   else if (n.added && n.signedIn.length === 0) parts.push(t('filter.nameAdded'));
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 function renderNames() {
@@ -483,7 +483,7 @@ function renderNames() {
     )
     .join('');
   const noNamePlays = context.found?.noNamePlays ?? 0;
-  const noNameWhere = [t('filter.noNameWhere'), ...(noNamePlays > 0 ? [playCount(noNamePlays)] : [])].join(' · ');
+  const noNameWhere = [t('filter.noNameWhere'), ...(noNamePlays > 0 ? [playCount(noNamePlays)] : [])].join(', ');
   $('tf-names').innerHTML = `${rows}
     <div class="tf-name">
       <label class="checkgroup__item"><input type="checkbox" data-noname> ${escapeHtml(t('filter.noNameLabel'))}</label>

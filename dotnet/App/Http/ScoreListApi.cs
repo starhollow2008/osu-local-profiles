@@ -15,7 +15,7 @@ namespace OsuLocalProfiles.Http;
 internal static partial class ExportApi
 {
     /// <summary>The view a request asks for: its <c>view</c>, else what the profile last saved.</summary>
-    private static ScoreListView ViewOf(HttpRequest request, ProfileSettings settings)
+    internal static ScoreListView ViewForMultiProfile(HttpRequest request, ProfileSettings settings)
     {
         if (!request.Query.TryGetValue("view", out var values) || values.Count == 0 || string.IsNullOrEmpty(values[0])) return settings.ScoreList;
         try
@@ -47,7 +47,7 @@ internal static partial class ExportApi
         var settings = SettingsStore.Get(db, profileId, opts.Config.SettingsFallbacks());
         var e = Eligibility.Of(settings, opts.StatusKnown);
         var mode = ProfileApi.Mode(request);
-        var view = ViewOf(request, settings);
+        var view = ViewForMultiProfile(request, settings);
         var offset = Offset(request);
         var page = Stats.ScoreList(db, profileId, mode, view, e, offset, ProfileApi.Page(request, "limit", 50), MappedBy(opts));
         return new
@@ -81,7 +81,7 @@ internal static partial class ExportApi
         var settings = SettingsStore.Get(db, profileId, opts.Config.SettingsFallbacks());
         var e = Eligibility.Of(settings, opts.StatusKnown);
         var mode = ProfileApi.Mode(request);
-        var view = ViewOf(request, settings);
+        var view = ViewForMultiProfile(request, settings);
         var listed = Stats.ScoreListAll(db, profileId, mode, view, e, MappedBy(opts));
 
         var now = DateTime.Now;

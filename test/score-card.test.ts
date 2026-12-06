@@ -158,7 +158,7 @@ test('a score row shows its star rating only when asked', () => {
   const plain = playRow(play);
   assert.match(plain, /Kowari&#39;s Confession<\/span>|Kowari's Confession<\/span>/);
   assert.doesNotMatch(plain, /6\.18|&#9733;/);
-  assert.match(playRow(play, { starRating: true }), /Kowari(&#39;|')s Confession &middot; 6\.18&#9733;<\/span>/);
+  assert.match(playRow(play, { starRating: true }), /Kowari(&#39;|')s Confession, 6\.18&#9733;<\/span>/);
 });
 
 test("a score row can show the star rating as osu!'s badge, its judgements and its beatmap's background", () => {
