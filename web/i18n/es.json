@@ -1117,6 +1117,8 @@
   "profiles.startFresh": "Empezar de cero",
   "profiles.duplicate": "Duplicar",
   "profiles.copyFrom": "Perfil a duplicar",
+  "profiles.moveUp": "Subir",
+  "profiles.moveDown": "Bajar",
   "progress.beatmapsets": "Leyendo los mapas propios de la cuenta desde osu!...",
   "heading.rankedBeatmaps": "Mapas clasificados",
   "heading.lovedBeatmaps": "Mapas amados",

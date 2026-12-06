@@ -1117,6 +1117,8 @@
   "profiles.startFresh": "Aloita alusta",
   "profiles.duplicate": "Monista",
   "profiles.copyFrom": "Monistettava profiili",
+  "profiles.moveUp": "Siirrä ylös",
+  "profiles.moveDown": "Siirrä alas",
   "progress.beatmapsets": "Luetaan tilin omia rytmikarttoja osu!:sta...",
   "heading.rankedBeatmaps": "Rankatut rytmikartat",
   "heading.lovedBeatmaps": "Rakastetut rytmikartat",

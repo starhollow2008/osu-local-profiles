@@ -1117,6 +1117,8 @@
   "profiles.startFresh": "从头开始",
   "profiles.duplicate": "复制",
   "profiles.copyFrom": "要复制的个人资料",
+  "profiles.moveUp": "上移",
+  "profiles.moveDown": "下移",
   "progress.beatmapsets": "正在从 osu! 读取此账号自己的谱面…",
   "heading.rankedBeatmaps": "上架 (Ranked) 谱面",
   "heading.lovedBeatmaps": "社区喜爱 (Loved) 谱面",

@@ -345,6 +345,8 @@ internal sealed partial class Database : IDisposable
         // Added with scores imported from their osu! link and entered by hand. NULL on every score
         // tracked from a replay osu! wrote, which is every row before it.
         ("scores", "origin", "TEXT"),
+        // Added with reordering profiles. NULL until the player moves one (Profiles.Move).
+        ("profiles", "position", "INTEGER"),
     ];
 
     /// <summary>Tables earlier versions created and nothing reads (see RETIRED_TABLES).</summary>

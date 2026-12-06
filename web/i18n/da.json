@@ -1117,6 +1117,8 @@
   "profiles.startFresh": "Start forfra",
   "profiles.duplicate": "Dupliker",
   "profiles.copyFrom": "Profil, der skal duplikeres",
+  "profiles.moveUp": "Flyt op",
+  "profiles.moveDown": "Flyt ned",
   "progress.beatmapsets": "Kontoens egne beatmaps læses fra osu! …",
   "heading.rankedBeatmaps": "Rangerede & Godkendte Beatmaps",
   "heading.lovedBeatmaps": "Elskede beatmaps",

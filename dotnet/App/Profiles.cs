@@ -16,16 +16,22 @@ internal static class Profiles
 {
     private const string ActiveKey = "activeProfileId";
 
+    /// <summary>
+    /// The player's order: the profiles they have placed, then the rest in the order they were made,
+    /// so a new one joins at the end.
+    /// </summary>
+    private const string Order = "p.position IS NULL, p.position, p.created_at, p.id";
+
     public static List<Profile> List(Database db)
     {
         var active = ActiveId(db);
-        return db.All("""
+        return db.All($"""
             SELECT p.id, p.name, p.created_at, p.tracking_since,
                    ((SELECT COUNT(*) FROM scores s WHERE s.profile_id = p.id)
                     + (SELECT COUNT(*) FROM incomplete_plays i WHERE i.profile_id = p.id))
                      AS score_count
               FROM profiles p
-             ORDER BY p.created_at ASC
+             ORDER BY {Order}
             """, r => new Profile(
             r.Long("id"), r.Text("name"), r.Long("created_at"), r.Long("tracking_since"), r.Long("score_count"),
             r.Long("id") == active));
@@ -180,6 +186,24 @@ internal static class Profiles
 
         if (db.Run("UPDATE profiles SET name = ? WHERE id = ?", clean, id) == 0) throw new UserError($"no profile with id {Js.NumberToString(id)}");
         return Get(db, (long)id)!;
+    }
+
+    /// <summary>
+    /// Move a profile one place up (<paramref name="by"/> -1) or down (1) in the list. Every profile
+    /// is placed from then on, in the order they were listed in. One already at that end stays put.
+    /// </summary>
+    public static void Move(Database db, double id, double by)
+    {
+        if (by is not (-1 or 1)) throw new UserError("a profile moves one place up or down");
+        db.Transaction(() =>
+        {
+            var ids = List(db).Select(p => p.Id).ToList();
+            var from = ids.FindIndex(p => p == id);
+            if (from < 0) throw new UserError($"no profile with id {Js.NumberToString(id)}");
+            var to = from + (int)by;
+            if (to >= 0 && to < ids.Count) (ids[from], ids[to]) = (ids[to], ids[from]);
+            for (var i = 0; i < ids.Count; i++) db.Run("UPDATE profiles SET position = ? WHERE id = ?", i, ids[i]);
+        });
     }
 
     /// <summary>

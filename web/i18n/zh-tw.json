@@ -1117,6 +1117,8 @@
   "profiles.startFresh": "從頭開始",
   "profiles.duplicate": "複製",
   "profiles.copyFrom": "要複製的個人資料",
+  "profiles.moveUp": "上移",
+  "profiles.moveDown": "下移",
   "progress.beatmapsets": "正在從 osu! 讀取此帳號自己的圖譜…",
   "heading.rankedBeatmaps": "已進榜 & 批准的圖譜",
   "heading.lovedBeatmaps": "社群喜愛的圖譜",

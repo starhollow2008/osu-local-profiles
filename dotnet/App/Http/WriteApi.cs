@@ -988,6 +988,14 @@ internal static partial class Server
                     await Json(context, new { ok = true, profile, profiles = Profiles.List(db) });
                     return;
                 }
+                case "move":
+                {
+                    // One place up (`by` -1) or down (1) in the list. Not broadcast: "profiles" makes
+                    // every tab load its profile again, and only this menu shows the order.
+                    Profiles.Move(db, Num(body, "id"), Num(body, "by"));
+                    await Json(context, new { ok = true, profiles = Profiles.List(db) });
+                    return;
+                }
                 case "delete":
                 {
                     if (!IsTrue(body, "confirm"))

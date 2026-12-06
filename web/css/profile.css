@@ -4206,6 +4206,39 @@ html.sticky-section-tabs {
   box-shadow: inset 3px 0 0 hsl(var(--hsl-h1));
 }
 
+/* Up and down, stacked at the row's start: quiet until pointed at. */
+.profile-row__move {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  margin: -4px 0 -4px -4px;
+}
+
+.profile-row__move button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 18px;
+  border-radius: var(--radius-base);
+  color: hsl(var(--hsl-f1));
+}
+
+.profile-row__move button:hover:not(:disabled),
+.profile-row__move button:focus-visible {
+  color: hsl(var(--hsl-c1));
+  background-color: hsl(var(--hsl-b2));
+}
+
+.profile-row__move button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.profile-row__move svg {
+  width: 10px;
+  height: 10px;
+}
+
 .profile-row__name {
   flex: 1;
   min-width: 0;

@@ -1117,6 +1117,8 @@
   "profiles.startFresh": "新しく始める",
   "profiles.duplicate": "複製",
   "profiles.copyFrom": "複製するプロフィール",
+  "profiles.moveUp": "上へ移動",
+  "profiles.moveDown": "下へ移動",
   "progress.beatmapsets": "osu! からアカウント自身のビートマップを読み込み中…",
   "heading.rankedBeatmaps": "Rankedされたビートマップ",
   "heading.lovedBeatmaps": "Lovedされたビートマップ",

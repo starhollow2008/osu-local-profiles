@@ -1117,6 +1117,8 @@
   "profiles.startFresh": "Ricomincia da zero",
   "profiles.duplicate": "Duplica",
   "profiles.copyFrom": "Profilo da duplicare",
+  "profiles.moveUp": "Sposta su",
+  "profiles.moveDown": "Sposta giù",
   "progress.beatmapsets": "Lettura delle beatmap dell'account da osu!...",
   "heading.rankedBeatmaps": "Beatmap Classificate",
   "heading.lovedBeatmaps": "Beatmap Amate",

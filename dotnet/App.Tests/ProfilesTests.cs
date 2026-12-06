@@ -178,6 +178,38 @@ public class ProfilesTests
     }
 
     [Fact]
+    public void A_profile_moves_one_place_at_a_time_and_a_new_one_joins_at_the_end()
+    {
+        using var h = new TempDb();
+        var b = Profiles.Create(h.Db, "B").Id;
+        var c = Profiles.Create(h.Db, "C").Id;
+        string Names() => string.Join(",", Profiles.List(h.Db).Select(p => p.Name));
+        Assert.Equal("First,B,C", Names());
+
+        Profiles.Move(h.Db, c, -1);
+        Assert.Equal("First,C,B", Names());
+        Profiles.Move(h.Db, c, -1);
+        Assert.Equal("C,First,B", Names());
+        // Already first: stays put.
+        Profiles.Move(h.Db, c, -1);
+        Assert.Equal("C,First,B", Names());
+        Profiles.Move(h.Db, b, 1);
+        Assert.Equal("C,First,B", Names());
+
+        Profiles.Create(h.Db, "D");
+        Profiles.Duplicate(h.Db, b, "B copy");
+        Assert.Equal("C,First,B,D,B copy", Names());
+        Profiles.Move(h.Db, b, 1);
+        Assert.Equal("C,First,D,B,B copy", Names());
+
+        Assert.Throws<UserError>(() => Profiles.Move(h.Db, 999, 1));
+        Assert.Throws<UserError>(() => Profiles.Move(h.Db, 1.5, 1));
+        Assert.Throws<UserError>(() => Profiles.Move(h.Db, b, 2));
+        Assert.Throws<UserError>(() => Profiles.Move(h.Db, b, 0));
+        Assert.Equal("C,First,D,B,B copy", Names());
+    }
+
+    [Fact]
     public void A_dangling_active_id_falls_back_instead_of_throwing()
     {
         using var h = new TempDb();

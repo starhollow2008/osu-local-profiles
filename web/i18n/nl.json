@@ -1117,6 +1117,8 @@
   "profiles.startFresh": "Opnieuw beginnen",
   "profiles.duplicate": "Dupliceren",
   "profiles.copyFrom": "Te dupliceren profiel",
+  "profiles.moveUp": "Omhoog",
+  "profiles.moveDown": "Omlaag",
   "progress.beatmapsets": "De eigen beatmaps van het account worden van osu! gelezen...",
   "heading.rankedBeatmaps": "Gerankte & Goedgekeurde Beatmaps",
   "heading.lovedBeatmaps": "Loved Beatmaps",

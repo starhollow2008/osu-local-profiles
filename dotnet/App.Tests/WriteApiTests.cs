@@ -486,6 +486,11 @@ public sealed class WriteApiTests : IAsyncLifetime
         Assert.Equal("Right hand", (await Post("/api/profiles", new { action = "rename", id, name = "Right hand" })).Body.GetProperty("profile").GetProperty("name").GetString());
         Assert.Equal("123", (await Post("/api/profiles", new { action = "rename", id, name = 123 })).Body.GetProperty("profile").GetProperty("name").GetString());
 
+        var (_, moved) = await Post("/api/profiles", new { action = "move", id, by = -1 });
+        Assert.Equal(id, moved.GetProperty("profiles")[0].GetProperty("id").GetInt64());
+        Assert.Equal("a profile moves one place up or down", Error((await Post("/api/profiles", new { action = "move", id, by = 3 })).Body));
+        Assert.Equal("no profile with id NaN", Error((await Post("/api/profiles", new { action = "move", by = 1 })).Body));
+
         Assert.Equal("deleting a profile requires an explicit confirmation", Error((await Post("/api/profiles", new { action = "delete", id })).Body));
         var (_, deleted) = await Post("/api/profiles", new { action = "delete", id, confirm = true });
         Assert.Equal(data.ProfileId, deleted.GetProperty("nextActive").GetInt64());

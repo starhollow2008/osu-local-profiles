@@ -4700,9 +4700,27 @@ let profiles = [];
 
 const profileHint = (message, isError) => hint('profileHint', message, isError);
 
+/** Font Awesome's `chevron-down`, the cover toggle's glyph; up is the same path mirrored. */
+const CHEVRON_PATH =
+  'M233.4 406.6L383.5 256.5c12.5-12.5 12.5-32.8 0-45.3l-22.6-22.6c-12.5-12.5-32.8-12.5-45.3 0L208 296.2 100.3 188.5c-12.5-12.5-32.8-12.5-45.3 0l-22.6 22.6c-12.5 12.5-12.5 32.8 0 45.3l150.1 150.1c14.1 14.1 36.8 14.1 50.9 0z';
+
+/** A row's up and down arrows, which move it one place in the list. None with one profile. */
+function profileMoveButtons(p, index) {
+  if (profiles.length < 2) return '';
+  const arrow = (by, label, first) => `<button type="button" data-act="move" data-by="${by}" data-id="${p.id}"
+      title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"${first ? ' disabled' : ''}>
+      <svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="${CHEVRON_PATH}"${
+        by < 0 ? ` transform="${CHEVRON_FLIP}"` : ''
+      }/></svg></button>`;
+  return `<div class="profile-row__move">
+    ${arrow(-1, t('profiles.moveUp'), index === 0)}
+    ${arrow(1, t('profiles.moveDown'), index === profiles.length - 1)}
+  </div>`;
+}
+
 function renderProfiles() {
   $('profileList').innerHTML = profiles
-    .map((p) => {
+    .map((p, index) => {
       const count = { n: fmt(p.scoreCount) };
       const plays =
         p.scoreCount === 1
@@ -4712,6 +4730,7 @@ function renderProfiles() {
       // The only profile cannot be deleted: the app must always have somewhere to write.
       const canDelete = profiles.length > 1;
       return `<div class="profile-row${p.active ? ' profile-row--active' : ''}">
+        ${profileMoveButtons(p, index)}
         <div class="profile-row__name">
           ${escapeHtml(p.name)}
           <div class="profile-row__meta">${plays} &middot; ${escapeHtml(
@@ -4777,6 +4796,15 @@ $('profileList').onclick = async (e) => {
   if (!profile) return;
 
   try {
+    if (button.dataset.act === 'move') {
+      const by = Number(button.dataset.by);
+      await profileAction({ action: 'move', id, by });
+      // The list is drawn again: focus stays on the arrow just used, or its pair at an end.
+      const arrows = [...$('profileList').querySelectorAll(`[data-act="move"][data-id="${id}"]`)];
+      (arrows.find((a) => Number(a.dataset.by) === by && !a.disabled) ?? arrows.find((a) => !a.disabled))?.focus();
+      return;
+    }
+
     if (button.dataset.act === 'switch') {
       await profileAction({ action: 'switch', id });
       toast(t('profiles.nowTracking', { name: profile.name }));

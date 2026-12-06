@@ -1117,6 +1117,8 @@
   "profiles.startFresh": "Начать с нуля",
   "profiles.duplicate": "Дублировать",
   "profiles.copyFrom": "Профиль для дублирования",
+  "profiles.moveUp": "Переместить вверх",
+  "profiles.moveDown": "Переместить вниз",
   "progress.beatmapsets": "Чтение собственных карт аккаунта с osu!...",
   "heading.rankedBeatmaps": "Рейтинговые",
   "heading.lovedBeatmaps": "Любимые",

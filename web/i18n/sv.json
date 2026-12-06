@@ -1117,6 +1117,8 @@
   "profiles.startFresh": "Börja om",
   "profiles.duplicate": "Duplicera",
   "profiles.copyFrom": "Profil att duplicera",
+  "profiles.moveUp": "Flytta upp",
+  "profiles.moveDown": "Flytta ned",
   "progress.beatmapsets": "Läser kontots egna beatmaps från osu!...",
   "heading.rankedBeatmaps": "Rankade & godkända beatmaps",
   "heading.lovedBeatmaps": "Älskade beatmaps",

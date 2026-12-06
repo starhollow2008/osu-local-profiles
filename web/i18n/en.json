@@ -1134,6 +1134,8 @@
   "profiles.startFresh": "Start fresh",
   "profiles.duplicate": "Duplicate",
   "profiles.copyFrom": "Profile to duplicate",
+  "profiles.moveUp": "Move up",
+  "profiles.moveDown": "Move down",
   "progress.beatmapsets": "Reading the account's own beatmaps from osu!...",
   "heading.rankedBeatmaps": "Ranked Beatmaps",
   "heading.lovedBeatmaps": "Loved Beatmaps",

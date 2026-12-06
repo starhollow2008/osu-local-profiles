@@ -9,7 +9,10 @@ CREATE TABLE IF NOT EXISTS profiles (
   -- Scores older than this are ignored, so switching tracking on never retroactively
   -- imports plays you set with your normal playstyle earlier the same day.
   tracking_since INTEGER NOT NULL,
-  default_mode   INTEGER NOT NULL DEFAULT 0
+  default_mode   INTEGER NOT NULL DEFAULT 0,
+  -- Its place in the Profiles list once the player has moved one. NULL until then, and on
+  -- profiles made since, which follow the placed ones in the order they were made.
+  position       INTEGER
 );
 
 -- Settings the user edits from the page, one row per key so that adding a setting later

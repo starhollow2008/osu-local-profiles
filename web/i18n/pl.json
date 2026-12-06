@@ -1129,6 +1129,8 @@
   "profiles.startFresh": "Zacznij od nowa",
   "profiles.duplicate": "Duplikuj",
   "profiles.copyFrom": "Profil do zduplikowania",
+  "profiles.moveUp": "Przenieś w górę",
+  "profiles.moveDown": "Przenieś w dół",
   "progress.beatmapsets": "Wczytywanie beatmap konta z osu!...",
   "heading.rankedBeatmaps": "Rankingowe beatmapy",
   "heading.lovedBeatmaps": "Ulubione beatmapy społeczności",

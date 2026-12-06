@@ -1117,6 +1117,8 @@
   "profiles.startFresh": "새로 시작",
   "profiles.duplicate": "복제",
   "profiles.copyFrom": "복제할 프로필",
+  "profiles.moveUp": "위로 이동",
+  "profiles.moveDown": "아래로 이동",
   "progress.beatmapsets": "osu!에서 계정의 비트맵을 읽는 중...",
   "heading.rankedBeatmaps": "새로 랭크된 비트맵",
   "heading.lovedBeatmaps": "Loved 비트맵",
