@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using OsuLocalProfiles.PpCalculator;
 
 namespace OsuLocalProfiles.Calc;
 
@@ -20,7 +21,7 @@ internal static class RosuHelper
     public const string Prefix = "rosu-pp:";
 
     /// <summary>What a build must answer <c>--check</c> with, or it speaks another protocol.</summary>
-    public const string Protocol = "rosu-reworks-2";
+    public const string Protocol = "rosu-reworks-3";
 
     /// <summary>Every rework the wrapper prices, oldest first, by the month it went live.</summary>
     public static readonly string[] Reworks =
@@ -28,6 +29,22 @@ internal static class RosuHelper
         "2014-05", "2014-07", "2015-02", "2015-04", "2018-05", "2019-02", "2021-01",
         "2021-07", "2021-11", "2022-09", "2024-10", "2025-03", "2025-11", "2026-07",
     ];
+
+    /// <summary>
+    /// The reworks that read a play's mods with their settings, so a custom rate or Difficulty Adjust
+    /// is priced as played. The older ones read only stable's mod bits.
+    /// </summary>
+    public static readonly string[] ReadLazerMods = ["2024-10", "2025-03", "2025-11", "2026-07"];
+
+    /// <summary>
+    /// The wrapper's request line for one score (tools/RosuCalculator/src/main.rs). A rework that reads
+    /// only the bits is never asked about mods they can't carry, and it throws with the reason instead.
+    /// </summary>
+    public static string Request(string rework, string beatmapPath, long[] fields, ReworkMods mods)
+    {
+        if (!ReadLazerMods.Contains(rework) && mods.BitsCantCarry is { } reason) throw new InvalidOperationException(reason);
+        return string.Join('\t', [rework, beatmapPath, .. fields.Select(n => n.ToString(CultureInfo.InvariantCulture)), mods.Lazer]);
+    }
 
     private static readonly string[] SourceFiles = ["Cargo.toml", "Cargo.lock", "src/main.rs"];
 
@@ -289,13 +306,13 @@ internal sealed class RosuProcess : IDisposable
     /// One score: pp, stars, and aim, speed, accuracy, flashlight and reading pp. Throws with the
     /// rework's own reason when it can't price it.
     /// </summary>
-    public double[] Calculate(string rework, string beatmapPath, long[] fields)
+    public double[] Calculate(string rework, string beatmapPath, long[] fields, ReworkMods mods)
     {
+        var request = RosuHelper.Request(rework, beatmapPath, fields, mods);
         lock (gate)
         {
             if (process.HasExited) throw new InvalidOperationException("the rosu-pp calculator stopped");
-            process.StandardInput.WriteLine(string.Join('\t',
-                [rework, beatmapPath, .. fields.Select(n => n.ToString(CultureInfo.InvariantCulture))]));
+            process.StandardInput.WriteLine(request);
             // One that stops answering is stopped: a late answer would be taken for the next request's.
             if (ReadLine() is not { } answer)
             {

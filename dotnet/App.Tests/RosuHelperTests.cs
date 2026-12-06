@@ -33,6 +33,22 @@ public sealed class RosuHelperTests : IDisposable
         var main = File.ReadAllText(Path.Combine(Repo(), "tools", "RosuCalculator", "src", "main.rs"));
         foreach (var rework in RosuHelper.Reworks) Assert.Contains($"\"{rework}\" =>", main);
         Assert.Contains($"\"{RosuHelper.Protocol}\"", main);
+        Assert.Subset(RosuHelper.Reworks.ToHashSet(), RosuHelper.ReadLazerMods.ToHashSet());
+    }
+
+    /// <summary>
+    /// A rework reading only stable's bits is never asked about mods they can't carry; one reading
+    /// lazer's mods is asked with them after the twelve numbers.
+    /// </summary>
+    [Fact]
+    public void Only_a_rework_that_reads_lazer_mods_is_asked_about_mods_the_bits_cant_carry()
+    {
+        long[] fields = [64, 250, 200, 0, 0, 0, 1, 50, 0, 0, 0, 0];
+        var rate = new OsuLocalProfiles.PpCalculator.ReworkMods("""[{"acronym":"DT","settings":{"speed_change":1.3}}]""", "the rework can't price DT with its settings changed");
+        Assert.Equal("2025-11\tmap.osu\t64\t250\t200\t0\t0\t0\t1\t50\t0\t0\t0\t0\t" + rate.Lazer, RosuHelper.Request("2025-11", "map.osu", fields, rate));
+        Assert.Equal(rate.BitsCantCarry, Assert.Throws<InvalidOperationException>(() => RosuHelper.Request("2022-09", "map.osu", fields, rate)).Message);
+        var plain = new OsuLocalProfiles.PpCalculator.ReworkMods("""[{"acronym":"DT"}]""", null);
+        Assert.EndsWith("\t" + plain.Lazer, RosuHelper.Request("2019-02", "map.osu", fields, plain));
     }
 
     [Fact]

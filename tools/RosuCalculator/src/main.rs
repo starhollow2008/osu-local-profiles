@@ -6,16 +6,24 @@
 //!
 //! A request is tab-separated: the rework (`2019-02`), the beatmap's path, then twelve numbers --
 //! mod bits, combo, 300s, 100s, 50s, misses, lazer (0/1), slider ends, large ticks, small ticks,
-//! stable's total score, Classic (0/1). The answer is one line: `ok` and seven numbers (pp, stars,
-//! aim, speed, accuracy, flashlight and reading pp), or `error` and why.
+//! stable's total score, Classic (0/1) -- then the mods as osu!lazer writes them, with their
+//! settings and without Classic (`[{"acronym":"DT","settings":{"speed_change":1.3}}]`). The answer
+//! is one line: `ok` and seven numbers (pp, stars, aim, speed, accuracy, flashlight and reading
+//! pp), or `error` and why.
+//!
+//! The reworks from 2024 on read the mods with their settings, so a custom rate or Difficulty
+//! Adjust is priced as played. The older ones read the bits alone, and the app never asks them
+//! about a play the bits can't describe.
 
+use rosu_mods::{GameMod, GameMode as ModsMode, GameMods, generated_mods::ClassicOsu, serde::GameModsSeed};
 use rosu_pp::{Beatmap, model::mode::GameMode};
 use rosu_pp_older::*;
+use serde::de::DeserializeSeed;
 use std::error::Error;
 use std::io::{BufRead, Write};
 
 /// What the app checks it is talking to; bumped whenever a request or an answer changes.
-const PROTOCOL: &str = "rosu-reworks-2";
+const PROTOCOL: &str = "rosu-reworks-3";
 
 fn calculate(request: &str) -> Result<String, Box<dyn Error>> {
     let mut args = request.split('\t');
@@ -41,10 +49,16 @@ fn calculate(request: &str) -> Result<String, Box<dyn Error>> {
     let small = number()?;
     let legacy_score = number()?;
     let classic = number()? != 0;
-    use rosu_pp::model::mods::rosu_mods::{GameModIntermode, GameModsIntermode};
-    let mut modern_mods = GameModsIntermode::from_bits(mods);
+    // A setting this rosu-pp doesn't know is refused, never priced as if it were off.
+    let mut json = serde_json::Deserializer::from_str(args.next().ok_or("missing mods")?);
+    let mut modern_mods: GameMods = GameModsSeed::Mode { mode: ModsMode::Osu, deny_unknown_fields: true }
+        .deserialize(&mut json)?;
+    json.end()?;
+    if args.next().is_some() {
+        return Err("too many score fields".into());
+    }
     if lazer && classic {
-        modern_mods.insert(GameModIntermode::Classic);
+        modern_mods.insert(GameMod::ClassicOsu(ClassicOsu::default()));
     }
     macro_rules! score {
         ($b:expr) => {
@@ -59,7 +73,7 @@ fn calculate(request: &str) -> Result<String, Box<dyn Error>> {
     macro_rules! modern {
         ($b:expr) => {
             score!($b)
-                .mods(&modern_mods)
+                .mods(modern_mods.clone())
                 .lazer(lazer)
                 .slider_end_hits(tails)
                 .large_tick_hits(large)

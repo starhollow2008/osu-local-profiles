@@ -107,6 +107,13 @@ public sealed class Request
     [JsonPropertyName("legacyMods")] public long? LegacyMods { get; set; }
 }
 
+/// <summary>
+/// A play's mods as a rosu-pp rework is handed them besides the legacy bits: <paramref name="Lazer"/>,
+/// the mods as lazer writes them with their settings, for the reworks that read those, and
+/// <paramref name="BitsCantCarry"/>, why a rework reading only the bits can't price them, or null.
+/// </summary>
+public sealed record ReworkMods(string Lazer, string? BitsCantCarry);
+
 /// <summary>One mod as lazer writes it into a replay: an acronym and its changed settings.</summary>
 public sealed class ModRequest
 {
@@ -141,7 +148,7 @@ public static class Program
     /// below for the separate helper, and directly by the C# port of the app (docs/csharp-port.md,
     /// phase 3), so both answer with the same code.
     /// </summary>
-    public static string Respond(string line, Func<string, long[], double[]>? rework = null)
+    public static string Respond(string line, Func<string, long[], ReworkMods, double[]>? rework = null)
     {
         try
         {
@@ -181,26 +188,34 @@ public static class Program
     }
 
     /// <summary>
-    /// osu!standard mods as a rosu-pp rework takes them: osu!'s own legacy bits. A mod those can't
-    /// carry, or one with its settings changed, is refused rather than priced as something else.
-    /// Classic says nothing a stable play's bits don't, and a lazer play's goes as its own flag.
+    /// osu!standard mods as a rosu-pp rework takes them: osu!'s own legacy bits, and the mods as lazer
+    /// writes them, with their settings, for the reworks that read those. Classic says nothing a stable
+    /// play's bits don't, and a lazer play's goes as its own flag, so a changed Classic is refused.
     /// </summary>
-    private static long ReworkModBits(Ruleset ruleset, Mod[] mods, bool legacy)
+    private static (long Bits, ReworkMods Mods) ModsForRework(Ruleset ruleset, Mod[] mods, bool legacy)
     {
         var bits = ruleset.ConvertToLegacyMods(mods);
         var represented = ruleset.ConvertFromLegacyMods(bits).Select(m => m.Acronym).ToHashSet();
+        string? bitsCantCarry = null;
+        var lazer = new List<APIMod>();
         foreach (var mod in mods)
         {
-            if (mod is ModClassic && (legacy || mod.UsesDefaultConfiguration)) continue;
+            if (mod is ModClassic)
+            {
+                if (legacy || mod.UsesDefaultConfiguration) continue;
+                throw new ArgumentException("the rework can't price CL with its settings changed");
+            }
+            lazer.Add(new APIMod(mod));
             if (!represented.Contains(mod.Acronym) || !mod.UsesDefaultConfiguration)
             {
-                throw new ArgumentException($"the rework can't price {mod.Acronym}{(mod.UsesDefaultConfiguration ? "" : " with its settings changed")}");
+                bitsCantCarry ??= $"the rework can't price {mod.Acronym}{(mod.UsesDefaultConfiguration ? "" : " with its settings changed")}";
             }
         }
-        return (long)bits;
+        // osu!'s own serialisation of its mods, which is the shape rosu-pp reads.
+        return ((long)bits, new ReworkMods(Newtonsoft.Json.JsonConvert.SerializeObject(lazer), bitsCantCarry));
     }
 
-    private static object Calculate(Request request, Func<string, long[], double[]>? rework)
+    private static object Calculate(Request request, Func<string, long[], ReworkMods, double[]>? rework)
     {
         var working = new ProcessorWorkingBeatmap(request.BeatmapPath);
 
@@ -237,13 +252,14 @@ public static class Program
         if (rework is not null && scoreInfo.Ruleset.OnlineID == 0)
         {
             long Hits(HitResult hit) => scoreInfo.Statistics.GetValueOrDefault(hit);
+            var (bits, mods) = ModsForRework(ruleset, scoreInfo.Mods, scoreInfo.IsLegacyScore);
             reworked = rework(request.BeatmapPath,
             [
-                ReworkModBits(ruleset, scoreInfo.Mods, scoreInfo.IsLegacyScore), scoreInfo.MaxCombo,
+                bits, scoreInfo.MaxCombo,
                 Hits(HitResult.Great), Hits(HitResult.Ok), Hits(HitResult.Meh), Hits(HitResult.Miss),
                 scoreInfo.IsLegacyScore ? 0 : 1, Hits(HitResult.SliderTailHit), Hits(HitResult.LargeTickHit),
                 Hits(HitResult.SmallTickHit), scoreInfo.LegacyTotalScore ?? 0, scoreInfo.Mods.Any(m => m is ModClassic) ? 1 : 0,
-            ]);
+            ], mods);
         }
         var performance = reworked is null ? ruleset.CreatePerformanceCalculator()?.Calculate(scoreInfo, difficulty) : null;
         scoreInfo.LegacyTotalScore = legacyTotalScore;
@@ -322,7 +338,7 @@ public static class Program
     /// BPM, circles and sliders, and the ruleset's own difficulty settings (<c>GetBeatmapAttributesForDisplay</c>: mania's
     /// key count, and AR and OD as a rate mod makes them feel), each before and after the mods.
     /// </summary>
-    private static object Difficulty(Request request, Func<string, long[], double[]>? rework)
+    private static object Difficulty(Request request, Func<string, long[], ReworkMods, double[]>? rework)
     {
         var ruleset = RulesetFor(request.Ruleset);
         var working = new ProcessorWorkingBeatmap(request.BeatmapPath);
@@ -343,13 +359,16 @@ public static class Program
         var types = source.HitObjects.OfType<osu.Game.Rulesets.Objects.Legacy.IHasLegacyHitObjectType>().Select(h => h.LegacyType).ToList();
 
         // A rework's own star rating, for osu!standard: a perfect play, which stars don't depend on.
-        var stars = rework is not null && request.Ruleset == 0
-            ? rework(request.BeatmapPath,
+        double stars = attributes.StarRating;
+        if (rework is not null && request.Ruleset == 0)
+        {
+            var (bits, reworkMods) = ModsForRework(ruleset, mods, false);
+            stars = rework(request.BeatmapPath,
             [
-                ReworkModBits(ruleset, mods, false), attributes.MaxCombo, source.HitObjects.Count, 0, 0, 0, 1,
+                bits, attributes.MaxCombo, source.HitObjects.Count, 0, 0, 0, 1,
                 types.Count(t => t.HasFlag(LegacyHitObjectType.Slider)), 0, 0, 0, mods.Any(m => m is ModClassic) ? 1 : 0,
-            ])[1]
-            : attributes.StarRating;
+            ], reworkMods)[1];
+        }
 
         return new
         {

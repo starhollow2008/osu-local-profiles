@@ -74,8 +74,9 @@ public sealed class PpCalculationTests : IDisposable
     public async Task A_rework_prices_osu_standard_and_the_other_rulesets_stay_osus()
     {
         var asked = new List<long[]>();
-        var calculator = OfficialCalculator.WithRework("rosu-pp 2019-02", (_, fields) =>
+        var calculator = OfficialCalculator.WithRework("rosu-pp 2019-02", (beatmap, fields, mods) =>
         {
+            RosuHelper.Request("2019-02", beatmap, fields, mods);
             asked.Add(fields);
             return [123.5, 4.5, 60, 50, 13.5, 0, 0];
         });
@@ -95,8 +96,46 @@ public sealed class PpCalculationTests : IDisposable
         Assert.Equal(calculator.OtherModesVersion, taiko.Version);
         Assert.NotEqual(calculator.Version, calculator.OtherModesVersion);
 
-        // A mod the rework can't carry is refused, never priced as something else.
+        // A mod the rework's bits can't carry is refused, never priced as something else.
+        var asks = asked.Count;
         await Assert.ThrowsAnyAsync<Exception>(() => Calculate(deps, new { md5, mode = 0, mods = new[] { new { acronym = "DT", settings = new { speed_change = 1.3 } } } }));
+        await Assert.ThrowsAnyAsync<Exception>(() => Calculate(deps, new { md5, mode = 0, mods = new[] { new { acronym = "DA", settings = new { approach_rate = 10 } } } }));
+        Assert.Equal(asks, asked.Count);
+    }
+
+    /// <summary>
+    /// The reworks from 2024 on read lazer's mods with their settings, so a custom rate or Difficulty
+    /// Adjust is priced as played, for a play and for a beatmap's stars, and not refused.
+    /// </summary>
+    [Fact]
+    public async Task A_rework_that_reads_lazer_mods_is_handed_a_custom_rate_and_difficulty_adjust()
+    {
+        var lines = new List<string>();
+        var calculator = OfficialCalculator.WithRework("rosu-pp 2025-11", (beatmap, fields, mods) =>
+        {
+            lines.Add(RosuHelper.Request("2025-11", beatmap, fields, mods));
+            return [123.5, 4.5, 60, 50, 13.5, 0, 0];
+        });
+        var tracker = new PlayTracker(h.Db, new BeatmapResolver(h.Db, []), [], h.ProfileId, 0, calculator);
+        var deps = EntryDeps.Of(tracker, h.Db, h.Folder, h.ProfileId, new FakeOsu(_ => throw new HttpRequestException("offline")).Client());
+        var md5 = PpCalculation.Upload(deps, Encoding.UTF8.GetBytes(Beatmap())).Md5;
+        object[] mods = [new { acronym = "DT", settings = new { speed_change = 1.3 } }, new { acronym = "DA", settings = new { approach_rate = 10.5 } }];
+
+        Assert.Equal(123.5, (await Calculate(deps, new { md5, mode = 0, mods })).Pp);
+        Assert.Equal(4.5, (await PpCalculation.Describe(deps, JsonText.From(new { md5, mode = 0, mods })))!.Stars);
+
+        Assert.NotEmpty(lines);
+        foreach (var line in lines)
+        {
+            var fields = line.Split('\t');
+            // The rework, the beatmap, twelve numbers, then the mods: DT's bit, and its rate and DA's AR as set.
+            Assert.Equal(15, fields.Length);
+            Assert.Equal(64, long.Parse(fields[2]) & 64);
+            var lazer = JsonDocument.Parse(fields[14]).RootElement;
+            Assert.Equal(["DT", "DA"], lazer.EnumerateArray().Select(m => m.GetProperty("acronym").GetString()));
+            Assert.Equal(1.3, lazer[0].GetProperty("settings").GetProperty("speed_change").GetDouble(), 6);
+            Assert.Equal(10.5, lazer[1].GetProperty("settings").GetProperty("approach_rate").GetDouble(), 6);
+        }
     }
 
     [Fact]

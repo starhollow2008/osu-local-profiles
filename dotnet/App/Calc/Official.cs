@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
+using OsuLocalProfiles.PpCalculator;
 
 namespace OsuLocalProfiles.Calc;
 
@@ -68,7 +69,7 @@ internal sealed class OfficialCalculator : IDisposable
 
     /// <summary>A rosu-pp rework (#66): the process answering it, and how osu!'s code asks it.</summary>
     private RosuProcess? rosu;
-    private Func<string, long[], double[]>? rework;
+    private Func<string, long[], ReworkMods, double[]>? rework;
 
     /// <summary>What a score priced by this calculator is labelled: by the rework, or by osu!.</summary>
     public string? VersionFor(bool reworked) => reworked ? Version : OtherModesVersion;
@@ -104,7 +105,7 @@ internal sealed class OfficialCalculator : IDisposable
         {
             OtherModesVersion = release.Version,
             rosu = process,
-            rework = (beatmap, fields) => process.Calculate(rework, beatmap, fields),
+            rework = (beatmap, fields, mods) => process.Calculate(rework, beatmap, fields, mods),
         }, null);
     }
 
@@ -140,7 +141,7 @@ internal sealed class OfficialCalculator : IDisposable
     }
 
     /// <summary>osu!'s calculator with <paramref name="rework"/> answering as a rosu-pp build would: for the tests.</summary>
-    internal static OfficialCalculator WithRework(string label, Func<string, long[], double[]> rework)
+    internal static OfficialCalculator WithRework(string label, Func<string, long[], ReworkMods, double[]> rework)
     {
         var (release, problem) = Create();
         if (release is null) throw new InvalidOperationException(problem);

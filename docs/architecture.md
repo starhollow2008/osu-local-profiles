@@ -907,7 +907,9 @@ older versions and the July 2026 fork then. It runs as one process, one score pe
 
 It is not a second calculator beside osu!'s. osu!'s own code still reads the replay, mods and
 judgements, and `Program.Respond` hands only osu!standard's numbers to the rework, for its pp and
-stars; a mod its legacy bits can't carry is refused. Taiko, catch and mania are priced by osu! as
+stars. The reworks from 2024 on (`RosuHelper.ReadLazerMods`) are handed the mods as lazer writes
+them, with their settings, so a custom rate or Difficulty Adjust is priced as played. The older ones
+read only the legacy bits, and a mod those can't carry is refused (`RosuHelper.Request`). Taiko, catch and mania are priced by osu! as
 ever, so a score's `pp_version` is the rework's label or osu!'s release by ruleset
 (`OfficialCalculator.VersionFor`), and "outdated" compares each against what prices its own ruleset
 (`Recompute.PricedByOtherSql`). A build from an older wrapper (`RosuHelper.Stamp`) is refused until
