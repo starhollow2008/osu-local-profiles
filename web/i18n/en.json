@@ -575,7 +575,7 @@
   "medals.fcUnknownFew": "{n} plays were tracked before this app recorded each beatmap's maximum combo, so a full combo cannot be told apart from a near-miss on them. Settings can recalculate those from their replay files.",
   "medals.fcUnknownMany": "{n} plays were tracked before this app recorded each beatmap's maximum combo, so a full combo cannot be told apart from a near-miss on them. Settings can recalculate those from their replay files.",
   "medals.fcUnknownOne": "{n} play was tracked before this app recorded each beatmap's maximum combo, so a full combo cannot be told apart from a near-miss on it. Settings can recalculate it from its replay file.",
-  "medals.fromEstimatedRank": "Achieved , from the estimated rank",
+  "medals.fromEstimatedRank": "Achieved, from the estimated rank",
   "medals.fromOsu": "Imported from osu!",
   "medals.locked": "Locked",
   "medals.modIntroduction": "Mod Introduction",
