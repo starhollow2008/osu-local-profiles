@@ -361,6 +361,12 @@ junctions into this checkout (`web`, `node_modules`, `tools`): unlink them befor
 
 ### 6. Updater bridge, in a Node release
 
+**Removed in 1.39.0.** No release carries the stand-ins any more, the launcher no longer runs
+Node or answers as `apply-update.mjs`, and the app installs only releases with `app/`. Releases
+before 1.33.0 have to be downloaded again by hand. An update clears the stand-ins from an install,
+and `Updater.PruneLeftovers` from a release extracted over an older one. What follows is how it
+worked.
+
 Built, and never released on its own: 1.33.0 is the C# release, and old installs reach it
 through phase 7's stand-ins (phase 8). The original plan was that this should ship well before phase 8, so that most installs
 already have it when the C# release appears. Findings it is based on:

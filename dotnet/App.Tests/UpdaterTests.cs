@@ -160,6 +160,44 @@ public sealed class UpdaterTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(data, "update")));
     }
 
+    /// <summary>
+    /// A release extracted over one from before 1.39 keeps the old Node runtime, its stand-ins and
+    /// the JavaScript app beside the new one. A packaged install loses them at startup; a source
+    /// checkout, whose scripts/ and tools/ are its own, never does.
+    /// </summary>
+    [Fact]
+    public void Startup_clears_what_releases_with_Node_left_in_a_packaged_install_only()
+    {
+        var dir = Tmp();
+        void Put(string rel, string text = "old")
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(dir, rel))!);
+            File.WriteAllText(Path.Combine(dir, rel), text);
+        }
+        Put(Path.Combine("app", "osu-local-profiles-app.exe"), "new app");
+        Put(Path.Combine("web", "index.html"), "new page");
+        Put(Path.Combine("data", "profiles.db"), "PRECIOUS");
+        Put("node.exe");
+        Put(Path.Combine("src", "main.ts"));
+        Put(Path.Combine("scripts", "apply-update.mjs"));
+        Put(Path.Combine("node_modules", "x", "index.js"));
+        Put(Path.Combine("tools", "pp", "osu-pp.exe"));
+        Put(Path.Combine("tools", "RosuCalculator", "src", "main.rs"), "the rosu-pp wrapper's source");
+
+        Directory.CreateDirectory(Path.Combine(dir, ".git"));
+        Assert.Empty(For(dir).PruneLeftovers().Removed);
+        Assert.True(Directory.Exists(Path.Combine(dir, "scripts")));
+        Directory.Delete(Path.Combine(dir, ".git"));
+
+        var (removed, bytes) = For(dir).PruneLeftovers();
+        Assert.Equal(["node.exe", "src", "scripts", "node_modules", "tools/pp"], removed);
+        Assert.True(bytes > 0);
+        Assert.Equal(["app", "data", "tools", "web"], Directory.GetFileSystemEntries(dir).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal("the rosu-pp wrapper's source", File.ReadAllText(Path.Combine(dir, "tools", "RosuCalculator", "src", "main.rs")));
+        Assert.Equal("PRECIOUS", File.ReadAllText(Path.Combine(dir, "data", "profiles.db")));
+        Assert.Empty(For(dir).PruneLeftovers().Removed);
+    }
+
     [Fact]
     public void An_update_check_is_due_once_a_day_or_an_hour_after_one_that_failed()
     {
@@ -211,7 +249,7 @@ public sealed class UpdaterTests : IDisposable
         Assert.Equal("GitHub rate limit reached; try again later", (await limited.CheckForUpdate()).Error);
     }
 
-    private string StagedBuild(string kind, string platform, string version = "2.0.0")
+    private string StagedBuild(string platform, string version = "2.0.0")
     {
         var dir = Tmp();
         void Put(string rel)
@@ -222,38 +260,28 @@ public sealed class UpdaterTests : IDisposable
         File.WriteAllText(Path.Combine(dir, "package.json"), $$"""{"version":"{{version}}"}""");
         Put(Path.Combine("web", "index.html"));
         Put(Updater.LauncherExecutableFor(platform));
-        if (kind == "native")
-        {
-            Put(Updater.NativeAppFor(platform));
-        }
-        else
-        {
-            Put(Path.Combine("src", "main.ts"));
-            Put(Path.Combine("scripts", "apply-update.mjs"));
-            if (kind == "node") Put(platform == "win32" ? "node.exe" : "node");
-        }
+        Put(Updater.NativeAppFor(platform));
         return dir;
     }
 
     [Fact]
-    public void A_release_of_either_kind_is_checked_and_installed_by_its_own_swapper_on_every_platform()
+    public void A_release_is_checked_and_installed_by_its_own_swapper_on_every_platform()
     {
         foreach (var platform in new[] { "win32", "darwin", "linux" })
         {
-            var native = StagedBuild("native", platform);
-            Updater.VerifyStaged(native, "2.0.0", platform);
-            Assert.Equal((Path.Combine(native, Updater.LauncherExecutableFor(platform)), "--apply-update"),
-                Updater.SwapperFor(native, platform) is { } s ? (s.Command, string.Join(" ", s.Args)) : default);
-            Assert.Contains("says it is 2.0.0", Assert.Throws<InvalidOperationException>(() => Updater.VerifyStaged(native, "2.0.1", platform)).Message);
-            File.Delete(Path.Combine(native, Updater.LauncherExecutableFor(platform)));
-            Assert.Contains("has no osu", Assert.Throws<InvalidOperationException>(() => Updater.VerifyStaged(native, "2.0.0", platform)).Message);
+            var staged = StagedBuild(platform);
+            Updater.VerifyStaged(staged, "2.0.0", platform);
+            var (command, args) = Updater.SwapperFor(staged, platform);
+            Assert.Equal((Path.Combine(staged, Updater.LauncherExecutableFor(platform)), "--apply-update"), (command, string.Join(" ", args)));
+            Assert.Contains("says it is 2.0.0", Assert.Throws<InvalidOperationException>(() => Updater.VerifyStaged(staged, "2.0.1", platform)).Message);
+            File.Delete(Path.Combine(staged, Updater.LauncherExecutableFor(platform)));
+            Assert.Contains("has no osu", Assert.Throws<InvalidOperationException>(() => Updater.VerifyStaged(staged, "2.0.0", platform)).Message);
 
-            var node = StagedBuild("node", platform);
-            Updater.VerifyStaged(node, "2.0.0", platform);
-            var runtime = platform == "win32" ? "node.exe" : "node";
-            Assert.Equal(Path.Combine(node, runtime), Updater.SwapperFor(node, platform)?.Command);
-            var broken = StagedBuild("broken-node", platform);
-            Assert.Contains($"has no {runtime}", Assert.Throws<InvalidOperationException>(() => Updater.VerifyStaged(broken, "2.0.0", platform)).Message);
+            // A release from before 1.33.0, with Node and no app, is not one this app installs.
+            var node = StagedBuild(platform);
+            File.Delete(Path.Combine(node, Updater.NativeAppFor(platform)));
+            File.WriteAllText(Path.Combine(node, platform == "win32" ? "node.exe" : "node"), "");
+            Assert.Contains("has no app/osu-local-profiles-app", Assert.Throws<InvalidOperationException>(() => Updater.VerifyStaged(node, "2.0.0", platform)).Message);
         }
     }
 

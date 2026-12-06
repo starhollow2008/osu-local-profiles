@@ -41,11 +41,9 @@ export function trayLauncherFor(hostOs) {
  * The script beside the tray launcher on macOS and Linux, under the name earlier releases gave
  * their launcher; null on Windows, which needs none.
  *
- * It has to exist, with that name. Releases 1.14 to 1.16 restart the app after an update by
- * running `./<their own name>` again (roadmap 5.46), so the first update to a tray build ends
- * by running this file, from the old launcher's terminal -- and it must start the tray launcher.
- * It is also a second way in: a `.command` Finder runs, and on Linux the terminal, which is
- * still where the app runs when there is no desktop to show an icon on.
+ * It is a second way in: a `.command` Finder runs, and on Linux the terminal, which is still
+ * where the app runs when there is no desktop to show an icon on. Its name stays, since that is
+ * the file people have learnt to start and made shortcuts to.
  *
  * All of them move to their own folder first. A script started by double-clicking begins in
  * whatever directory the file manager felt like, and the app would look for its `data/`
@@ -56,7 +54,7 @@ export function launcherFor(hostOs) {
 
   const tray = trayLauncherFor(hostOs);
   const quote = (p) => `"./${p}"`;
-  // What runs the app. The runtime-named file beside it is only a stand-in for older installs.
+  // What runs the app.
   const runtime = APP;
 
   return {
@@ -252,10 +250,6 @@ export function readmeFor(hostOs) {
     'it runs opens the page, so that is also how to find the page again.',
     '',
     "Nothing needs installing. osu!'s pp calculator is included.",
-    '',
-    // The stand-ins (scripts/package.mjs), which look like part of the app and are not.
-    `${hostOs === 'win' ? 'node.exe' : 'node'}, src and scripts are only there so that versions before 1.33.0 can`,
-    'update to this one. You can ignore them. They go after the next update.',
     '',
     'Everything this app records lives in the "data" folder next to this file, so you can',
     'move or copy the whole folder and your profiles come with it. Deleting "data" resets',

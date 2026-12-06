@@ -99,8 +99,7 @@ func (l *launcher) start() error {
 		return err
 	}
 
-	command, args := appCommand(l.root, runtime.GOOS, nativeRelease(l.root, runtime.GOOS, exists))
-	cmd := exec.Command(command, args...)
+	cmd := exec.Command(appCommand(l.root, runtime.GOOS))
 	cmd.Dir = l.root
 	l.mu.Lock()
 	startup := l.startup

@@ -9,19 +9,17 @@ import (
 	"time"
 )
 
-func TestSwapArgumentsInEitherForm(t *testing.T) {
-	want := swapOptions{install: "/opt/olp", staged: "/opt/olp/data/update/2.0.0", pid: 42, archive: "a.zip", launcherRestarts: true, noRelaunch: true}
-	rest := []string{"--install", "/opt/olp", "--staged", "/opt/olp/data/update/2.0.0", "--pid", "42", "--archive", "a.zip", "--launcher-restarts", "--no-relaunch"}
-	for _, first := range []string{swapArg, "scripts/apply-update.mjs", `C:\olp\data\update\2.0.0\scripts\apply-update.mjs`} {
-		got, isSwap, err := parseSwapArgs(append([]string{first}, rest...))
-		if !isSwap || err != nil || got != want {
-			t.Errorf("%s: got %+v %v %v", first, got, isSwap, err)
-		}
+func TestSwapArguments(t *testing.T) {
+	want := swapOptions{install: "/opt/olp", staged: "/opt/olp/data/update/2.0.0", pid: 42, launcherRestarts: true, noRelaunch: true}
+	args := []string{swapArg, "--install", "/opt/olp", "--staged", "/opt/olp/data/update/2.0.0", "--pid", "42", "--launcher-restarts", "--no-relaunch"}
+	got, isSwap, err := parseSwapArgs(args)
+	if !isSwap || err != nil || got != want {
+		t.Errorf("got %+v %v %v", got, isSwap, err)
 	}
 }
 
 func TestOnlyASwapRequestIsTakenForOne(t *testing.T) {
-	for _, args := range [][]string{nil, {"--version"}, {"--startup"}, {"apply-update.mjs.bak", "--install", "x"}} {
+	for _, args := range [][]string{nil, {"--version"}, {"--startup"}, {"scripts/apply-update.mjs", "--install", "/x", "--staged", "/y", "--pid", "1"}} {
 		if _, isSwap, _ := parseSwapArgs(args); isSwap {
 			t.Errorf("%v taken for a swap", args)
 		}
@@ -102,13 +100,24 @@ func read(file string) string {
 	return string(raw)
 }
 
-// installed lays out a Node release with a waiting C# one staged in data/update, as the app
-// leaves them before handing over.
+// oldRuntime is the Node runtime of releases before 1.33.0, and the stand-in under its name that
+// those up to 1.38 carried.
+func oldRuntime() string {
+	if runtime.GOOS == "windows" {
+		return "node.exe"
+	}
+	return "node"
+}
+
+// installed lays out an install from before 1.39, with its Node-era stand-ins, and a release
+// staged in data/update, as the app leaves them before handing over.
 func installed(t *testing.T) (install, staged string) {
 	install = t.TempDir()
 	write(t, filepath.Join(install, "package.json"), `{"version":"1.40.0"}`)
-	write(t, filepath.Join(install, runtimeName(runtime.GOOS)), "node")
-	write(t, filepath.Join(install, "src", "main.ts"), "old app")
+	write(t, filepath.Join(install, nativeApp(runtime.GOOS)), "old app")
+	write(t, filepath.Join(install, oldRuntime()), "stand-in")
+	write(t, filepath.Join(install, "src", "README.txt"), "placeholder")
+	write(t, filepath.Join(install, "scripts", "apply-update.mjs"), "placeholder")
 	write(t, filepath.Join(install, "web", "index.html"), "old page")
 	write(t, filepath.Join(install, launcherName(runtime.GOOS)), "old launcher")
 	write(t, filepath.Join(install, "data", "profiles.db"), "the player's scores")
@@ -148,7 +157,7 @@ func TestASwapReplacesEverythingButData(t *testing.T) {
 	}
 
 	// The old build is gone, the new one is in place, and the player's data is as it was.
-	for _, gone := range []string{runtimeName(runtime.GOOS), "src"} {
+	for _, gone := range []string{oldRuntime(), "src", "scripts"} {
 		if _, err := os.Stat(filepath.Join(install, gone)); err == nil {
 			t.Errorf("%s is still there", gone)
 		}
@@ -197,7 +206,7 @@ func TestAnAppThatNeverExitsIsLeftAlone(t *testing.T) {
 	if code := s.run(); code != 1 {
 		t.Fatalf("exit %d", code)
 	}
-	if got := read(filepath.Join(install, "src", "main.ts")); got != "old app" {
+	if got := read(filepath.Join(install, nativeApp(runtime.GOOS))); got != "old app" {
 		t.Errorf("touched while the app ran: %q", got)
 	}
 	if log := read(filepath.Join(install, "data", "update.log")); !strings.HasPrefix(log, "ABORTED: the app did not exit") {
@@ -214,7 +223,7 @@ func TestAFailedSwapKeepsTheOldBuildAndSaysWhere(t *testing.T) {
 	if code := s.run(); code != 1 {
 		t.Fatalf("exit %d", code)
 	}
-	matches, _ := filepath.Glob(filepath.Join(install, ".rollback-*", "src", "main.ts"))
+	matches, _ := filepath.Glob(filepath.Join(install, ".rollback-*", nativeApp(runtime.GOOS)))
 	if len(matches) != 1 || read(matches[0]) != "old app" {
 		t.Errorf("the old build is not in the rollback: %v", matches)
 	}
@@ -253,33 +262,5 @@ func TestCopiesKeepTheExecuteBit(t *testing.T) {
 	info, err := os.Stat(filepath.Join(dir, "to", "tool"))
 	if err != nil || info.Mode().Perm()&0o111 == 0 {
 		t.Errorf("execute bit lost: %v %v", info, err)
-	}
-}
-
-func TestTheStandInsOfAReleaseWithoutNodeStayOutOfTheInstall(t *testing.T) {
-	names := []string{"app", "web", "package.json", "node.exe", "node", "src", "scripts", "data", ".rollback-x", launcherName("windows")}
-	if got := strings.Join(incoming(names, true, "windows"), ","); got != "app,web,package.json,node,osu! local profiles.exe" {
-		t.Errorf("windows: %s", got)
-	}
-	if got := strings.Join(incoming(names, true, "linux"), ","); got != "app,web,package.json,node.exe,osu! local profiles.exe" {
-		t.Errorf("linux: %s", got)
-	}
-	// A Node release keeps all of them: they are the app.
-	if got := strings.Join(incoming(names, false, "windows"), ","); got != "app,web,package.json,node.exe,node,src,scripts,osu! local profiles.exe" {
-		t.Errorf("node release: %s", got)
-	}
-
-	install, staged := installed(t)
-	write(t, filepath.Join(staged, runtimeName(runtime.GOOS)), "the launcher, standing in for the runtime")
-	write(t, filepath.Join(staged, "scripts", "apply-update.mjs"), "placeholder")
-	write(t, filepath.Join(staged, "src", "main.ts"), "placeholder")
-	s, _ := testSwapper(swapOptions{install: install, staged: staged, pid: 1}, false)
-	if code := s.run(); code != 0 {
-		t.Fatalf("exit %d", code)
-	}
-	for _, gone := range []string{runtimeName(runtime.GOOS), "src", "scripts"} {
-		if _, err := os.Stat(filepath.Join(install, gone)); err == nil {
-			t.Errorf("stand-in %s was installed", gone)
-		}
 	}
 }

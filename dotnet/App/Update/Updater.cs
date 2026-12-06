@@ -177,25 +177,19 @@ internal sealed partial class Updater
     public static string LauncherExecutableFor(string platform) =>
         platform == "darwin" ? Path.Combine("osu! local profiles.app", "Contents", "MacOS", "osu-local-profiles") : LauncherNameFor(platform);
 
-    /// <summary>The app a release without Node carries, whose presence is what marks such a build.</summary>
+    /// <summary>The app a release carries, relative to its folder.</summary>
     public static string NativeAppFor(string platform) => Path.Combine("app", platform == "win32" ? "osu-local-profiles-app.exe" : "osu-local-profiles-app");
 
-    /// <summary>Whether a staged tree is a whole release of either kind, at the version expected.</summary>
+    /// <summary>Whether a staged tree is a whole release, at the version expected.</summary>
     public static void VerifyStaged(string dir, string expectedVersion, string platform)
     {
-        var native = File.Exists(Path.Combine(dir, NativeAppFor(platform)));
-        foreach (var entry in native ? new[] { "package.json", "web" } : ["package.json", "src", "web"])
-        {
-            if (!File.Exists(Path.Combine(dir, entry)) && !Directory.Exists(Path.Combine(dir, entry)))
-            {
-                throw new InvalidOperationException($"the downloaded build has no {entry}");
-            }
-        }
-        var runtime = platform == "win32" ? "node.exe" : "node";
-        if (!native && !File.Exists(Path.Combine(dir, runtime))) throw new InvalidOperationException($"the downloaded build has no {runtime}");
-        var launcher = LauncherNameFor(platform);
         bool Exists(string p) => File.Exists(p) || Directory.Exists(p);
-        if (!Exists(Path.Combine(dir, launcher)) || (native && !Exists(Path.Combine(dir, LauncherExecutableFor(platform)))))
+        foreach (var entry in new[] { NativeAppFor(platform), "package.json", "web" })
+        {
+            if (!Exists(Path.Combine(dir, entry))) throw new InvalidOperationException($"the downloaded build has no {entry.Replace('\\', '/')}");
+        }
+        var launcher = LauncherNameFor(platform);
+        if (!Exists(Path.Combine(dir, launcher)) || !Exists(Path.Combine(dir, LauncherExecutableFor(platform))))
         {
             throw new InvalidOperationException($"the downloaded build has no {launcher}");
         }
@@ -641,17 +635,9 @@ internal sealed partial class Updater
 
     /* ------------------------------------------------------------------ the swap */
 
-    /// <summary>
-    /// What installs a staged build, from inside it: a release without Node its own tray launcher
-    /// with <c>--apply-update</c>, a Node release its own runtime running its updater script.
-    /// </summary>
-    public static (string Command, List<string> Args)? SwapperFor(string stagedDir, string platform)
-    {
-        if (File.Exists(Path.Combine(stagedDir, NativeAppFor(platform)))) return (Path.Combine(stagedDir, LauncherExecutableFor(platform)), ["--apply-update"]);
-        var script = Path.Combine(stagedDir, "scripts", "apply-update.mjs");
-        if (!File.Exists(script)) return null;
-        return (Path.Combine(stagedDir, platform == "win32" ? "node.exe" : "node"), [script]);
-    }
+    /// <summary>What installs a staged build, from inside it: its own tray launcher, with <c>--apply-update</c>.</summary>
+    public static (string Command, List<string> Args) SwapperFor(string stagedDir, string platform) =>
+        (Path.Combine(stagedDir, LauncherExecutableFor(platform)), ["--apply-update"]);
 
     /// <summary>
     /// Hand a staged build to a detached swapper, which waits for this process to exit and does the
@@ -661,7 +647,7 @@ internal sealed partial class Updater
     private ApplyResult HandOff(string stagedDir, string newVersion, bool relaunch)
     {
         VerifyStaged(stagedDir, newVersion, platform);
-        var swapper = SwapperFor(stagedDir, platform) ?? throw new InvalidOperationException($"{newVersion} does not know how to install itself (no updater script)");
+        var swapper = SwapperFor(stagedDir, platform);
         var restarts = relaunch && Instance.LauncherRestarts(env);
         var start = new ProcessStartInfo(swapper.Command) { UseShellExecute = false, CreateNoWindow = true };
         foreach (var arg in swapper.Args) start.ArgumentList.Add(arg);
@@ -786,10 +772,21 @@ internal sealed partial class Updater
     }
 
     /// <summary>
+    /// What only releases with Node had in their folder: the runtime and its stand-in, the
+    /// JavaScript app, its scripts and modules, and the separate pp helper in <c>tools/pp</c>.
+    /// Releases up to 1.38 also carried a stand-in runtime, <c>src/</c> and <c>scripts/</c> so that
+    /// releases before 1.33.0 could update to them. The rest of <c>tools/</c> is the source a
+    /// player builds calculators from, and stays.
+    /// </summary>
+    public static readonly string[] NodeLeftovers = ["node.exe", "node", "src", "scripts", "node_modules", "tools/pp"];
+
+    /// <summary>
     /// Delete what an update leaves behind, at startup: <c>.rollback-*</c> beside the app (a swap
     /// that died before finishing), and <c>data/update/</c>, which the swap ran from and so could not
     /// delete. A build still waiting to install is kept, with its <c>ready.json</c>; data/update.log
-    /// is a file, and stays. Failures are ignored: the next launch tries again.
+    /// is a file, and stays. In a packaged install, <see cref="NodeLeftovers"/> go too: an update
+    /// already leaves them behind, but a release extracted over an older one keeps them. Failures
+    /// are ignored: the next launch tries again.
     /// </summary>
     public (List<string> Removed, double Bytes) PruneLeftovers()
     {
@@ -816,7 +813,7 @@ internal sealed partial class Updater
             try
             {
                 if (!Directory.Exists(target) && !File.Exists(target)) return;
-                bytes += SizeOf(target);
+                bytes += File.Exists(target) ? new FileInfo(target).Length : SizeOf(target);
                 if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
                 else File.Delete(target);
                 removed.Add(label);
@@ -825,6 +822,11 @@ internal sealed partial class Updater
             {
                 /* locked: the next launch tries again */
             }
+        }
+        // Never in a source checkout, where src/, scripts/ and tools/ are the project's own.
+        if (BlockedReason() is null)
+        {
+            foreach (var name in NodeLeftovers) Drop(Path.Combine([installDir, .. name.Split('/')]), name);
         }
         try
         {

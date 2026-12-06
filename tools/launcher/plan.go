@@ -1,7 +1,7 @@
 package main
 
 // The launcher's decisions, apart from the tray and the processes it starts, so `go test` can
-// check every platform's answer from any one machine -- the same reason the Node side keeps
+// check every platform's answer from any one machine -- the same reason the build scripts keep
 // platform behaviour behind pure functions (docs/architecture.md, "Windows: only verified
 // platform").
 
@@ -16,7 +16,7 @@ import (
 )
 
 // errSwapUsage is the answer to a swap request missing what it needs.
-var errSwapUsage = errors.New("usage: --apply-update --install <dir> --staged <dir> --pid <n> [--archive <zip>] [--launcher-restarts] [--no-relaunch]")
+var errSwapUsage = errors.New("usage: --apply-update --install <dir> --staged <dir> --pid <n> [--launcher-restarts] [--no-relaunch]")
 
 const (
 	// The id /api/app answers with (Server.AppId in dotnet/App/Http/Server.cs).
@@ -103,47 +103,19 @@ func join(goos string, parts ...string) string {
 	return path.Join(parts...)
 }
 
-// runtimeName is the Node binary each package ships beside the app.
-func runtimeName(goos string) string {
-	if goos == "windows" {
-		return "node.exe"
-	}
-	return "node"
+// appCommand is what starts the app: the release's own, by absolute path and never from PATH.
+func appCommand(root, goos string) string {
+	return join(goos, root, nativeApp(goos))
 }
 
-// nativeRelease reports whether the folder holds a release without Node, whose app is in app/
-// (docs/csharp-port.md, phase 7). The stand-ins such a release carries for installs too old to
-// know it (a runtime-named copy of this launcher, a placeholder src/) are never what runs.
-func nativeRelease(root, goos string, exists func(string) bool) bool {
-	return exists(join(goos, root, "app"))
-}
-
-// appCommand is what starts the app, by absolute path and never from PATH: a release's own app,
-// or the Node runtime beside it on src/main.ts.
-func appCommand(root, goos string, native bool) (string, []string) {
-	if native {
-		return join(goos, root, nativeApp(goos)), nil
+// missingApp names the app when the folder lacks it, or is empty. It is the file antivirus is
+// likeliest to have taken, and nothing here needs installing, so saying it is gone is the whole
+// message.
+func missingApp(root, goos string, exists func(string) bool) string {
+	if exists(appCommand(root, goos)) {
+		return ""
 	}
-	return join(goos, root, runtimeName(goos)), []string{join(goos, "src", "main.ts")}
-}
-
-// missingFiles names what an incomplete folder lacks, runtime first: it is the file antivirus
-// is likeliest to have taken, and nothing here needs installing, so saying which file is gone
-// is the whole message.
-func missingFiles(root, goos string, exists func(string) bool) []string {
-	if nativeRelease(root, goos, exists) {
-		if !exists(join(goos, root, nativeApp(goos))) {
-			return []string{nativeApp(goos)}
-		}
-		return nil
-	}
-	var missing []string
-	for _, rel := range []string{runtimeName(goos), join(goos, "src", "main.ts")} {
-		if !exists(join(goos, root, rel)) {
-			missing = append(missing, rel)
-		}
-	}
-	return missing
+	return nativeApp(goos)
 }
 
 // configPort reads the port from data/config.json, which the app writes on every start.
@@ -366,30 +338,22 @@ func logFiles(root string) (current, previous string) {
 
 /* ------------------------------------------------------------------------- the swap */
 
-// swapArg asks the launcher to install a staged update instead of starting the app: the job
-// scripts/apply-update.mjs did for Node releases, done here for a build that has no Node (roadmap
-// 5.82, docs/csharp-port.md phase 6).
+// swapArg asks the launcher to install a staged update instead of starting the app (roadmap
+// 5.82).
 const swapArg = "--apply-update"
 
-// swapOptions are apply-update.mjs's arguments, which every swapper keeps understanding: an
-// older app hands the swap to the newer release's swapper (docs/architecture.md, "Updater").
+// swapOptions are the swap's arguments, which every swapper keeps understanding: an older app
+// hands the swap to the newer release's swapper (docs/architecture.md, "Updater").
 type swapOptions struct {
-	install, staged, archive     string
+	install, staged              string
 	pid                          int
 	launcherRestarts, noRelaunch bool
 }
 
-// parseSwapArgs reads a swap request from the arguments after the program name, or reports
-// that there is none. Asked either as `--apply-update ...`, or the way every Node release asks
-// its successor's swapper -- `<runtime> scripts/apply-update.mjs --install ...` -- so a build
-// without Node can carry the launcher under the runtime's name for installs that never learnt
-// to ask for --apply-update.
+// parseSwapArgs reads a swap request, `--apply-update ...`, from the arguments after the program
+// name, or reports that there is none.
 func parseSwapArgs(args []string) (opts swapOptions, isSwap bool, err error) {
-	if len(args) == 0 {
-		return opts, false, nil
-	}
-	first := strings.ReplaceAll(args[0], `\`, "/")
-	if args[0] != swapArg && path.Base(first) != "apply-update.mjs" {
+	if len(args) == 0 || args[0] != swapArg {
 		return opts, false, nil
 	}
 	rest := args[1:]
@@ -406,8 +370,6 @@ func parseSwapArgs(args []string) (opts swapOptions, isSwap bool, err error) {
 			opts.install = value()
 		case "--staged":
 			opts.staged = value()
-		case "--archive":
-			opts.archive = value()
 		case "--pid":
 			n, convErr := strconv.Atoi(value())
 			if convErr != nil {
@@ -445,8 +407,8 @@ type relaunchStep struct {
 	args    []string
 }
 
-// relaunchPlan is what relaunchPlan in the Node releases' scripts/apply-update.mjs decided: the
-// app comes back somewhere it can be stopped from, or not at all. Never the app directly.
+// relaunchPlan decides how the app comes back after a swap: somewhere it can be stopped from, or
+// not at all. Never the app directly.
 func relaunchPlan(goos, installDir string, launcherRestarts, noRelaunch bool, exists func(string) bool, getenv func(string) string) relaunchStep {
 	if noRelaunch {
 		return relaunchStep{skip: "installed as the app was quit, so it stays closed until it is started"}
@@ -474,7 +436,9 @@ func relaunchPlan(goos, installDir string, launcherRestarts, noRelaunch bool, ex
 }
 
 // replaceable is everything at the top of the install an update replaces: not data/, the
-// user's, and not a previous update's .rollback-*, which moving would bury.
+// user's, and not a previous update's .rollback-*, which moving would bury. What the old install
+// has and the new release lacks, such as the Node runtime and src/ of releases before 1.33.0 and
+// the stand-ins of those up to 1.38, goes with the rollback.
 func replaceable(names []string) []string {
 	var out []string
 	for _, name := range names {
@@ -485,7 +449,7 @@ func replaceable(names []string) []string {
 	return out
 }
 
-// rollbackStamp names a rollback folder as apply-update.mjs did: the ISO time to the second,
+// rollbackStamp names a rollback folder: the ISO time to the second,
 // with ':' and '.' made '-' so it is a valid file name everywhere.
 func rollbackStamp(t time.Time) string {
 	return strings.NewReplacer(":", "-", ".", "-").Replace(t.UTC().Format("2006-01-02T15:04:05.000Z"))[:19]
@@ -494,26 +458,10 @@ func rollbackStamp(t time.Time) string {
 // logStamp is JavaScript's toISOString, which every line of data/update.log starts with.
 func logStamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
 
-// nativeApp is the app a release without Node carries, relative to the release's folder
-// (Updater.NativeAppFor). Its presence is what marks such a release.
+// nativeApp is the app a release carries, relative to the release's folder (Updater.NativeAppFor).
 func nativeApp(goos string) string {
 	if goos == "windows" {
 		return join(goos, "app", "osu-local-profiles-app.exe")
 	}
 	return join(goos, "app", "osu-local-profiles-app")
-}
-
-// incoming is what of a staged release is copied into the install. Never data/ or a rollback.
-// And from a release without Node, never the stand-ins it carries only so that installs too old
-// to ask for --apply-update can still update to it -- a runtime-named copy of this launcher, a
-// placeholder src/ and scripts/ -- or they would be left behind in the install for good.
-func incoming(names []string, native bool, goos string) []string {
-	var out []string
-	for _, name := range replaceable(names) {
-		if native && (name == runtimeName(goos) || name == "src" || name == "scripts") {
-			continue
-		}
-		out = append(out, name)
-	}
-	return out
 }

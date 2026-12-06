@@ -1,14 +1,13 @@
 /**
- * The switch-over rehearsal (docs/csharp-port.md, phase 8): installs of old versions update to a
- * C# release published in a test repository, through each way an update installs, and the
- * result is checked.
+ * The update rehearsal (docs/csharp-port.md, phase 8): installs of old versions update to a
+ * release published in a test repository, through each way an update installs, and the result
+ * is checked.
  *
  *   node scripts/rehearse-update.mjs --builds <dir> --repo <owner/name> --target <version> [--from-cs <version>]
  *
- * The old versions come from the real releases, from the oldest each platform can update from:
- * 1.7.0 on Windows (older ones look for downloads under the app's previous name) and 1.10.0 on
- * macOS and Linux (older ones drop the execute bits as they unpack, so never installed any
- * update there). A version with no zip for this platform is skipped. `--builds` holds this
+ * The old versions come from the real releases, from the oldest that can update in the app:
+ * 1.33.0, the first without Node. Releases before it ask the download for Node's files, which no
+ * release has carried since 1.39.0. A version with no zip for this platform is skipped. `--builds` holds this
  * platform's zip of `--from-cs`, a C# release older than the target, to check C# to C#. Every
  * install is pointed at `--repo`, whose latest release must be `--target` with this platform's
  * zip. Each gets its own port and a stand-in osu!stable install (scripts/parity-data.mjs), since
@@ -17,9 +16,9 @@
  * On Linux, run it under `xvfb-run`: the launcher then sees a desktop with no tray, as on a
  * desktop without one, and an update can start the app again.
  *
- * Every scenario is checked the same way: `OK: updated to <target>` in data/update.log, no Node
- * files left, the database's profiles and scores as before, a tagline kept, and Quit stopping
- * everything run from the install. Prints a line each, and exits 1 if any failed.
+ * Every scenario is checked the same way: `OK: updated to <target>` in data/update.log, none of
+ * the Node-era stand-ins 1.33.0 to 1.38 carried left, the database's profiles and scores as
+ * before, a tagline kept, and Quit stopping everything run from the install. Prints a line each, and exits 1 if any failed.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -44,15 +43,10 @@ const mac = process.platform === 'darwin';
 const rid = win ? 'win-x64' : mac ? (process.arch === 'arm64' ? 'osx-arm64' : 'osx-x64') : 'linux-x64';
 const SCENARIO_LIMIT_MS = 10 * 60_000;
 
-// "auto" starts it as a player would: the tray launcher where the version has one (1.17 on),
-// the start script before that.
+// "auto" starts it as a player would: the tray launcher.
 const SCENARIOS = [
-  ...(win ? [{ from: '1.7.0' }, { from: '1.9.0' }] : [{ from: '1.10.0' }]),
-  { from: '1.13.2' },
-  { from: '1.16.0' },
-  { from: '1.17.0' },
-  { from: '1.32.0' },
-  { from: '1.32.0', route: 'quit' },
+  { from: '1.33.0' },
+  { from: '1.33.0', route: 'quit' },
   ...(fromCs
     ? [
         { from: fromCs, cs: true },
@@ -159,7 +153,7 @@ function start(root, how, log) {
   return tray ? 'tray launcher' : 'start script';
 }
 
-const leftovers = (root) => ['node', 'node.exe', 'src', 'scripts', 'node_modules'].filter((n) => fs.existsSync(path.join(root, n)));
+const leftovers = (root) => ['node', 'node.exe', 'src', 'scripts', 'node_modules', 'tools/pp'].filter((n) => fs.existsSync(path.join(root, n)));
 
 /** Where a process is running from: start.sh starts the launcher as `./osu-local-profiles`. */
 function cwdOf(pid) {

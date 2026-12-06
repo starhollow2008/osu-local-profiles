@@ -1105,8 +1105,7 @@ score, whichever folder it came from.
    `app/osu-local-profiles-app` are checked.
 
 **The swap runs from the staged build, by its own launcher** (`--apply-update`), because the
-running app is locked on Windows. Node releases ran the staged `scripts/apply-update.mjs` with the
-staged runtime, which is why a package still carries stand-ins for those (below).
+running app is locked on Windows.
 
 **Relaunch only somewhere the app can be stopped from, or not at all.** A copy started with nothing
 to stop it keeps tracking and holds the port, findable only in a process list. Up to 1.13.2 it came
@@ -1125,20 +1124,19 @@ back exactly so on macOS and Linux.
 - **Otherwise the swapper relaunches, per `relaunchPlan`** (pure, in `tools/launcher/plan.go`).
   Windows: the launcher exe. macOS: `open -n` on the bundle (without `-n`, a launcher still exiting
   is only brought forward). Linux: the launcher when `DISPLAY` or `WAYLAND_DISPLAY` is set, else no
-  relaunch, noted in `data/update.log`. Never the runtime directly. This is reached only from
-  releases that don't restart the app (up to 1.13.2 on unix, 1.16 on Windows).
-- **The swapper is the new release's; the launcher is the old one's.** 1.14-1.16 unix launchers
-  restart by running `./<own name>` again, so `start.sh` and `Start osu! local profiles.command`
-  keep those names and start the tray launcher.
-- `verifyStaged` requires the tray launcher in a downloaded build, since the relaunch depends on it.
-- **A release without Node** (roadmap 5.82: every release since 1.33.0) is marked by its app,
-  `app/osu-local-profiles-app`, not by a missing `node.exe`: a Node release that lost its runtime
-  to antivirus is still refused. It has no runtime to run the script with, so `swapperFor` starts
-  its tray launcher with `--apply-update` and the same arguments (`tools/launcher/swap.go`, the
-  same swap, log and relaunch). The launcher also answers being run as
-  `<runtime> scripts/apply-update.mjs ...`, which is how installs from before this ask, so such a
-  release can carry it under the runtime's name; the swap leaves that stand-in, and a placeholder
-  `src/` and `scripts/`, out of the install. `test/launcher.test.ts` runs both.
+  relaunch, noted in `data/update.log`. Never the app directly. This is reached only when the
+  app was started without a launcher.
+- **The swapper is the new release's; the launcher is the old one's.** `swapperFor` starts the
+  staged release's tray launcher with `--apply-update` (`tools/launcher/swap.go`), and an app
+  from 1.33.0 on hands every swap over that way. `test/launcher.test.ts` runs it.
+- `verifyStaged` requires the app, `app/osu-local-profiles-app`, and the tray launcher in a
+  downloaded build, since the relaunch depends on the launcher.
+- **Releases before 1.33.0 can't update in the app** since 1.39.0. They ran Node, and asked the
+  download for its `node` runtime, `src/` and `scripts/apply-update.mjs`; releases from 1.33.0
+  to 1.38 carried stand-ins under those names, and none does now. Whatever an install has that the
+  new release lacks goes with the rollback, so an update clears those stand-ins and the old Node
+  files, and `Updater.PruneLeftovers` clears them at startup from a release extracted over an
+  older one (`Updater.NodeLeftovers`).
 
 **The zip reader is our own** (`dotnet/App/Zip.cs`), which avoids a dependency and Windows-only
 `tar.exe`. It refuses zip64 and path traversal, handles the backslash separators our packager

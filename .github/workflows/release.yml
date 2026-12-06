@@ -6,8 +6,7 @@ name: Release
 # Each package is the C# app (docs/csharp-port.md, phase 8), built and checked on a runner of
 # its own system: the app is checked there against osu!'s calculators, trimmed only where it
 # answers as the untrimmed one does, and started from another folder before it ships. Every
-# updater since 1.7 looks for exactly these names (`Updater.AssetNameFor` now), and
-# finds the stand-ins it checks for beside the app (scripts/package.mjs).
+# updater since 1.7 looks for exactly these names (`Updater.AssetNameFor` now).
 
 on:
   push:

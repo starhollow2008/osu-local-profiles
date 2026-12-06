@@ -25,57 +25,29 @@ func TestAppRoot(t *testing.T) {
 	}
 }
 
-func TestMissingFilesNamesTheRuntimeFirst(t *testing.T) {
-	none := func(string) bool { return false }
-	if got := missingFiles(`C:\olp`, "windows", none); strings.Join(got, ",") != `node.exe,src\main.ts` {
-		t.Errorf("windows: %v", got)
+// A folder is judged by its app alone: whatever else an older install left beside it never covers
+// a missing one.
+func TestAFolderMissingItsAppSaysSo(t *testing.T) {
+	oldOnly := func(p string) bool { return p == `C:\olp\app` || p == `C:\olp\node.exe` }
+	if got := missingApp(`C:\olp`, "windows", oldOnly); got != `app\osu-local-profiles-app.exe` {
+		t.Errorf("windows: %q", got)
 	}
-	onlySrc := func(p string) bool { return p == "/opt/olp/src/main.ts" }
-	if got := missingFiles("/opt/olp", "linux", onlySrc); strings.Join(got, ",") != "node" {
-		t.Errorf("linux: %v", got)
-	}
-	all := func(string) bool { return true }
-	if got := missingFiles("/opt/olp", "darwin", all); len(got) != 0 {
-		t.Errorf("complete folder reported %v", got)
-	}
-}
-
-// A release without Node is judged by its own app alone: its stand-in runtime and placeholder
-// src/ are there for older installs, and a missing app is never covered by them.
-func TestAReleaseWithoutNodeNeedsOnlyItsApp(t *testing.T) {
-	appDirOnly := func(p string) bool { return p == `C:\olp\app` || p == `C:\olp\node.exe` }
-	if got := missingFiles(`C:\olp`, "windows", appDirOnly); strings.Join(got, ",") != `app\osu-local-profiles-app.exe` {
-		t.Errorf("windows: %v", got)
-	}
-	native := func(p string) bool { return p == "/opt/olp/app" || p == "/opt/olp/app/osu-local-profiles-app" }
-	if got := missingFiles("/opt/olp", "linux", native); len(got) != 0 {
-		t.Errorf("complete release without Node reported %v", got)
+	complete := func(p string) bool { return p == "/opt/olp/app/osu-local-profiles-app" }
+	if got := missingApp("/opt/olp", "linux", complete); got != "" {
+		t.Errorf("complete folder reported %q", got)
 	}
 }
 
 func TestTheAppIsStartedByAbsolutePath(t *testing.T) {
-	cases := []struct {
-		goos, root string
-		native     bool
-		command    string
-		args       string
-	}{
-		{"windows", `C:\olp`, false, `C:\olp\node.exe`, `src\main.ts`},
-		{"windows", `C:\olp`, true, `C:\olp\app\osu-local-profiles-app.exe`, ""},
-		{"darwin", "/Users/p/olp", false, "/Users/p/olp/node", "src/main.ts"},
-		{"linux", "/opt/olp", true, "/opt/olp/app/osu-local-profiles-app", ""},
+	cases := []struct{ goos, root, command string }{
+		{"windows", `C:\olp`, `C:\olp\app\osu-local-profiles-app.exe`},
+		{"darwin", "/Users/p/olp", "/Users/p/olp/app/osu-local-profiles-app"},
+		{"linux", "/opt/olp", "/opt/olp/app/osu-local-profiles-app"},
 	}
 	for _, c := range cases {
-		command, args := appCommand(c.root, c.goos, c.native)
-		if command != c.command || strings.Join(args, " ") != c.args {
-			t.Errorf("%s native=%v: got %q %v", c.goos, c.native, command, args)
+		if got := appCommand(c.root, c.goos); got != c.command {
+			t.Errorf("%s: got %q", c.goos, got)
 		}
-	}
-	if !nativeRelease("/opt/olp", "linux", func(p string) bool { return p == "/opt/olp/app" }) {
-		t.Error("a folder with app/ is a release without Node")
-	}
-	if nativeRelease(`C:\olp`, "windows", func(p string) bool { return p == `C:\olp\node.exe` }) {
-		t.Error("a Node release is not one without Node")
 	}
 }
 

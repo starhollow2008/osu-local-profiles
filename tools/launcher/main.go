@@ -3,7 +3,7 @@
 // It starts the app with no console window and keeps an icon in the system tray -- the menu bar
 // on macOS -- for as long as the app runs. The icon is how the app is found and stopped; the
 // page's Quit is the other way, and starting the launcher again while the app runs opens that
-// page. It is a separate program, not part of the Node process, which loads no native modules.
+// page. It is a separate program from the app, which stays free of any tray code.
 //
 // Built by scripts/build-launcher.mjs. See docs/architecture.md, "Launcher: a tray icon".
 package main
@@ -74,12 +74,12 @@ func run() int {
 	}
 
 	root := appRoot(exe, runtime.GOOS)
-	if missing := missingFiles(root, runtime.GOOS, exists); len(missing) > 0 {
+	if missing := missingApp(root, runtime.GOOS, exists); missing != "" {
 		say("osu! local profiles cannot start", fmt.Sprintf(
 			"%s is missing from this folder.\n\n"+
 				"Nothing needs installing - the runtime ships inside this folder - so this means the "+
 				"download or the extraction did not finish, or antivirus has removed part of it.\n\n"+
-				"Download the archive again and extract all of it:\n%s", missing[0], releasesURL))
+				"Download the archive again and extract all of it:\n%s", missing, releasesURL))
 		return 1
 	}
 	releaseQuarantine(root)

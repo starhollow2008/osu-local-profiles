@@ -7,14 +7,9 @@ import { launcherFor, readmeFor, trayLauncherFor } from '../scripts/package-file
  *
  * Only the Windows package has ever been built here, so the macOS and Linux scripts are
  * otherwise unread text that would first be seen by whoever downloads them. These pin the
- * parts that would be silently broken: the names each file manager opens and each earlier
- * release runs again, the executable bit, and the line that moves to the app's own folder --
- * without which the app looks for `data/` wherever the file manager started it and appears
- * to have lost every score.
- *
- * A package's `node` is a stand-in for older installs to update through and its src/ a
- * placeholder (scripts/package.mjs), so the scripts check and run the app itself: a missing
- * app must never be covered by the stand-in being there.
+ * parts that would be silently broken: the names each file manager opens and people start,
+ * the executable bit, and the line that moves to the app's own folder -- without which the app
+ * looks for `data/` wherever the file manager started it and appears to have lost every score.
  */
 
 const unix = ['osx', 'linux'] as const;
@@ -32,12 +27,8 @@ test('each platform gets the tray launcher its file manager opens', () => {
   assert.equal(trayLauncherFor('linux').name, 'osu-local-profiles');
 });
 
-/*
- * 1.14 to 1.16 restart the app after an update by running `./<their own name>` again, from the
- * old launcher, once the new files are in. That file has to exist in the new build, or the
- * first update to it ends with nothing started.
- */
-test("the unix scripts keep the names earlier releases' launchers run again after an update", () => {
+/* The names people have learnt to start and made shortcuts to. */
+test('the unix scripts keep the names earlier releases gave them', () => {
   assert.equal(launcherFor('win'), null);
   assert.equal(script('osx').name, 'Start osu! local profiles.command');
   assert.equal(script('linux').name, 'start.sh');
@@ -62,7 +53,7 @@ test('with no desktop, start.sh runs the app in its terminal and restarts it aft
   assert.doesNotMatch(script('osx').content, /OSU_LOCAL_PROFILES_LAUNCHER=/);
 });
 
-test('the scripts check and run the app, never the stand-ins older installs update through', () => {
+test('the scripts check and run the app, never the Node runtime releases before 1.33.0 had', () => {
   for (const os of unix) assert.doesNotMatch(script(os).content, /\.\/node\b|src\/main\.ts|tools\/pp/);
 });
 
@@ -154,12 +145,10 @@ test('each README names the launcher that platform actually has', () => {
   assert.ok(!readmeFor('win').includes('.bat'));
 });
 
-test('each README names what is included, and the stand-ins as what they are', () => {
+test('each README names what is included', () => {
   for (const os of ['win', 'osx', 'linux'] as const) {
     assert.match(readmeFor(os), /Nothing needs installing\. osu!'s pp calculator is included\./);
-    assert.doesNotMatch(readmeFor(os), /Node/);
-    // Named as each system's package has them, so nobody takes them for the app.
-    assert.match(readmeFor(os), new RegExp(`^${os === 'win' ? 'node\\.exe' : 'node'}, src and scripts are only there so that versions before 1\\.33\\.0 can$`, 'm'));
+    assert.doesNotMatch(readmeFor(os), /\bnode\b/i);
   }
 });
 

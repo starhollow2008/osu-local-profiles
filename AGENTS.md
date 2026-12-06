@@ -65,8 +65,8 @@ The reasons are in `docs/architecture.md`.
 - **A release is its four zips and nothing else** (roadmap 5.69): no update parts, manifests or
   notes files beside them. Anything the app needs to know about a release goes on its page.
 - **The app never outlives its tray launcher.** It stops when the launcher closes its stdin
-  (`Instance.StopWhenLauncherCloses`). `start.sh` and the `.command` keep their names, because 1.14-1.16
-  launchers run them again after an update.
+  (`Instance.StopWhenLauncherCloses`). `start.sh` and the `.command` keep their names, which people start
+  the app by.
 - **A watcher only gets paths through `WatchablePath`** (`dotnet/App/Tracker/Watchers.cs`). A
   non-canonical path broke watching on Windows.
 - **A score's INSERT and recompute's UPDATE are generated from the row object**, with

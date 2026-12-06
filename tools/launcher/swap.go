@@ -1,10 +1,8 @@
 package main
 
-// The swap: installing a staged update over the app's own folder. scripts/apply-update.mjs does
-// this with the new release's Node runtime; a release without Node (roadmap 5.82) is swapped in
-// by its own launcher instead, started from the staged folder with --apply-update. Both keep
-// the same rules, log and messages (docs/architecture.md, "Updater: rewrites the app's own
-// folder"):
+// The swap: installing a staged update over the app's own folder. A release is swapped in by its
+// own launcher, started from the staged folder with --apply-update (roadmap 5.82), with these
+// rules (docs/architecture.md, "Updater: rewrites the app's own folder"):
 //
 //   - data/ is never touched.
 //   - Nothing is deleted until the replacement is in place: the outgoing files are moved into
@@ -123,8 +121,7 @@ func (s *swapper) swap() error {
 		return err
 	}
 	// A release never carries data/; were one to, it would still not be copied over the user's.
-	native := exists(filepath.Join(staged, nativeApp(s.goos)))
-	entries := incoming(arriving, native, s.goos)
+	entries := replaceable(arriving)
 	s.say(fmt.Sprintf("copying %d entries in", len(entries)))
 	for _, name := range entries {
 		// Copied, not moved: the staged folder is under data/update, and this process is running
@@ -146,10 +143,6 @@ func (s *swapper) swap() error {
 		s.say("could not remove the rollback copy (" + err.Error() + "); it will go on next start")
 	} else {
 		s.say("removed the rollback copy; the update is complete")
-	}
-
-	if s.opts.archive != "" {
-		_ = os.Remove(s.opts.archive)
 	}
 
 	s.relaunch()

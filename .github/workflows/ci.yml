@@ -85,7 +85,7 @@ jobs:
 
   # The package (docs/csharp-port.md, phase 7): the app published self-contained, its pp checked
   # against the full helper on every parity request, trimmed only where it answers as the
-  # untrimmed app does, the stand-ins older installs update through, and the packaged app started
+  # untrimmed app does, and the packaged app started
   # from another folder. Built on each system as release.yml builds it, and never released.
   package-native:
     strategy:

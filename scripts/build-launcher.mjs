@@ -71,8 +71,8 @@ function go(args, env) {
   return result.stdout;
 }
 
-/** Compile the launcher to `executable`, with its Windows resource as `resource` describes. */
-function compile(executable, rid, version, resource) {
+/** Compile the launcher to `executable`, its Windows resource naming it `originalFilename`. */
+function compile(executable, rid, version, originalFilename) {
   const { goos, goarch } = goTarget(rid);
   const env = { GOOS: goos, GOARCH: goarch, CGO_ENABLED: goos === 'darwin' ? '1' : '0' };
   const ldflags = `-s -w -X main.version=${version}${goos === 'windows' ? ' -H windowsgui' : ''}`;
@@ -87,10 +87,10 @@ function compile(executable, rid, version, resource) {
           '--arch', goarch,
           '--out', 'rsrc',
           '--manifest', 'gui',
-          ...(resource.icon ? ['--icon', 'icon/app.png'] : []),
+          '--icon', 'icon/app.png',
           '--product-name', 'osu! local profiles',
-          '--file-description', resource.description,
-          '--original-filename', resource.originalFilename,
+          '--file-description', 'osu! local profiles',
+          '--original-filename', originalFilename,
           // A Windows version resource wants numbers only; a development build has none.
           ...(/^\d+\.\d+\.\d+$/.test(version) ? ['--product-version', version, '--file-version', version] : []),
         ],
@@ -101,20 +101,6 @@ function compile(executable, rid, version, resource) {
   } finally {
     for (const name of resources()) fs.rmSync(path.join(launcherSource, name), { force: true });
   }
-}
-
-/**
- * The launcher again, as the `node.exe` a Windows package without Node carries for installs
- * before 1.33.0 (scripts/package.mjs). It has no icon, so it isn't mistaken for the app.
- */
-export function buildWindowsStandIn(executable, rid, version = 'dev') {
-  if (goTarget(rid).goos !== 'windows') throw new Error(`the icon-less stand-in is for Windows, not ${rid}`);
-  compile(executable, rid, version, {
-    icon: false,
-    description: 'Used by versions before 1.33.0 to update',
-    originalFilename: path.basename(executable),
-  });
-  return executable;
 }
 
 /**
@@ -129,11 +115,7 @@ export function buildLauncher(outDir, rid = defaultRid(), version = 'dev') {
   fs.rmSync(path.join(outDir, tray.name), { recursive: true, force: true });
   fs.mkdirSync(path.dirname(executable), { recursive: true });
 
-  compile(executable, rid, version, {
-    icon: true,
-    description: 'osu! local profiles',
-    originalFilename: tray.name,
-  });
+  compile(executable, rid, version, tray.name);
 
   if (goos === 'darwin') {
     const bundle = path.join(outDir, tray.name);

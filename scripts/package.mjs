@@ -8,11 +8,8 @@
  * its profiles.
  *
  * The app goes in `app/`, self-contained, with osu!'s calculators inside it, published and
- * checked by scripts/build-pp-helper.mjs. Beside it go stand-ins for installs too old to know a
- * release without Node (docs/csharp-port.md, phases 6 and 7), whose updater still looks for
- * Node's files and runs `node scripts/apply-update.mjs` from the download: a copy of the tray
- * launcher under the runtime's name, which swaps when asked that way, a placeholder `src/`, and
- * a placeholder script. The swap leaves all three out of the install.
+ * checked by scripts/build-pp-helper.mjs. Beside it go the page, the tray launcher, and on macOS
+ * and Linux the script that starts it.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -20,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildCheckedApp, defaultRid } from './build-pp-helper.mjs';
 import { launcherFor, readmeFor } from './package-files.mjs';
-import { buildLauncher, buildWindowsStandIn } from './build-launcher.mjs';
+import { buildLauncher } from './build-launcher.mjs';
 import { notesJson, tagDates } from './release-notes.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -170,35 +167,6 @@ if (launcher !== null) {
 fs.writeFileSync(path.join(out, 'README.txt'), readmeFor(hostOs));
 
 /*
- * The stand-ins, for installs whose updater predates a release without Node (phase 6 of
- * docs/csharp-port.md). Every one of them checks the download for package.json, src/, web/
- * and the runtime, then runs `<download>/node scripts/apply-update.mjs --install ...`. That
- * runtime is this launcher under Node's name, which does the swap when asked that way, and the
- * swap copies none of the three into the install.
- */
-const nodeBinary = hostOs === 'win' ? 'node.exe' : 'node';
-const standIn = path.join(out, nodeBinary);
-// On Windows, built again without the app's icon, so the folder shows only one program to open.
-if (hostOs === 'win') buildWindowsStandIn(standIn, target, pkg.version);
-else fs.copyFileSync(trayExecutable, standIn);
-fs.chmodSync(standIn, 0o755);
-if (hostOs === 'osx') {
-  // Out of its bundle, the copy is signed on its own: Apple silicon runs nothing unsigned.
-  const signed = spawnSync('codesign', ['--force', '--sign', '-', standIn], { encoding: 'utf8' });
-  if (signed.status !== 0) throw new Error(`signing the stand-in runtime failed: ${signed.stderr ?? signed.error}`);
-}
-fs.mkdirSync(path.join(out, 'src'), { recursive: true });
-fs.writeFileSync(
-  path.join(out, 'src', 'README.txt'),
-  'This release runs app/osu-local-profiles-app. This folder is here so that older versions can\nupdate to it, and is removed when they do.\n',
-);
-fs.mkdirSync(path.join(out, 'scripts'), { recursive: true });
-fs.writeFileSync(
-  path.join(out, 'scripts', 'apply-update.mjs'),
-  `// Never run. Older versions start "${nodeBinary} scripts/apply-update.mjs" from a download to install\n// it, and the ${nodeBinary} here is the tray launcher, which installs this release when asked that way.\n`,
-);
-
-/*
  * The licence and the notices travel with every build. A build is this program conveyed as
  * object code, which AGPL-3.0 (section 6) says must come with the licence; the notices credit
  * osu-web's artwork in web/osu-web/ and everything else a build bundles.
@@ -253,13 +221,6 @@ if (launcherVersion.stdout?.trim() !== pkg.version) {
   );
 }
 console.log(`    the tray launcher runs, and is ${pkg.version}`);
-
-// The stand-in is that same launcher, which an older install will ask to do its update.
-const standInVersion = spawnSync(standIn, ['--version'], { encoding: 'utf8', timeout: 30_000 });
-if (standInVersion.stdout?.trim() !== pkg.version) {
-  throw new Error(`the stand-in ${nodeBinary} is not this release's launcher: ${standInVersion.stdout ?? ''}${standInVersion.stderr ?? standInVersion.error ?? ''}`);
-}
-console.log(`    the stand-in ${nodeBinary} is the launcher, which can install this release for older versions`);
 
 // The check created a config and an empty database. Ship a clean folder: the first real
 // run should build `data/` itself, so the user starts genuinely fresh.
