@@ -709,6 +709,8 @@ internal sealed partial class BeatmapResolver
         var osuPath = cached is not null && cached["osu_path"] is string p ? p : LocalFile(md5);
         if (cached is not null && (cached["osu_path"] is not null || osuPath is null))
         {
+            // Cached before key counts were read.
+            if (cached["mania_keys"] is null && cached.Str("osu_path") is { } path) Calc.ManiaKeys.Fill(db, md5, path);
             return new ResolvedBeatmap(md5, cached.Str("osu_path"), cached["beatmap_id"], cached["beatmapset_id"], cached["status"],
                 cached.Str("artist"), cached.Str("title"), cached.Str("artist_unicode"), cached.Str("title_unicode"), cached.Str("version"), cached.Str("creator"));
         }
@@ -742,6 +744,7 @@ internal sealed partial class BeatmapResolver
              version, creator, status, osu_path, cached_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, md5, beatmapId, beatmapsetId, artist, title, artistUnicode, titleUnicode, version, creator, status, osuPath, Js.Now());
+        if (!string.IsNullOrEmpty(osuPath)) Calc.ManiaKeys.Fill(db, md5, osuPath);
 
         return new ResolvedBeatmap(md5, osuPath, beatmapId, beatmapsetId, status, artist, title, artistUnicode, titleUnicode, version, creator);
     });

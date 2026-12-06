@@ -88,6 +88,14 @@ internal static class Startup
         {
             /* best effort, as the Node app's */
         }
+        try
+        {
+            Calc.ManiaKeys.Backfill(db);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            /* best effort: a name without its [4K] until the next start */
+        }
 
         BackfillResult? caught = null;
         try

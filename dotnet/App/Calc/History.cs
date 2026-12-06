@@ -116,7 +116,7 @@ internal static class History
         var rows = db.Rows($"""
             SELECT s.played_at, {Eligibility.PpColumn(e)} AS pp, {Eligibility.ScoreColumn(e)} AS total_score, s.beatmap_md5,
                    {Eligibility.CountsSql(e)} AS counts,
-                   {Metadata.NameColumns}, b.version
+                   {Metadata.NameColumns}, {Metadata.VersionColumn("s.mode", converted: false)} AS version
               FROM scores s
               LEFT JOIN beatmaps b ON b.md5 = s.beatmap_md5
              WHERE s.profile_id = ? AND s.mode = ? AND {Eligibility.VisibleSql()}
@@ -216,7 +216,7 @@ internal static class History
         // Only the linked account's events are ever kept, so it is whose they are.
         var settings = SettingsStore.Get(db, profileId);
         return [.. db.Rows($"""
-            SELECT r.rank, r.grade, r.achieved_at, s.beatmap_id, {Metadata.NameColumns}, b.version
+            SELECT r.rank, r.grade, r.achieved_at, s.beatmap_id, {Metadata.NameColumns}, {Metadata.VersionColumn("s.mode", converted: false)} AS version
               FROM rank_events r
               JOIN scores s ON s.profile_id = r.profile_id AND s.dedupe_key = r.dedupe_key
               LEFT JOIN beatmaps b ON b.md5 = s.beatmap_md5

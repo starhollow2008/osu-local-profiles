@@ -230,7 +230,7 @@ internal static partial class Scores
     {
         var scores = db.Rows($"""
             SELECT s.id, s.mode, s.mods_label, s.client, s.accuracy, s.grade, s.pp, s.played_at, s.hidden_at,
-                   {Metadata.NameColumns}, b.version
+                   {Metadata.NameColumns}, {Metadata.VersionColumn("s.mode")} AS version
               FROM scores s
               LEFT JOIN beatmaps b ON b.md5 = s.beatmap_md5
              WHERE s.profile_id = ? AND s.hidden_at IS NOT NULL
@@ -256,12 +256,12 @@ internal static partial class Scores
                 ["hiddenAt"] = r["hidden_at"],
             };
         });
-        var incomplete = db.Rows("""
+        var incomplete = db.Rows($"""
             SELECT GROUP_CONCAT(s.id) AS ids, COUNT(*) AS attempts, MIN(s.mode) AS mode,
                    MAX(s.played_at) AS played_at, s.hidden_at, s.unsubmitted,
                    MAX(s.beatmap_name) AS beatmap_name, MAX(b.artist) AS artist, MAX(b.title) AS title,
                    MAX(b.artist_unicode) AS artist_unicode, MAX(b.title_unicode) AS title_unicode,
-                   MAX(b.version) AS version
+                   MAX({Metadata.VersionColumn("s.mode")}) AS version
               FROM incomplete_plays s
               LEFT JOIN beatmaps b ON b.md5 = s.beatmap_md5
              WHERE s.profile_id = ? AND s.hidden_at IS NOT NULL

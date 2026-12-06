@@ -161,7 +161,7 @@ internal static partial class Stats
                 (s.replay_path IS NOT NULL AND s.client <> 'mcosu' AND s.origin IS NULL) AS has_replay,
                 s.mode, s.origin, s.imported_at IS NOT NULL AS imported, s.online_score_id, s.legacy_score_id,
                 s.statistics_json, s.count300, s.count100, s.count50, s.count_geki, s.count_katu, s.count_miss,
-                b.beatmapset_id, {Metadata.NameColumns}, b.version, b.creator
+                b.beatmapset_id, {Metadata.NameColumns}, {Metadata.VersionColumn("s.mode")} AS version, b.creator
         """;
 
     /// <summary><c>JSON.parse(...).filter((m) =&gt; m?.acronym)</c>, or none when it is not a list.</summary>
@@ -358,7 +358,7 @@ internal static partial class Stats
 
         var abandoned = db.Rows($"""
             SELECT s.id, s.beatmap_md5, s.beatmap_id, s.beatmap_name, s.played_at, s.unsubmitted,
-                   b.beatmapset_id, {Metadata.NameColumns}, b.version, b.creator
+                   b.beatmapset_id, {Metadata.NameColumns}, {Metadata.VersionColumn("s.mode")} AS version, b.creator
               FROM incomplete_plays s
               LEFT JOIN beatmaps b ON b.md5 = s.beatmap_md5
              WHERE s.profile_id = ? AND s.mode = ? AND {Eligibility.IncompleteSql(e)}
@@ -444,7 +444,7 @@ internal static partial class Stats
         [.. db.Rows($"""
             SELECT p.beatmap_md5, MAX(p.beatmap_id) AS beatmap_id,
                    COUNT(*) AS count, MAX(p.played_at) AS last_played,
-                   b.beatmapset_id, {Metadata.NameColumns}, b.version, b.creator
+                   b.beatmapset_id, {Metadata.NameColumns}, {Metadata.VersionColumn(Js.NumberToString(mode), converted: false)} AS version, b.creator
               FROM (SELECT s.beatmap_md5, s.beatmap_id, s.played_at
                       FROM scores s
                      WHERE s.profile_id = ? AND s.mode = ? AND {Eligibility.VisibleSql()}

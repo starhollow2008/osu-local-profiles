@@ -13,6 +13,20 @@ internal static class Metadata
     /// <summary>The beatmap columns a query needs to name what was played, aliased <c>b</c>.</summary>
     public const string NameColumns = "b.artist, b.title, b.artist_unicode, b.title_unicode";
 
+    /// <summary>
+    /// The difficulty's name as osu-web shows it, from <c>b</c>, for a play in <paramref name="mode"/>
+    /// (SQL): in osu!mania, <c>[4K] </c> in front of it, unless the name already says <c>4K</c> or
+    /// <c>4k</c> (<c>Beatmap::getVersion</c>, <see cref="ManiaKeys"/>). A score's beatmap is
+    /// converted to its mode, so any beatmap gets it; a list of beatmaps, such as Most Played or an
+    /// activity event, shows each in its own mode, which <paramref name="converted"/> false keeps to
+    /// mania maps.
+    /// </summary>
+    public static string VersionColumn(string mode, bool converted = true) => $"""
+        CASE WHEN {mode} = 3 {(converted ? "" : "AND b.playmode = 3 ")}AND b.mania_keys > 0
+                  AND instr(b.version, b.mania_keys || 'k') = 0 AND instr(b.version, b.mania_keys || 'K') = 0
+             THEN '[' || b.mania_keys || 'K] ' || b.version ELSE b.version END
+        """;
+
     /// <summary>Text that says something: a non-empty string, else null.</summary>
     private static string? TextOf(object? value) => value is string s && s.Length > 0 ? s : null;
 

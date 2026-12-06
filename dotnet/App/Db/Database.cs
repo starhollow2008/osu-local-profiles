@@ -347,6 +347,10 @@ internal sealed partial class Database : IDisposable
         ("scores", "origin", "TEXT"),
         // Added with reordering profiles. NULL until the player moves one (Profiles.Move).
         ("profiles", "position", "INTEGER"),
+        // Added with the [4K] before a mania difficulty's name. NULL until the .osu is read: as a
+        // beatmap is cached, or at startup for one played in mania (Calc/ManiaKeys.cs).
+        ("beatmaps", "playmode", "INTEGER"),
+        ("beatmaps", "mania_keys", "INTEGER"),
     ];
 
     /// <summary>Tables earlier versions created and nothing reads (see RETIRED_TABLES).</summary>

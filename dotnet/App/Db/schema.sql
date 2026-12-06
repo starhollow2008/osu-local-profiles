@@ -159,7 +159,12 @@ CREATE TABLE IF NOT EXISTS beatmaps (
   -- The .osu file's Tags and Source lines, for the filter's beatmap rules (roadmap 5.74), read
   -- once on first need: NULL means never looked up, '' means the file has none (or is gone).
   tags          TEXT,
-  source        TEXT
+  source        TEXT,
+  -- The .osu file's own mode, and its key count when played in osu!mania, for the [4K] before a
+  -- mania difficulty's name (Calc/ManiaKeys.cs). NULL keys means never read; 0 means the file
+  -- could not be read, or is a taiko or catch map, which has none.
+  playmode      INTEGER,
+  mania_keys    INTEGER
 );
 
 -- MD5 -> path index of local .osu files. lazer stores files by SHA-256, so this is the
