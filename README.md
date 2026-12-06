@@ -13,7 +13,10 @@
 
 App that tracks local, offline osu! profiles in a browser page, made to look like an official osu! profile. 
 
-Inspired by [Sheppsu's project](https://github.com/Sheppsu/osu-score-tracker) and [Kariyu's video](https://youtu.be/5wVU4kYC3So).
+<p align="center">
+  <img src="docs/images/profile.png" alt="Profile page" width="49%">
+  <img src="docs/images/scores.png" alt="Scores" width="49%">
+</p>
 
 [Preview profile](https://jonathant09.github.io/osu-local-profiles/) | [r/osugame post](https://www.reddit.com/r/osugame/comments/1wphvn7/osu_local_profiles_app_stable_lazer_4_gamemodes/)
 
@@ -43,11 +46,7 @@ Inspired by [Sheppsu's project](https://github.com/Sheppsu/osu-score-tracker) an
 - **pp:** [osu! 2026.916.0](https://github.com/ppy/osu/releases/tag/2026.916.0), July 2026 pp rework
 - **Global rank estimate:** [December 2026](https://data.ppy.sh/)
 
-## Screenshots
-
-![Profile page](docs/images/profile.png)
-
-![Scores](docs/images/scores.png)
+Inspired by [Sheppsu's project](https://github.com/Sheppsu/osu-score-tracker) and [Kariyu's video](https://youtu.be/5wVU4kYC3So).
 
 ## Installation
 
