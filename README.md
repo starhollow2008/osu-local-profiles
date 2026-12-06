@@ -11,7 +11,7 @@
 [![pp version](https://img.shields.io/badge/pp%20version-July%202026-ff66ab)](https://github.com/ppy/osu/releases)
 [![Last updated](https://img.shields.io/github/release-date/jonathant09/osu-local-profiles?label=last%20updated)](https://github.com/jonathant09/osu-local-profiles/releases/latest)
 
-App that tracks local, offline osu! profiles in a browser page, made to look like an official osu! profile. 
+App that automatically tracks scores in a local, offline browser page, resembling an official osu! profile. 
 
 <p align="center">
   <img src="docs/images/profile.png" alt="Profile page" width="49%">
