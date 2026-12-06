@@ -1023,6 +1023,18 @@ check(
   })()`),
   true,
 );
+check(
+  'the quit menu is sized to its items, not the Options menu, and no narrower than the pill',
+  await evaluate(`(() => {
+    const button = document.getElementById('quitBtn');
+    button.click();
+    const menu = document.getElementById('quitMenu').getBoundingClientRect().width;
+    const pill = button.getBoundingClientRect().width;
+    document.body.click();
+    return menu >= pill - 0.5 && menu < 220;
+  })()`),
+  true,
+);
 check('the not-running notice is hidden while the app runs', await shown('stoppedNotice'), 'none');
 
 console.log('\nopen in browser on start');

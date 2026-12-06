@@ -462,13 +462,17 @@
   margin-left: -2px;
 }
 
-/* Restart and Quit, under the pill: the Options menu's look, sized to its two items. */
+/*
+ * Restart and Quit, under the pill: the Options menu's look, sized to its two items and never
+ * narrower than the pill. Two classes, or `.menu`'s min-width further down wins.
+ */
 .quit-wrap {
   position: relative;
 }
 
-.quit-menu {
-  min-width: 150px;
+.menu.quit-menu {
+  min-width: 100%;
+  width: max-content;
 }
 
 /* The app has stopped, or cannot be reached. Pinned to the top, over everything. */
