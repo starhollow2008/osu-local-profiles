@@ -2200,7 +2200,6 @@ html.sticky-section-tabs {
   --cover-fade: var(--hsl-b3);
   --cover-alpha: var(--cover-dim, 0.6);
   isolation: isolate;
-  overflow: hidden;
 }
 
 /* Hovered, a little more of the art shows, and the row lightens as any other does. */
@@ -2216,16 +2215,22 @@ html.sticky-section-tabs {
   pointer-events: none;
 }
 
+/*
+ * The art is clipped back to the row here, not by the row's overflow, which would also hide the
+ * menu button sitting just outside the row on a wide page. A clip-path applies after the blur.
+ */
 .play-detail--cover::before {
   z-index: -2;
   inset: calc(var(--cover-blur, 0px) * -2);
   background: var(--cover) center / cover;
   filter: blur(var(--cover-blur, 0px));
+  clip-path: inset(calc(var(--cover-blur, 0px) * 2) round var(--border-radius));
 }
 
 .play-detail--cover::after {
   z-index: -1;
   inset: 0;
+  border-radius: var(--border-radius);
   background: linear-gradient(
     to right,
     hsla(var(--hsl-b6), var(--cover-alpha)) 25%,
