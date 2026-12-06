@@ -76,29 +76,14 @@ npm run check:port                # runs the C# tests
 Open <http://localhost:7272>. 
 Go is only needed to build the tray launcher. Node.js 24 runs the packaging scripts and the tests of the page, the packaging and the launcher.
 
-## Warnings for osu!stable
+## Warnings for other clients
 
-- **Unranked maps will always count for pp** if lazer isn't installed, since stable doesn't record ranked status
-- Scores are only tracked once you exit the results screen
-- Incomplete plays (fail, quit, retry) are not tracked
-
-## Warnings for McOsu
-
-- McOsu-only mods (Nightmare and experimental mods) show as one **MC** mod
-- Incomplete plays (fail, quit, retry) are not tracked
-- pp may differ between McOsu and this app
-
-## Warnings for neki
-
-- **Unranked maps will always count for pp** if lazer isn't installed, as on stable
-- neki's extra mods count as lazer's mods (unranked)
-- Quits and fails count as **Not submitted**
-
-## Warnings for neomod
-
-- Only passed plays are tracked
-- neomod-only experimental mods show as one **NEO** mod
-- pp may differ between neomod and this app
+| Client     | Warnings |
+| ---------- | -------- |
+| osu!stable | • **Unranked maps always count for pp** if lazer isn't installed, since stable doesn't record ranked status<br>• Scores are only tracked once you exit the results screen<br>• Incomplete plays (fail, quit, retry) are not tracked |
+| McOsu      | • McOsu-only mods (Nightmare and experimental mods) show as one **MC** mod<br>• Incomplete plays (fail, quit, retry) are not tracked<br>• pp may differ between McOsu and this app |
+| neki       | • **Unranked maps always count for pp** if lazer isn't installed, as on stable<br>• neki's extra mods count as lazer's mods (unranked)<br>• Quits and fails count as **Not submitted** |
+| neomod     | • Only passed plays are tracked<br>• neomod-only experimental mods show as one **NEO** mod<br>• pp may differ between neomod and this app |
 
 ## Technologies Used
 
