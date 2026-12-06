@@ -31,16 +31,43 @@ export function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-let toastTimer = null;
+const TOAST_MS = 4000;
+const MOST_TOASTS = 4;
+const toastTimers = new WeakMap();
 
-/** A line in the page's `#toast`, gone after four seconds. */
+/** Fades a toast out, then takes it away. */
+function dismissToast(line) {
+  clearTimeout(toastTimers.get(line));
+  line.classList.remove('show');
+  line.dataset.leaving = '1';
+  setTimeout(() => line.remove(), 250);
+}
+
+/**
+ * A line in the page's `#toast`, gone after four seconds. Lines said close together stack, the
+ * newest at the bottom, so a medal announced after a score doesn't replace it. The same line
+ * again starts its four seconds over.
+ */
 export function toast(msg) {
-  const t = document.getElementById('toast');
-  if (!t) return;
-  t.textContent = msg;
-  t.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 4000);
+  const list = document.getElementById('toast');
+  if (!list) return;
+  const showing = () => [...list.children].filter((el) => !el.dataset.leaving);
+  let line = showing().find((el) => el.textContent === msg);
+  if (line) {
+    list.append(line);
+  } else {
+    line = document.createElement('div');
+    line.className = 'toast';
+    line.textContent = msg;
+    list.append(line);
+    // Laid out before it is shown, so it slides in.
+    void line.offsetWidth;
+    line.classList.add('show');
+  }
+  clearTimeout(toastTimers.get(line));
+  const current = line;
+  toastTimers.set(line, setTimeout(() => dismissToast(current), TOAST_MS));
+  for (const old of showing().slice(0, -MOST_TOASTS)) dismissToast(old);
 }
 
 /** A dialog's status line: the message, in the error colour when it is one. */
