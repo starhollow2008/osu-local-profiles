@@ -1360,6 +1360,37 @@ which no terminal or tray icon could stop.
 - **A restore marks the app as running now** (`markRunning`). Otherwise the restored `kv.lastRunAt`
   is the backup's, and `importPlaysWhileClosed` would import everything since as a gap.
 
+## GitHub Pages and Google Drive
+
+`dotnet/App/Cloud/`, both off until the player connects them, and both theirs: their GitHub account,
+their Drive. The app's own registrations (`CloudClients`) are public by design and ship in every
+copy: GitHub's OAuth app (jonathant09, device flow, no secret, tokens that don't expire, since
+refreshing would need a secret) and Google's "Desktop app" client in the `osu-local-profiles` Cloud
+project, whose secret Google doesn't treat as one. Each sign-in is kept in `data/github.json` or
+`data/google.json`, which `Backup.IsProfileFile` never takes. The privacy policy Google's consent
+screen links to is `privacy.html` on the `gh-pages` branch.
+
+**GitHub Pages** (`GitHubPages`) asks for `public_repo` through the device flow and publishes to one
+repository, `osu-profile`. A repository of that name the app didn't make (no `Marker` in its
+description) is never written to. The page goes on a `gh-pages` branch, made from the default one,
+because that turns Pages on by itself: GitHub's Pages API wants the `repo` scope, private
+repositories and all, so the app only asks it as well and takes no for an answer. `index.html` is the Save as a web page copy: from the page for
+Publish, and for auto-update (a minute after the last new score, `PagesAutoUpdate`) built by the page
+itself in the headless browser Share's image uses (`Screenshot.ShareCopy`, `window.buildShareCopy`
+under `?export=1`), so it needs no tab open. One publish at a time.
+
+**Google Drive** (`GoogleDrive`) signs in with PKCE, Google sending the browser back to
+`/api/cloud/google/callback` on the address the page uses (`LoopbackHost`), with a one-time state.
+The scope is `drive.file`: the app sees only the files it made, so pruning to `Keep` can't touch
+anything else, and Google needs no verification for it. A backup is `Backup.Create`'s zip, uploaded
+resumably into its own folder (made again if deleted). It runs at a deliberate quit once a day is up
+(`DueAtQuit`), after the tracker has stopped and before the server does. The tray's Quit is followed
+by the launcher's kill 15 seconds later, so that one gets 12 seconds and a quit from the page 2
+minutes; one that doesn't finish is `Unfinished` and runs a minute into the next start.
+
+Every `/api/cloud` change refuses any `Origin` but the app's own page (`IsOwnPage`), or a website
+open in the browser could publish or disconnect.
+
 ## Reset
 
 `dotnet/App/AppReset.cs` (issue #48): Settings -> System -> Reset settings, profiles, beatmap index,

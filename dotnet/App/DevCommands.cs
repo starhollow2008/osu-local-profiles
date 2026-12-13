@@ -179,8 +179,16 @@ internal static class DevCommands
                 return IngestAll(args[1], args[2], args[3], judged: args[4] == "judged").GetAwaiter().GetResult();
             case "stable-memory" when args.Length is 1 or 2:
                 return StableMemory(args.Length == 2 ? double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : 30);
+            case "share-copy" when args.Length == 3:
+            {
+                // What GitHub Pages' auto-update publishes, built from a running app's page (Screenshot.ShareCopy).
+                var html = Http.Screenshot.ShareCopy(args[1]).GetAwaiter().GetResult();
+                File.WriteAllText(args[2], html);
+                Console.WriteLine(JsonText.Stringify(new { bytes = html.Length }));
+                return 0;
+            }
             default:
-                Console.Error.WriteLine("usage: --dev pp-helper | pp-requests <list> | parse-replays <list> | discover <data folder> [force] | mcosu <list> <folder> | mcosu-replays <list> | release-notes <file> | release-page <file> <version> [<published>] | index-beatmaps <db> <roots.json> | resolve <db> <installs.json> <md5 list> | backfill <db> <installs.json> | ingest <db> <installs.json> <list> plain|judged | stable-memory [seconds]");
+                Console.Error.WriteLine("usage: --dev pp-helper | pp-requests <list> | parse-replays <list> | discover <data folder> [force] | mcosu <list> <folder> | mcosu-replays <list> | release-notes <file> | release-page <file> <version> [<published>] | index-beatmaps <db> <roots.json> | resolve <db> <installs.json> <md5 list> | backfill <db> <installs.json> | ingest <db> <installs.json> <list> plain|judged | stable-memory [seconds] | share-copy <page url> <out.html>");
                 return 2;
         }
     }

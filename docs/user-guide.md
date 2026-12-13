@@ -782,8 +782,16 @@ restoring are in **Options -> Settings -> System**.
   tabs, View Details, medals, charts and previews all respond. It opens anywhere with no app. Nothing
   in it can change the profile, and it holds nothing about your computer.
 - **Save as an image** makes a full-page PNG with the Chrome or Edge already on your machine.
+- **Host on GitHub Pages** puts that web page on a free website of your own (see
+  [Putting it online](#putting-it-online)).
 - **Back up everything** downloads `osu-local-profiles-backup-<date>.zip`: every profile, with its
   scores, pictures and me! images, laid out like the `data` folder.
+- **Back up to Google Drive** uploads the same zip to your own Google Drive, into a folder called
+  **osu! local profiles backups**, when you quit the app and no backup was made in the last day.
+  It keeps the newest 3 and deletes older ones; **Back up now** makes one whenever you like. A
+  backup the app was stopped before finishing (the tray's Quit waits about 12 seconds) is made a
+  minute after the next start. To restore one, download it from Drive and use **Restore from
+  backup**. The app can only see the files it made in your Drive, nothing else there.
 - **Restore from backup** takes that zip (or a `.db` from before 1.22.0), says which profiles it holds,
   and asks before doing anything. The app restarts to swap it in. The profiles it replaces are moved
   to `data/before-restore-<date and time>/`. Plays set between the backup and now aren't imported;
@@ -815,14 +823,22 @@ them), but these exports outlive the app.
 
 ### Putting it online
 
-A saved page is one file, so any static host can serve it. With **GitHub Pages**:
+**Host on GitHub Pages** does it for you, free, on your own GitHub account:
 
-1. Add the saved file to a public repository as `index.html`.
-2. In the repository's **Settings -> Pages**, choose **Deploy from a branch**, pick the branch and
-   `/ (root)`, and save.
-3. A minute later it's at `https://<your-name>.github.io/<repository>/`.
+1. **Connect** opens github.com and shows a code. Enter it there and approve. The app never sees
+   your password, and asks only to make and update public repositories.
+2. **Publish** makes a public repository called `osu-profile` and saves the page into it as
+   `index.html`, on a `gh-pages` branch, which turns on Pages. A minute later it's at
+   `https://<your-name>.github.io/osu-profile/`, shown under the button.
+3. **Update** publishes it again. **Update after each new score** does that for you a minute after
+   your last new score, while the app is running; it builds the page with the Chrome or Edge on your
+   machine, as **Save as an image** does.
 
-To update it, save a new copy and replace `index.html`.
+If you already have a repository called `osu-profile` that the app didn't make, it's left alone
+and the app says so. **Disconnect** forgets the sign-in; the repository and the page stay. To
+withdraw the app's access completely, revoke it at github.com/settings/applications.
+
+A saved page is one file, so any other static host can serve it too.
 
 ### The live page is never shared
 
@@ -861,7 +877,8 @@ even after you reconnect, which is why the app reads local files.
 | `a.ppy.sh` | a linked account's avatar, when you import it | it says so |
 | `b.ppy.sh` | a favourite's audio preview, when you press play | no preview |
 | `osu.ppy.sh` | Look up, imports, score links, a new favourite's details, downloading a beatmap a score needs, and, with your own account linked, where your plays placed (at launch and after a play) | it says so, or Recent waits for the next try |
-| GitHub | the update check, patch notes and the update download | no update notice |
+| GitHub | the update check, patch notes and the update download; with **Host on GitHub Pages** connected, publishing your page | no update notice; the page isn't published and it says why |
+| Google | with **Back up to Google Drive** connected, signing in and uploading backups | no backup, and it says why |
 | `data.ppy.sh` | the rank curves, only when `npm run rank:refresh` is run by hand | the included curves keep working |
 
 **Every request the app makes to osu! waits its turn, one a second at most**, which is what osu!

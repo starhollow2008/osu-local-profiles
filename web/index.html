@@ -1391,6 +1391,24 @@
             <button type="button" id="shareHtml" class="primary" data-i18n="shareHtml">Save&hellip;</button>
           </div>
 
+          <!-- This page as a website on the player's own GitHub account: dotnet/App/Cloud/GitHubPages.cs. -->
+          <div class="share-option">
+            <div class="share-option__detail">
+              <b data-i18n="cloud.pages">Host on GitHub Pages</b>
+              <div class="setting__hint" data-i18n="cloud.pagesHint">A free website for this page, on your GitHub account.</div>
+              <div class="setting__hint cloud-status" id="pagesStatus" hidden></div>
+              <label class="cloud-auto" id="pagesAutoRow" hidden>
+                <input type="checkbox" id="pagesAuto">
+                <span data-i18n="cloud.pagesAuto">Update after each new score</span>
+              </label>
+            </div>
+            <div class="share-option__buttons">
+              <button type="button" id="pagesConnect" data-i18n="cloud.connect">Connect</button>
+              <button type="button" id="pagesPublish" class="primary" data-i18n="cloud.publish" hidden>Publish</button>
+              <button type="button" id="pagesDisconnect" data-i18n="cloud.disconnect" hidden>Disconnect</button>
+            </div>
+          </div>
+
           <div class="share-option">
             <div class="share-option__detail">
               <b data-i18n="shareModal.saveAsAnImage">Save as an image</b>
@@ -1477,6 +1495,20 @@
               </div>
             </div>
             <button type="button" id="shareBackup" data-i18n="shareBackup">Download</button>
+          </div>
+
+          <!-- The same backup, to the player's own Google Drive: dotnet/App/Cloud/GoogleDrive.cs. -->
+          <div class="share-option" id="driveOption">
+            <div class="share-option__detail">
+              <b data-i18n="cloud.drive">Back up to Google Drive</b>
+              <div class="setting__hint" data-i18n="cloud.driveHint">Backs up when you quit the app, at most once a day. Keeps the last 3.</div>
+              <div class="setting__hint cloud-status" id="driveStatus" hidden></div>
+            </div>
+            <div class="share-option__buttons">
+              <button type="button" id="driveConnect" data-i18n="cloud.connect">Connect</button>
+              <button type="button" id="driveBackUp" data-i18n="cloud.backUpNow" hidden>Back up now</button>
+              <button type="button" id="driveDisconnect" data-i18n="cloud.disconnect" hidden>Disconnect</button>
+            </div>
           </div>
 
           <div class="share-option">

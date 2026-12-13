@@ -75,6 +75,12 @@ internal sealed class ServerOptions
     /// <summary>The update check and the update itself; null where nothing checks (the tests).</summary>
     public Update.Updater? Updater { get; init; }
 
+    /// <summary>The profile on GitHub Pages; null where nothing publishes (the tests).</summary>
+    public Cloud.GitHubPages? GitHub { get; init; }
+
+    /// <summary>Backups to Google Drive; null where nothing backs up (the tests).</summary>
+    public Cloud.GoogleDrive? Drive { get; init; }
+
     /// <summary>
     /// Exit with this code once an update is handed to its swapper, which waits for this process to
     /// end. Null where nothing may stop the process (the tests).
@@ -788,6 +794,8 @@ internal static partial class Server
         }
 
         if (pathname is "/api/restore" or "/api/restore/apply" && await Restore(context, opts, pathname)) return;
+
+        if (await CloudRoute(context, opts, pathname, method)) return;
 
         if (pathname == "/api/reset" && method == "POST")
         {

@@ -3088,6 +3088,32 @@ html.sticky-section-tabs {
   gap: 8px;
 }
 
+/* GitHub Pages and Google Drive: who is connected, and how the last publish or backup went. */
+.cloud-status {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.cloud-status--error {
+  color: hsl(var(--hsl-red-1));
+}
+
+.cloud-code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 1.15em;
+  letter-spacing: 0.08em;
+  color: hsl(var(--hsl-c1));
+  user-select: all;
+}
+
+.cloud-auto {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  cursor: pointer;
+}
+
 .share-option button {
   flex: none;
   padding: 8px 16px;

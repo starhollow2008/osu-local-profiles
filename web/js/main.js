@@ -2149,6 +2149,8 @@ $('quitRestart').onclick = async () => {
 function applyExportMode() {
   if (new URLSearchParams(location.search).get('export') !== '1') return;
   document.body.classList.add('export-mode');
+  // GitHub Pages' auto-update builds the page's copy here, in a browser no one sees (Screenshot.ShareCopy).
+  window.buildShareCopy = () => buildInteractiveHtml();
 }
 
 /** Hand the browser a file to save, without going near the server. */
@@ -2164,6 +2166,7 @@ function renderSharePage() {
   $('shareScreenshotNote').textContent = sharing.canScreenshot
     ? t('share.canRender')
     : t('share.needsBrowser');
+  void loadCloud();
 }
 
 /** Asked for each time rather than kept in /api/state, which the saved web page is built from. */
@@ -2204,6 +2207,152 @@ $('shareScreenshot').onclick = async () => {
     $('shareScreenshot').disabled = false;
   }
 };
+
+/* ------------------------------------------------- GitHub Pages and Google Drive */
+
+/*
+ * Settings: this page on the player's own GitHub Pages (Share & export), and backups to their own
+ * Google Drive (System -> Back up), both in dotnet/App/Cloud/. While a sign-in, a publish or a backup is under way, the state
+ * is asked for again every few seconds.
+ */
+let cloud = null;
+let cloudPoll = 0;
+/** Google's sign-in result, carried back on the address as ?drive=: shown once. */
+let driveResult = null;
+
+async function cloudPost(path, body) {
+  const r = await fetch(`/api/cloud/${path}`, { method: 'POST', body });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error ?? r.statusText);
+  return data;
+}
+
+async function loadCloud() {
+  clearTimeout(cloudPoll);
+  try {
+    const r = await fetch('/api/cloud');
+    if (!r.ok) return;
+    cloud = await r.json();
+  } catch {
+    return;
+  }
+  renderCloud();
+  const busy = cloud.github.signIn || cloud.github.publishing || cloud.google.backingUp;
+  if (busy && !$('settingsModal').hidden && ['share', 'system'].includes(settingsPage)) cloudPoll = setTimeout(loadCloud, 3000);
+}
+
+const cloudLink = (url) => {
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.textContent = url.replace(/^https:\/\//, '').replace(/\/$/, '');
+  return a;
+};
+
+const cloudError = (message) => {
+  const line = document.createElement('div');
+  line.className = 'cloud-status--error';
+  line.textContent = message;
+  return line;
+};
+
+function cloudStatus(id, parts) {
+  const el = $(id);
+  el.replaceChildren(...parts.map((p) => (typeof p === 'string' ? document.createTextNode(p) : p)));
+  el.hidden = parts.length === 0;
+}
+
+function renderCloud() {
+  if (!cloud) return;
+  const gh = cloud.github;
+  const pages = [];
+  if (gh.signIn) {
+    const code = document.createElement('span');
+    code.className = 'cloud-code';
+    code.textContent = gh.signIn.userCode;
+    pages.push(t('cloud.enterCode'), ' ', code, ' ', cloudLink(gh.signIn.verificationUri));
+  } else if (gh.connected) {
+    pages.push(t('cloud.connectedAs', { name: gh.login }));
+    if (gh.publishing) pages.push(' ', t('cloud.publishing'));
+    else if (gh.pageUrl) pages.push(' ', t('cloud.published', { when: timeAgo(gh.publishedAt) }), ' ', cloudLink(gh.pageUrl));
+  }
+  if (gh.error) pages.push(cloudError(gh.error));
+  cloudStatus('pagesStatus', pages);
+  $('pagesConnect').hidden = gh.connected;
+  $('pagesConnect').disabled = Boolean(gh.signIn);
+  $('pagesPublish').hidden = !gh.connected;
+  $('pagesPublish').textContent = gh.pageUrl ? t('cloud.update') : t('cloud.publish');
+  $('pagesPublish').disabled = gh.publishing;
+  $('pagesDisconnect').hidden = !gh.connected;
+  $('pagesAutoRow').hidden = !gh.connected;
+  $('pagesAuto').checked = gh.autoUpdate;
+  // The copy is built in a browser no one sees, as the Share image is.
+  $('pagesAuto').disabled = !sharing.canScreenshot && !gh.autoUpdate;
+  $('pagesAutoRow').title = sharing.canScreenshot ? '' : t('share.needsBrowser');
+
+  const g = cloud.google;
+  const drive = [];
+  if (g.connected) {
+    drive.push(g.email ? t('cloud.connectedAs', { name: g.email }) : t('cloud.connected'));
+    if (g.backingUp) drive.push(' ', t('cloud.backingUp'));
+    else if (g.backedUpAt) drive.push(' ', t('cloud.lastBackup', { when: timeAgo(g.backedUpAt) }));
+    if (g.lastError) drive.push(cloudError(g.lastError));
+  }
+  if (driveResult) drive.push(cloudError(t('cloud.driveFailed', { reason: driveResult })));
+  cloudStatus('driveStatus', drive);
+  $('driveConnect').hidden = g.connected;
+  $('driveBackUp').hidden = !g.connected;
+  $('driveBackUp').disabled = g.backingUp;
+  $('driveDisconnect').hidden = !g.connected;
+}
+
+/** One button's work: the error, if any, said in Settings' status line. */
+async function cloudAction(button, work) {
+  button.disabled = true;
+  try {
+    await work();
+  } catch (err) {
+    shareHint(err.message, true);
+  } finally {
+    button.disabled = false;
+    await loadCloud();
+  }
+}
+
+$('pagesConnect').onclick = () => cloudAction($('pagesConnect'), async () => {
+  const signIn = await cloudPost('github/connect');
+  window.open(signIn.verificationUri, '_blank', 'noopener');
+});
+
+$('pagesPublish').onclick = () => cloudAction($('pagesPublish'), async () => {
+  shareHint(t('share.building'));
+  const html = await buildInteractiveHtml((message) => shareHint(message));
+  shareHint(t('cloud.publishing'));
+  const done = cloudPost('github/publish', html);
+  void loadCloud();
+  await done;
+  shareHint(t('cloud.publishedHint'));
+});
+
+$('pagesDisconnect').onclick = () => cloudAction($('pagesDisconnect'), () => cloudPost('github/disconnect'));
+
+$('pagesAuto').onchange = () => cloudAction($('pagesAuto'), () => cloudPost('github/auto', JSON.stringify({ on: $('pagesAuto').checked })));
+
+// Google's sign-in takes this tab there and back: /api/cloud/google/callback sends it home with ?drive=.
+$('driveConnect').onclick = () => cloudAction($('driveConnect'), async () => {
+  driveResult = null;
+  location.assign((await cloudPost('google/connect')).url);
+});
+
+$('driveBackUp').onclick = () => cloudAction($('driveBackUp'), async () => {
+  const done = cloudPost('google/backup');
+  void loadCloud();
+  await done;
+  shareHint(t('cloud.backedUp'));
+});
+
+$('driveDisconnect').onclick = () => cloudAction($('driveDisconnect'), () => cloudPost('google/disconnect'));
 
 /* --------------------------------------------------------- section order */
 
@@ -3728,6 +3877,7 @@ function showSettingsPage(page) {
   if (settingsPage === 'system') {
     void loadStartup();
     void showDataFolder();
+    void loadCloud();
   }
 }
 
@@ -6241,6 +6391,17 @@ if (ppCalcScore) {
   address.searchParams.delete('ppcalc');
   history.replaceState(history.state, '', address);
   void openScoreInPpCalculator(ppCalcScore);
+}
+
+// Back from Google's sign-in: /?drive=connected or /?drive=failed&reason=..., shown in System -> Back up.
+const driveReturn = isStatic ? null : new URLSearchParams(location.search).get('drive');
+if (driveReturn) {
+  const address = new URL(location.href);
+  driveResult = driveReturn === 'connected' ? null : (address.searchParams.get('reason') ?? driveReturn);
+  address.searchParams.delete('drive');
+  address.searchParams.delete('reason');
+  history.replaceState(history.state, '', address);
+  openSettings('system', { section: 'driveOption' });
 }
 
 // A brand-new install is offered the account import once. Never on a shared copy, and never

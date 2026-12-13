@@ -225,6 +225,17 @@ var stopped = new TaskCompletionSource<(int Code, bool Deliberate)>(TaskCreation
 void Shutdown(int code, bool deliberate) => stopped.TrySetResult((code, deliberate));
 // Set when an update was handed to its swapper, which the launcher then waits for by its pid.
 var handedOff = false;
+// Set when the stop is the tray's Quit, which the launcher follows with a kill 15 seconds later.
+var launcherQuit = false;
+
+// GitHub Pages and Google Drive, each only once the player connects it (dotnet/App/Cloud/).
+using var cloudHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+var github = new OsuLocalProfiles.Cloud.GitHubPages(cloudHttp, paths.DataDir);
+var drive = new OsuLocalProfiles.Cloud.GoogleDrive(cloudHttp, paths.DataDir, () =>
+{
+    var at = DateTimeOffset.Now;
+    return (Backup.FileName(at.LocalDateTime), Backup.Create(db, paths.DataDir, at));
+});
 
 var resolver = new OsuLocalProfiles.Clients.BeatmapResolver(db, installs);
 var tracker = new OsuLocalProfiles.Tracker.PlayTracker(db, resolver, installs, active.Id, active.TrackingSince, calculator);
@@ -267,6 +278,8 @@ var app = Server.Build(new ServerOptions
     Machine = OsuLocalProfiles.Clients.DetectEnvironment.Current(),
     Tracker = tracker,
     Updater = updater,
+    GitHub = github,
+    Drive = drive,
     OnUpdateExit = code =>
     {
         handedOff = true;
@@ -287,7 +300,11 @@ using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context 
 if (fromTray)
 {
     // The launcher's other message is whether the connection is metered, which Auto-update heeds.
-    _ = Instance.StopWhenLauncherCloses(Console.OpenStandardInput(), deliberate => Shutdown(0, deliberate), message =>
+    _ = Instance.StopWhenLauncherCloses(Console.OpenStandardInput(), deliberate =>
+    {
+        launcherQuit = deliberate;
+        Shutdown(0, deliberate);
+    }, message =>
     {
         if (message.ValueKind == System.Text.Json.JsonValueKind.Object && message.TryGetProperty("metered", out var metered))
         {
@@ -335,6 +352,16 @@ using var rankHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
 rankHttp.DefaultRequestHeaders.UserAgent.ParseAdd("osu-local-profiles");
 using var rankChecks = new OsuLocalProfiles.Calc.RankRefresh(db,
     () => config["updateRankEstimates"] is not { ValueKind: System.Text.Json.JsonValueKind.False }, rankHttp).KeepChecking();
+// GitHub Pages' auto-update: the page built as Save as a web page builds it, in a browser no one sees.
+using var pagesAuto = new OsuLocalProfiles.Cloud.PagesAutoUpdate(github,
+    () => Screenshot.Queued(() => Screenshot.ShareCopy($"http://127.0.0.1:{config.Port}/?export=1")));
+tracker.Score += _ => pagesAuto.ScoreSet();
+// A Drive backup the last quit couldn't finish, done a minute in.
+if (drive.Unfinished)
+{
+    _ = Task.Delay(TimeSpan.FromMinutes(1)).ContinueWith(_ => drive.BackUp(), TaskScheduler.Default).Unwrap()
+        .ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+}
 
 var (exitCode, deliberate) = await stopped.Task;
 Console.WriteLine("\n  stopping...");
@@ -344,6 +371,25 @@ if (deliberate && exitCode == 0 && updater.InstallAtQuit() is { } installing)
 }
 heartbeat.Dispose();
 tracker.Stop();
+// Google Drive, at a deliberate quit and at most daily. The tray's Quit is followed by a kill, so a
+// backup that can't finish before it is left for the next start.
+if (deliberate && exitCode == 0 && drive.DueAtQuit(Js.Now()))
+{
+    Console.WriteLine("  backing up to Google Drive...");
+    try
+    {
+        await drive.BackUp().WaitAsync(launcherQuit ? TimeSpan.FromSeconds(12) : TimeSpan.FromMinutes(2));
+        Console.WriteLine("  backed up");
+    }
+    catch (TimeoutException)
+    {
+        Console.WriteLine("  the backup didn't finish in time; it is tried again at the next start");
+    }
+    catch (Exception e) when (e is InvalidOperationException or HttpRequestException or TaskCanceledException)
+    {
+        Console.WriteLine($"  backup failed: {e.Message}");
+    }
+}
 OsuLocalProfiles.Tracker.CatchUp.MarkRunning(db);
 await app.StopAsync();
 await app.DisposeAsync();
