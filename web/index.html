@@ -22,7 +22,7 @@
     osu-web's own bar holds links to the other pages of the user (modding, playlists,
     multiplayer, ranked play) on its left, as `header-nav-v4` (`header-nav-v4.less`): here the
     profile and the Scores view (roadmap 5.86). The mode tabs sit in the middle of the same row,
-    where osu-web puts them on the right. The app's own buttons (language, Settings,
+    where osu-web puts them on the right. The app's own buttons (language, Options,
     Quit) are at the right end, off the cover, and below the desktop breakpoint the bar stays for
     them and the two tabs.
   -->
@@ -31,7 +31,7 @@
       <div class="band__inner header-v4__nav">
         <ul class="header-nav-v4 header-nav-v4--list view-tabs" id="viewTabs" aria-label="Pages" data-i18n-attr="aria-label:viewTabs.label">
           <li class="header-nav-v4__item"><a class="header-nav-v4__link header-nav-v4__link--active" href="./" data-view-tab="profile" aria-current="page" data-i18n="viewTabs.profile">player info</a></li>
-          <li class="header-nav-v4__item"><a class="header-nav-v4__link" href="?view=rankings" data-view-tab="rankings" data-i18n="viewTabs.rankings">Rankings</a></li>
+          <li class="header-nav-v4__item"><a class="header-nav-v4__link" href="?view=rankings" data-view-tab="rankings" data-i18n="viewTabs.rankings">rankings</a></li>
         </ul>
         <nav class="game-mode" id="modes" aria-label="Game mode" data-i18n-attr="aria-label:modes.label"></nav>
         <div class="header-v4__actions">
@@ -64,18 +64,38 @@
             </div>
           </div>
           <div class="menu-wrap">
-            <button id="optionsBtn" type="button" aria-haspopup="true" aria-expanded="false"><span data-i18n="optSettings">Settings</span> &#9662;</button>
+            <button id="optionsBtn" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="optionsBtn">Options &#9662;</button>
             <div class="menu" id="optionsMenu" hidden>
+              <!-- Tracking on or off, with its state: the header's pill until it moved here. -->
               <button id="toggle" class="menu__toggle" type="button" role="menuitemcheckbox" aria-checked="false" title="Resume tracking">
-                <span data-i18n="settingsPage.tracking">Tracking</span><span class="tracking-menu-status" id="tracklabel">paused</span><span class="menu__switch" aria-hidden="true"></span>
+                <span class="tracking-menu-status" id="tracklabel">Not tracking</span><span class="menu__switch" aria-hidden="true"></span>
               </button>
+              <div class="sep"></div>
+              <button id="optProfiles" type="button" data-i18n="optProfiles">Profiles</button>
+              <button id="optPpCalc" type="button" data-i18n="optPpCalc">pp calculator</button>
+              <div class="sep"></div>
+              <div class="menu__heading" data-i18n="settingsPage.tracking">Tracking</div>
+              <button id="optBackfill" type="button" data-i18n="optBackfill">Import scores</button>
+              <!-- Also in Settings -> Tracking: here as well because it is changed often, and a filter that is on shows from here. -->
+              <button id="optFilter" type="button" data-i18n="filterTitle">Play tracking filter</button>
               <div class="sep"></div>
               <button id="optLazerScoring" class="menu__toggle" type="button" role="menuitemcheckbox"
                       aria-checked="true" title="Show scores on osu!lazer's scale, where a nomod SS is 1,000,000. Off shows the classic, uncapped scale." data-i18n-attr="title:optLazerScoring.title">
                 <span data-i18n="optLazerScoring.lazerScoring">Lazer scoring</span><span class="menu__switch" aria-hidden="true"></span>
               </button>
+              <!--
+                The same switch as Settings -> System's, kept by the system (dotnet/App/StartWithComputer.cs,
+                roadmap 5.77). Hidden in a copy with no tray launcher to start, a source checkout.
+              -->
+              <button id="optStartup" class="menu__toggle" type="button" role="menuitemcheckbox" hidden
+                      aria-checked="false" title="Start in the tray when you sign in to your computer, without opening this page." data-i18n-attr="title:installSettings.startupHint">
+                <span data-i18n="installSettings.startup">Launch on startup</span><span class="menu__switch" aria-hidden="true"></span>
+              </button>
               <div class="sep"></div>
+              <!-- Every setting, one page per topic (#settingsModal). -->
               <button id="optSettings" type="button" data-i18n="optSettings">Settings</button>
+              <div class="sep"></div>
+              <div class="note" id="optInfo">&nbsp;</div>
             </div>
           </div>
           <!--
@@ -486,11 +506,11 @@
 -->
 <main class="user-profile-pages score-list-view" id="scoreListView">
   <section class="score-list">
-    <nav class="rankings-tabs" id="rankingsTabs" aria-label="Rankings views">
+    <nav class="rankings-tabs" id="rankingsTabs" aria-label="Rankings views" data-i18n-attr="aria-label:rankings.views">
       <button type="button" class="rankings-tabs__tab rankings-tabs__tab--active" data-ranking-tab="leaderboard" aria-pressed="true" data-i18n="rankings.leaderboard">Leaderboard</button>
-      <button type="button" class="rankings-tabs__tab" data-ranking-tab="scores" aria-pressed="false" data-i18n="rankings.scores">Scores</button>
+      <button type="button" class="rankings-tabs__tab" data-ranking-tab="scores" aria-pressed="false" data-i18n="section.scores">Scores</button>
     </nav>
-    <section id="leaderboardView" class="leaderboard-view" aria-label="Leaderboard">
+    <section id="leaderboardView" class="leaderboard-view" aria-label="Leaderboard" data-i18n-attr="aria-label:rankings.leaderboard">
       <div class="leaderboard-table-wrap" id="leaderboardBody"></div>
       <div class="u-empty" id="leaderboardEmpty" hidden data-i18n="rankings.empty">No scores across these profiles yet.</div>
       <button class="show-more-link" type="button" id="leaderboardMore" hidden data-i18n="section.showMore">show more</button>
@@ -505,11 +525,16 @@
         <span class="score-list__figure" id="scoreListRank" hidden></span>
         <span class="score-list__figure" id="scoreListPp"></span>
       </div>
+      <div class="score-list__who" id="scoreListOtherWho" hidden>
+        <span class="score-list__avatar" id="scoreListOtherAvatar"></span>
+        <span class="score-list__name u-ellipsis" id="scoreListOtherName"></span>
+        <span class="score-list__figure" id="scoreListOtherPp"></span>
+      </div>
     </div>
     <div class="score-list__toolbar">
       <div class="score-list__pop rankings-profile-filter">
         <button type="button" class="score-list__button" id="scoreListProfilesBtn" aria-haspopup="true" aria-expanded="false">
-          <span data-i18n="rankings.profiles">Profiles</span><span class="score-list__count" id="scoreListProfilesCount"></span>
+          <span data-i18n="profilesTitle">Profiles</span><span class="score-list__count" id="scoreListProfilesCount"></span>
         </button>
         <div class="score-list__panel rankings-profile-filter__panel" id="scoreListProfiles" hidden></div>
       </div>
@@ -905,26 +930,9 @@
       </nav>
 
       <div class="settings__pages" id="settingsPages">
-        <!-- Profile selection and identity. Import from osu! is lent to the one-time welcome while that shows (#welcomeModal). -->
+        <!-- Who this profile is. Import from osu! is lent to the one-time welcome while that shows (#welcomeModal). -->
         <section class="settings-page" data-page="profile" hidden>
           <section class="profile-section" id="profileEdit">
-            <section class="profile-section profile-selection" id="profileSelection">
-              <h4 class="identity-heading" data-i18n="profilesTitle">Profiles</h4>
-              <p class="setting__hint" data-i18n="profilesModal.eachProfileIsASeparate">Plays are only recorded to the current profile.</p>
-              <div class="profile-list" id="profileList"></div>
-              <div class="identity-link">
-                <input type="text" id="newProfileName" maxlength="60" placeholder="New profile, e.g. left hand"
-                       aria-label="New profile name" data-i18n-attr="placeholder:newProfileName.placeholder;aria-label:newProfileName.label">
-                <button id="profileCreate" type="button" data-i18n="profileCreate">Create &amp; switch</button>
-              </div>
-              <div class="profile-create-choice" id="profileCreateChoice" hidden>
-                <span class="profile-create-choice__ask" data-i18n="profiles.howToStart">How should it start?</span>
-                <button id="profileStartFresh" type="button" class="primary" data-i18n="profiles.startFresh">Start fresh</button>
-                <button id="profileDuplicate" type="button" data-i18n="profiles.duplicate">Duplicate</button>
-                <select id="profileCopyFrom" aria-label="Profile to duplicate" data-i18n-attr="aria-label:profiles.copyFrom"></select>
-              </div>
-              <div class="profile-hint" id="profileHint">&nbsp;</div>
-            </section>
             <h4 class="identity-heading" data-i18n="profileEdit.editProfile">Edit profile</h4>
             <p class="setting__hint" data-i18n="profileEdit.optional">Optional</p>
 
@@ -1001,7 +1009,7 @@
             <p class="setting__hint" id="importNote"></p>
             <!-- Here rather than beside the welcome: this section is the welcome's, moved in while it is open. -->
             <p class="setting__hint" data-i18n-html="importSection.localScoresHint">
-              To import scores from your osu! client, go to <b>Settings → Tracking → Import scores</b>.
+              To import scores from your osu! client, go to <b>Options → Import scores</b>.
             </p>
             <p class="setting__hint" data-i18n-html="importSection.oneRequestToOsuPpy">
               One request to <code>osu.ppy.sh</code> to find the account, one per picture, one per
@@ -1523,6 +1531,40 @@
     </div>
 
     <div class="profile-hint settings__status" id="settingsHint" role="status" aria-live="polite">&nbsp;</div>
+  </div>
+</div>
+
+<!--
+  Options -> Profiles: which profile is tracking, and switching, creating, renaming and deleting
+  them. Who a profile is (Edit profile, Import from osu!) is Settings -> Profile.
+-->
+<div class="backdrop" id="profilesModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profilesTitle">
+    <h3 id="profilesTitle" data-i18n="profilesTitle">Profiles</h3>
+    <p data-i18n="profilesModal.eachProfileIsASeparate">
+      Plays are only recorded to the current profile.
+    </p>
+
+    <div class="profile-list" id="profileList"></div>
+
+    <div class="identity-link">
+      <input type="text" id="newProfileName" maxlength="60" placeholder="New profile, e.g. left hand"
+             aria-label="New profile name" data-i18n-attr="placeholder:newProfileName.placeholder;aria-label:newProfileName.label">
+      <button id="profileCreate" type="button" data-i18n="profileCreate">Create &amp; switch</button>
+    </div>
+    <!-- Create asks how the new profile starts (#51): empty, or as a copy of one of these. -->
+    <div class="profile-create-choice" id="profileCreateChoice" hidden>
+      <span class="profile-create-choice__ask" data-i18n="profiles.howToStart">How should it start?</span>
+      <button id="profileStartFresh" type="button" class="primary" data-i18n="profiles.startFresh">Start fresh</button>
+      <button id="profileDuplicate" type="button" data-i18n="profiles.duplicate">Duplicate</button>
+      <select id="profileCopyFrom" aria-label="Profile to duplicate" data-i18n-attr="aria-label:profiles.copyFrom"></select>
+    </div>
+    <div class="profile-hint" id="profileHint">&nbsp;</div>
+
+    <div class="actions">
+      <button id="profilesEdit" class="actions__aside primary" type="button" data-i18n="profileEdit.editProfile">Edit profile</button>
+      <button id="profilesClose" type="button" data-i18n="profilesClose">Close</button>
+    </div>
   </div>
 </div>
 

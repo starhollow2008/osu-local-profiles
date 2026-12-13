@@ -14,6 +14,7 @@ import {
   sortedBy,
   tableHtml,
   viewChanged,
+  withOwners,
   withSortLevels,
   withoutFilter,
 } from '../web/js/score-list.js';
@@ -123,9 +124,8 @@ test('the list is asked for with the view, how it is looked at left out', () => 
 
 test('the table numbers its rows, sorts from its heads, and escapes what came from files', () => {
   const html = tableHtml([play, { ...play, id: 8, counted: false, pp: null }], { sort: 'pp' }, 25);
-  assert.match(html, /<th class="score-table__place" scope="col">#№<\/th>/);
-  assert.match(html, /<td class="score-table__place">#26<\/td>/);
-  assert.match(html, /<td class="score-table__place">#27<\/td>/);
+  assert.match(html, /<td class="score-table__place">26<\/td>/);
+  assert.match(html, /<td class="score-table__place">27<\/td>/);
   assert.match(html, /aria-sort="descending"><button[^>]*data-sort="pp"/);
   assert.match(html, /data-sort="playcount"/);
   assert.match(html, /data-sort="grade"/);
@@ -144,21 +144,40 @@ test('the rows are osu!s, and how often a beatmap was played is left to the tabl
   assert.doesNotMatch(html, /play-detail__playcount|4 plays/);
 });
 
-test('combined profile scores show avatar, flag and name in rows, and flag and name in the table', () => {
-  const owned = { ...play, profile: { id: 2, name: 'Second', country: 'pl', avatarUrl: '/api/image/avatar?profile=2' } };
-  const rows = rowsHtml([owned]);
-  assert.match(rows, /play-detail__group play-detail__group--top">\s*<span class="leaderboard-table__player/);
-  assert.doesNotMatch(rows, /score-list__profile-identity|score-list__profiled-row/);
-  assert.match(rows, /leaderboard-table__avatar/);
-  assert.match(rows, /leaderboard-table__flag/);
-  assert.match(rows, /Second/);
+test('one profile listed: no one is named on the rows or in the table', () => {
+  const owned = { ...play, profile: { id: 1, name: 'First', country: 'us', avatarUrl: null, active: true } };
+  assert.doesNotMatch(rowsHtml([owned]), /leaderboard-table__player/);
   const table = tableHtml([owned], DEFAULT_VIEW);
-  assert.match(table, /rankings-score-table/);
-  assert.match(table, /<th class="score-table__place">#№<\/th>/);
-  assert.match(table, /<td class="score-table__place">#1<\/td>/);
-  assert.match(table, /leaderboard-table__flag/);
-  assert.match(table, /Second/);
+  assert.doesNotMatch(table, /leaderboard-table__player|score-table__player/);
+  assert.match(table, /data-play-menu/);
+});
+
+test('several profiles listed: each row says whose it is, and only the current profile\'s have a menu', () => {
+  const mine = { ...play, profile: { id: 1, name: 'First', country: 'us', avatarUrl: null, active: true } };
+  const theirs = { ...play, id: 9, profile: { id: 2, name: 'Second', country: 'pl', avatarUrl: '/api/image/avatar?profile=2', active: false } };
+  const rows = rowsHtml([mine, theirs], {}, null, { multi: true });
+  assert.match(rows, /play-detail__group play-detail__group--top">\s*<span class="leaderboard-table__player/);
+  assert.match(rows, /leaderboard-table__avatar/);
+  assert.match(rows, /src="\/flags\/pl\.svg"/);
+  assert.match(rows, /Second/);
+  assert.equal((rows.match(/data-play-menu/g) ?? []).length, 1);
+  const table = tableHtml([mine, theirs], DEFAULT_VIEW, 0, null, { multi: true });
+  // The Scores table as ever, sortable, with a Player column after the place.
+  assert.match(table, /data-sort="pp"/);
+  assert.match(table, /score-table__grade/);
+  assert.match(table, /<th scope="col">Player<\/th>/);
+  assert.ok(table.indexOf('score-table__place') < table.indexOf('score-table__player'));
+  assert.ok(table.indexOf('score-table__player') < table.indexOf('score-table__grade'));
   assert.doesNotMatch(table, /leaderboard-table__avatar/);
-  assert.ok(table.indexOf('score-table__place') < table.indexOf('leaderboard-table__player'));
-  assert.ok(table.indexOf('leaderboard-table__player') < table.indexOf('leaderboard-table__beatmap'));
+  assert.equal((table.match(/data-play-menu/g) ?? []).length, 1);
+});
+
+test('a page of several profiles\' scores comes back with whose each one is', () => {
+  const page = {
+    rows: [{ id: 9 }, { id: 7 }],
+    owners: [2, 1],
+    profiles: [{ id: 1, name: 'First' }, { id: 2, name: 'Second' }],
+  };
+  const rows = withOwners(page, 1);
+  assert.deepEqual(rows.map((r) => [r.id, r.profile?.name, r.profile?.active]), [[9, 'Second', false], [7, 'First', true]]);
 });

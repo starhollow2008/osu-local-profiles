@@ -38,5 +38,20 @@ export function activeFilters(view: Partial<ScoreListView>): { key: string; valu
 export function withoutFilter(view: Partial<ScoreListView>, key: string, value?: string): ScoreListView;
 export function sortedBy(view: Partial<ScoreListView>, sort: string): ScoreListView;
 export function scoreListUrl(path: string, view: Partial<ScoreListView>, mode: number, extra?: Record<string, string | number>): string;
-export function tableHtml(plays: Record<string, unknown>[], view: Partial<ScoreListView>, offset?: number, picked?: Set<number> | null): string;
-export function rowsHtml(plays: Record<string, unknown>[], looks?: Partial<import("./sections.js").RowLooks>, picked?: Set<number> | null): string;
+export function tableHtml(plays: Record<string, unknown>[], view: Partial<ScoreListView>, offset?: number, picked?: Set<number> | null, options?: { multi?: boolean }): string;
+export function rowsHtml(plays: Record<string, unknown>[], looks?: Partial<import("./sections.js").RowLooks>, picked?: Set<number> | null, options?: { multi?: boolean }): string;
+
+/** Whose a profile is, as a score row or the leaderboard shows it. */
+export interface ListedProfile {
+  id: number;
+  name: string;
+  country?: string;
+  avatarUrl?: string | null;
+  active?: boolean;
+}
+
+export function profileIdentity(profile: ListedProfile, layout: 'rows' | 'table' | 'leaderboard'): string;
+export function withOwners(
+  page: { rows?: Record<string, unknown>[]; owners?: number[]; profiles?: ListedProfile[] },
+  currentId: number | null,
+): (Record<string, unknown> & { profile?: ListedProfile })[];

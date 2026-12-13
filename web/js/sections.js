@@ -321,7 +321,7 @@ export function playRow(play, {
   // Settings -> Star rating on scores. osu! shows none here, so off by default; as text
   // after the difficulty's name, or as osu!'s badge before it.
   const shown = starRating && play.stars != null;
-  const stars = shown && !starBadge ? `, ${fmt(play.stars, 2)}&#9733;` : '';
+  const stars = shown && !starBadge ? ` &middot; ${fmt(play.stars, 2)}&#9733;` : '';
   const badge = shown && starBadge ? difficultyBadge(play.stars) : '';
 
   // Settings -> Show beatmap backgrounds on scores: the set's cover behind the row.

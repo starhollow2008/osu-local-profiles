@@ -1214,7 +1214,7 @@ async function loadState() {
   filterNarrowing = Boolean(s.filterNarrowing);
   playsFiltered = s.playsFiltered ?? 0;
   playsRefused = s.playsRefused ?? 0;
-  $('trackingInfo').textContent =
+  $('optInfo').textContent = $('trackingInfo').textContent =
     plural(
       s.scoresThisSession,
       () => t('menu.watchingOne', session),
@@ -1231,7 +1231,7 @@ async function loadState() {
       ? t('menu.notTracked', { n: playsRefused })
       : '');
 
-  renderFilterStatus();
+  renderFilterMenu();
 
   setTracking(s.tracking);
   renderIndexing(s.indexing);
@@ -1345,8 +1345,8 @@ if (isStatic) {
 function setTracking(on) {
   tracking = on;
   $('toggle').setAttribute('aria-checked', String(on));
-  $('tracklabel').textContent = on ? 'tracking' : 'paused';
-  $('toggle').title = on ? 'Pause tracking' : 'Resume tracking';
+  $('tracklabel').textContent = on ? t('score.tracking') : t('score.notTracking');
+  $('toggle').title = on ? t('menu.pauseTracking') : t('menu.resumeTracking');
 }
 
 $('toggle').onclick = async () => {
@@ -1580,6 +1580,8 @@ $('optionsBtn').onclick = (e) => {
   const open = $('optionsMenu').hidden;
   setQuitMenuOpen(false);
   setMenuOpen(open);
+  // Asked each time: Task Manager can turn it off too.
+  if (open) void loadStartup();
 };
 
 // Clicking anywhere else, or Escape, closes the menu.
@@ -1602,6 +1604,7 @@ document.addEventListener('keydown', (e) => {
   // The filter opens over Settings: Escape closes the filter, and Settings stays.
   if (trackingFilterOpen()) return closeTrackingFilter();
   if (ppCalculatorOpen()) closePpCalculator();
+  if (!$('profilesModal').hidden) closeProfiles();
   if (!$('settingsModal').hidden) closeSettings();
   if (!$('playMenu').hidden) closePlayMenu();
   if (!$('welcomeModal').hidden) closeWelcome();
@@ -1612,7 +1615,7 @@ document.addEventListener('keydown', (e) => {
 /* ---------------------------------------------------------- lazer scoring */
 
 /*
- * osu!'s own toggle, in the Settings menu, on by default.
+ * osu!'s own toggle, in the same place osu! puts it: the options menu, on by default.
  *
  * It picks which of osu!'s two scales every score is read on -- standardised, where a nomod
  * SS is 1,000,000, or the uncapped classic scale. Both are stored per score, so this is a
@@ -1719,7 +1722,7 @@ function updateLinks(releaseUrl, changelogUrl, version) {
   if (changelogUrl) {
     links.push(link(`${changelogUrl}${version ? `#${version.replace(/\./g, '')}` : ''}`, t('update.changelog')));
   }
-  return links.join(', ');
+  return links.join(' &middot; ');
 }
 
 /** Set while this page's Restart to update runs, so the live feed does not talk over it. */
@@ -1903,13 +1906,15 @@ async function loadStartup() {
   }
 }
 
-/** Settings -> System. */
+/** Both places it can be switched: Settings -> System, and its own row in the Options menu. */
 function renderStartup(available, enabled) {
   $('startupRow').hidden = !available;
+  $('optStartup').hidden = !available;
   $('startupSetting').checked = enabled;
+  $('optStartup').setAttribute('aria-checked', String(enabled));
 }
 
-/** From Settings -> System. `say` is the settings status line. */
+/** From either place. `say` is where the result is told: Settings' status line, or a toast from the menu. */
 async function setStartup(next, say) {
   renderStartup(true, next);
   try {
@@ -1923,6 +1928,10 @@ async function setStartup(next, say) {
 }
 
 $('startupSetting').onchange = () => void setStartup($('startupSetting').checked, settingsHint);
+$('optStartup').onclick = () => void setStartup($('optStartup').getAttribute('aria-checked') !== 'true', toast);
+
+// Once on load as well, so the row is already there the first time the menu opens.
+void loadStartup();
 
 
 /*
@@ -2622,9 +2631,9 @@ $('aboutSave').onclick = async () => {
 /* ---------------------------------------------------------------- identity */
 
 /*
- * Settings -> Profile holds profile selection and who the selected profile is: Edit profile --
- * its name, flag, playstyle, picture and banner -- then Import from osu!, then how profiles share
- * favorites. The avatar and the name open Settings at Profile.
+ * Settings -> Profile holds who a profile is: Edit profile -- its name, flag, playstyle,
+ * picture and banner -- then Import from osu!, then how profiles share favorites. Options ->
+ * Profiles is only which one is tracking. The avatar and the name open Settings at Edit profile.
  *
  * Four sources for the picture and banner, in the order they cost the user anything: what osu!
  * is signed in as (read from its own config file, no network), a looked-up account, a file from
@@ -2968,7 +2977,8 @@ $('importLookup').onclick = async () => {
       <img class="identity-candidate__avatar" src="${escapeHtml(user.avatarUrl ?? '')}" alt="">
       <div class="identity-candidate__detail">
         <b>${escapeHtml(user.username)}</b>
-        <span>#${fmt(user.id)}${user.countryCode ? `, ${escapeHtml(countryName(user.countryCode))}` : ''}, ${escapeHtml(
+        <span>#${fmt(user.id)}${user.countryCode ? ` &middot; ${escapeHtml(countryName(user.countryCode))}` : ''}
+          &middot; ${escapeHtml(
             user.pageRaw
               ? t('import.hasMePage')
               : t('import.noMePage'),
@@ -3311,13 +3321,13 @@ async function renderRemovedScores() {
                 : t('play.didntFinish'),
             )}${
               h.attempts > 1
-                ? `, ${escapeHtml(t('play.attempts', {
+                ? ` &middot; ${escapeHtml(t('play.attempts', {
                     n: fmt(h.attempts),
                   }))}`
                 : ''
             }`
-          : `${escapeHtml(h.grade)}, ${pct(h.accuracy)},
-              ${escapeHtml(h.modsLabel)}${h.pp != null ? `, ${fmtPp(h.pp)}pp` : ''}`;
+          : `${escapeHtml(h.grade)} &middot; ${pct(h.accuracy)} &middot;
+              ${escapeHtml(h.modsLabel)}${h.pp != null ? ` &middot; ${fmtPp(h.pp)}pp` : ''}`;
         return `<div class="removed-row">
           <input type="checkbox" data-pick="${ids}" data-kind="${incomplete ? 'incomplete' : 'score'}" aria-label="${escapeHtml(t('scoreList.selectScore'))}">
           <div class="removed-row__detail">
@@ -3494,8 +3504,8 @@ function declineMeta(d) {
   parts.push(source, timeAgo(d.declinedAt));
   // Whose replay it was, first, as a leaderboard names a score's player: the one fact that
   // tells a watched replay from your own at a glance. An unfinished play has none to name.
-  const player = d.player ? `<span class="removed-row__player">${escapeHtml(d.player)}</span>, ` : '';
-  return player + parts.map(escapeHtml).join(', ');
+  const player = d.player ? `<span class="removed-row__player">${escapeHtml(d.player)}</span> &middot; ` : '';
+  return player + parts.map(escapeHtml).join(' &middot; ');
 }
 
 function renderDeclinedList() {
@@ -3709,7 +3719,6 @@ function openSettings(page = settingsPage, { section = null, favoritesOnly = fal
   renderSettingsNav();
   renderFilterStatus();
   renderProfileEdit();
-  renderProfiles();
   // An import from osu! that is running is left as it is, with its bar showing.
   if (!osuImportRunning()) resetImport({ favoritesOnly });
   $('sharedFavorites').checked = app.config?.sharedFavorites !== false;
@@ -4573,7 +4582,7 @@ function renderPpSourceBuilds(busy) {
       const meta = [b.source, new Date(b.builtAt).toLocaleDateString(currentLocale())]
         .concat(b.outdated ? [t('ppSource.buildOutdated')] : [])
         .map(escapeHtml)
-        .join(', ');
+        .join(' &middot; ');
       const use = b.inUse
         ? `<span class="pp-source__in-use">${escapeHtml(t('ppSource.buildInUse'))}</span>`
         : `<button type="button" data-use-build="${name}"${busy || b.outdated ? ' disabled' : ''}>${escapeHtml(t('ppSource.useBuild'))}</button>`;
@@ -4739,7 +4748,7 @@ function renderProfiles() {
         ${profileMoveButtons(p, index)}
         <div class="profile-row__name">
           ${escapeHtml(p.name)}
-          <div class="profile-row__meta">${plays}, ${escapeHtml(
+          <div class="profile-row__meta">${plays} &middot; ${escapeHtml(
             t('profiles.since', { date: since }),
           )}</div>
         </div>
@@ -4747,7 +4756,7 @@ function renderProfiles() {
           <button type="button" class="danger profile-row__delete" data-act="delete" data-id="${p.id}"
                   aria-label="${escapeHtml(deleteLabel)}"
                   title="${escapeHtml(deleteLabel)}"${canDelete ? '' : ' disabled'}>
-            <svg viewBox="0 0 448 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M135.2 17.7C140.6 6.8 151.7 0 163.8 0h120.4c12.1 0 23.2 6.8 28.6 17.7L320 32H432c8.8 0 16 7.2 16 16s-7.2 16-16 16H16C7.2 64 0 56.8 0 48s7.2-16 16-16H128l7.2-14.3zM32 96H416l-21.2 339.2C393.5 482.2 370.1 504 342.9 504H105.1c-27.2 0-50.6-21.8-51.9-48.8L32 96z"/></svg>
+            <svg viewBox="0 0 448 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M432 32H312l-9.4-18.7A24 24 0 0 0 281.1 0H166.8a23.72 23.72 0 0 0-21.4 13.3L136 32H16A16 16 0 0 0 0 48v32a16 16 0 0 0 16 16h416a16 16 0 0 0 16-16V48a16 16 0 0 0-16-16zM53.2 467a48 48 0 0 0 47.9 45h245.8a48 48 0 0 0 47.9-45L416 128H32z"/></svg>
           </button>
           ${
             p.active
@@ -4770,6 +4779,32 @@ async function profileAction(payload) {
   }
   return data;
 }
+
+/** The profiles, to switch between, create, rename and delete. Who one is, is Settings -> Profile. */
+function openProfiles() {
+  // A shared copy is read-only.
+  if (isStatic) return;
+  setMenuOpen(false);
+  $('newProfileName').value = '';
+  $('profileCreateChoice').hidden = true;
+  profileHint(' ');
+  renderProfiles();
+  $('profilesModal').hidden = false;
+  $('profilesClose').focus();
+}
+
+const closeProfiles = () => {
+  $('profilesModal').hidden = true;
+};
+
+$('optProfiles').onclick = () => openProfiles();
+$('profilesClose').onclick = closeProfiles;
+$('profilesEdit').onclick = () => {
+  closeProfiles();
+  openSettings('profile');
+};
+closeOnBackdrop($('profilesModal'), closeProfiles);
+
 
 $('profileList').onclick = async (e) => {
   const button = e.target.closest('[data-act]');
@@ -5199,6 +5234,7 @@ function markPreset(hours) {
   }
 }
 
+$('optBackfill').onclick = openBackfill;
 $('settingsBackfillOpen').onclick = openBackfill;
 $('backfillCancel').onclick = closeBackfill;
 closeOnBackdrop($('backfillModal'), closeBackfill);
@@ -5595,7 +5631,7 @@ $('scoreLinkCheck').onclick = async () => {
     else if (d.yours === false) notes.push(t('scoreLink.notYours', { player: d.player }));
     linkSummary(
       `<b>${escapeHtml(original(d.title, d.titleOriginal))}</b><br>` +
-        `${escapeHtml(facts.join(', '))}<br>` +
+        `${escapeHtml(facts.join(' · '))}<br>` +
         `${escapeHtml(t('scoreLink.setBy', { player: d.player || t('live.someoneElse') }))}` +
         (notes.length ? `<br><span class="warn-text">${escapeHtml(notes.join(' '))}</span>` : ''),
     );
@@ -5659,7 +5695,7 @@ $('backfillManual').onclick = () =>
 /* ---------------------------------------------------- play tracking filter */
 
 /*
- * Settings -> Tracking -> Play tracking filter. The dialog itself lives in
+ * Options -> Play tracking filter, and Settings -> Tracking. The dialog itself lives in
  * web/js/tracking-filter.js; this is only the wiring, and the marks that say a filter is on.
  *
  * The marks matter more than they look: the filter is the one setting whose effect cannot be
@@ -5667,6 +5703,13 @@ $('backfillManual').onclick = () =>
  * rather than by wondering where a play went. `filterNarrowing` comes from the server, which
  * asks dotnet/App/Settings/TrackingFilter.cs -- the page does not decide that for itself.
  */
+function renderFilterMenu() {
+  const button = $('optFilter');
+  button.classList.toggle('menu__marked', Boolean(filterNarrowing));
+  button.title = filterNarrowing ? t('filter.menuOn') : t('filter.menuOff');
+  renderFilterStatus();
+}
+
 /** Under the filter's name in Settings -> Tracking, and the mark beside Tracking. */
 function renderFilterStatus() {
   $('filterStatus').textContent = filterNarrowing ? t('filter.menuOn') : t('filter.menuOff');
@@ -5704,7 +5747,13 @@ async function openFilter() {
 
 $('settingsFilterOpen').onclick = () => void openFilter();
 // The quicker way to it, alone rather than over Settings.
-/* Settings -> Calculator can open the interactive calculator. */
+$('optFilter').onclick = () => {
+  setMenuOpen(false);
+  void openFilter();
+};
+
+
+/* Options -> pp calculator. The dialog lives in web/js/pp-calculator.js. */
 
 /** Whether the calculator starts a play with Classic: this profile's, changed from the calculator itself. */
 async function savePpCalcClassic(on) {
@@ -5717,6 +5766,10 @@ async function savePpCalcClassic(on) {
   }
 }
 
+$('optPpCalc').onclick = () => {
+  setMenuOpen(false);
+  openPpCalculator(mode);
+};
 $('settingsOpenPpCalculator').onclick = () => openPpCalculator(mode);
 
 /**

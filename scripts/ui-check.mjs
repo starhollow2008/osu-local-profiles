@@ -160,7 +160,7 @@ if (languageBefore && languageBefore !== 'en') {
 const shown = (id) =>
   evaluate(`getComputedStyle(document.getElementById('${id}')).display`);
 
-/** Settings, at one of its pages, the way a person gets there. */
+/** Options -> Settings, at one of its pages, the way a person gets there. */
 const openSettingsAt = (page) =>
   evaluate(`(() => {
     document.getElementById('optionsBtn').click();
@@ -217,7 +217,7 @@ check('Daily Challenge stats fill the third card', await evaluate(`(() => {
   return fills;
 })()`), true);
 
-console.log('\nafter clicking Settings');
+console.log('\nafter clicking Options');
 await evaluate("document.getElementById('optionsBtn').click()");
 check('options menu opens', await shown('optionsMenu'), 'block');
 check('reset dialog still hidden', await shown('resetModal'), 'none');
@@ -258,8 +258,8 @@ check('Escape closes it', await shown('resetModal'), 'none');
 
 console.log('\nimport scores dialog');
 check('import dialog is hidden on load', await shown('backfillModal'), 'none');
-await openSettingsAt('tracking');
-await evaluate("document.getElementById('settingsBackfillOpen').click()");
+await evaluate("document.getElementById('optionsBtn').click()");
+await evaluate("document.getElementById('optBackfill').click()");
 check('import dialog opens', await shown('backfillModal'), 'grid');
 check('options menu closed behind it', await shown('optionsMenu'), 'none');
 check(
@@ -558,8 +558,8 @@ check('a score entered by hand says so, and why', sources.tags === 0 ? SKIP : `$
 check('a score osu! has offers View osu! score link', sources.linked === null ? SKIP : sources.linked, true);
 check('one osu! never had does not', sources.unlinked === null ? SKIP : sources.unlinked, false);
 
-await openSettingsAt('tracking');
-await evaluate("document.getElementById('settingsBackfillOpen').click()");
+await evaluate("document.getElementById('optionsBtn').click()");
+await evaluate("document.getElementById('optBackfill').click()");
 
 /*
  * The other ways in: Import replay files, Import from a score link and Enter a score by hand,
@@ -804,6 +804,16 @@ await evaluate(
 check('Escape closes it', await shown('filterModal'), 'none');
 check('and leaves Settings open beneath it', await shown('settingsModal'), 'grid');
 await closeSettingsDialog();
+
+await evaluate("document.getElementById('optionsBtn').click()");
+await evaluate("document.getElementById('optFilter').click()");
+await evaluate(`(async () => {
+  for (let i = 0; i < 50 && document.getElementById('filterModal').hidden; i++) await new Promise((r) => setTimeout(r, 100));
+})()`);
+check('Options -> Play tracking filter opens it too', await shown('filterModal'), 'grid');
+check('on its own, with no Settings beneath it', await shown('settingsModal'), 'none');
+await evaluate("document.getElementById('filterCancel').click()");
+check('and Cancel closes it', await shown('filterModal'), 'none');
 
 console.log('\nfavorite beatmaps');
 check(
@@ -1660,7 +1670,7 @@ check(
 );
 
 /*
- * The app's own buttons (language, Settings, Quit) are at the right end of the bar,
+ * The app's own buttons (language, Options, Quit) are at the right end of the bar,
  * off the cover and ending where the banner pencil below them ends, and the menus they open
  * still land on top of the cover.
  */
@@ -1686,10 +1696,10 @@ const actions = JSON.parse(
     });
   })()`),
 );
-check('language, Settings and Quit are in the bar', actions.inBar, true);
+check('language, Options and Quit are in the bar', actions.inBar, true);
 check('and above the cover, not on it', actions.aboveCover, true);
 check('at the right end of the bar, level with the banner pencil', actions.rightEnd, 0);
-check('and the Settings menu opens over the cover', actions.menuOverCover, true);
+check('and the Options menu opens over the cover', actions.menuOverCover, true);
 
 /*
  * The level row's text, as `profile-detail-bar.less` sets it: bold white, which the progress
@@ -2062,7 +2072,7 @@ check(
 );
 
 /*
- * Settings -> Calculator -> pp calculator, on the first beatmap a search for "a" finds: it opens at a perfect
+ * Options -> pp calculator, on the first beatmap a search for "a" finds: it opens at a perfect
  * full combo, the 300s are whatever the other judgements leave, a miss costs pp, and choosing
  * Double Time takes Half Time off. Before a beatmap it is laid out already, waiting for one; a
  * mod that changes no pp is there but cannot be chosen; the search loads more as it scrolls; an
@@ -2078,11 +2088,8 @@ const ppCalc = JSON.parse(
     const until = async (test) => { for (let i = 0; i < 80 && !test(); i++) await wait(100); return test(); };
     const $ = (id) => document.getElementById(id);
     const pp = () => Number(($('ppCalcResult').querySelector('.pp-calc__pp')?.firstChild?.textContent ?? 'NaN').replace(/[^0-9.]/g, ''));
-    await (async () => {
-      $('optionsBtn').click(); $('optSettings').click();
-      document.querySelector('#settingsNav [data-settings-page="calculator"]').click();
-      $('settingsOpenPpCalculator').click();
-    })();
+    $('optionsBtn').click();
+    $('optPpCalc').click();
     const out = { opens: !$('ppCalcModal').hidden };
     // Selecting text in the search, and letting go outside the dialog: the browser's click on the backdrop.
     $('ppCalcQuery').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -2235,9 +2242,8 @@ const ppCalc = JSON.parse(
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     out.escape = $('ppCalcModal').hidden;
     const kept = $('ppCalcChosen').textContent.trim();
-    $('optionsBtn').click(); $('optSettings').click();
-    document.querySelector('#settingsNav [data-settings-page="calculator"]').click();
-    $('settingsOpenPpCalculator').click();
+    $('optionsBtn').click();
+    $('optPpCalc').click();
     out.keepsBeatmap = !$('ppCalcModal').hidden && !$('ppCalcChosen').hidden && $('ppCalcChosen').textContent.trim() === kept;
     $('ppCalcModal').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     $('ppCalcModal').dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -2245,7 +2251,7 @@ const ppCalc = JSON.parse(
     return JSON.stringify(out);
   })()`),
 );
-check('Settings -> Calculator opens the pp calculator', ppCalc.opens, true);
+check('Options -> pp calculator opens it', ppCalc.opens, true);
 check('a beatmap opens at a perfect play', ppCalc.none ? SKIP : ppCalc.perfect, true);
 check('the best judgement is the one worked out', ppCalc.none ? SKIP : ['c300', 'geki'].includes(ppCalc.auto), true);
 check('a miss comes out of it', ppCalc.none ? SKIP : ppCalc.remainder, true);
@@ -2277,17 +2283,21 @@ check('opened again, the beatmap chosen last is still there', ppCalc.none ? SKIP
 check('a click on the backdrop closes it', ppCalc.none ? SKIP : ppCalc.backdropCloses, true);
 
 /*
- * The Settings menu contains only tracking state, Lazer scoring and the Settings page entry.
+ * The options menu, as the user asked for it: the Tracking switch, actions, Lazer scoring, and
+ * Settings for the rest.
+ * No trailing ellipses.
  */
 console.log('\noptions menu');
-check(
-  'it contains only Tracking, Lazer scoring and Settings',
-  await evaluate("JSON.stringify([...document.querySelectorAll('#optionsMenu > button')].map((b) => b.id))"),
-  JSON.stringify(['toggle', 'optLazerScoring', 'optSettings']),
+const menuLabels = JSON.parse(
+  await evaluate("JSON.stringify([...document.querySelectorAll('#optionsMenu > button:not(#toggle)')].map((b) => b.textContent.trim()))"),
 );
 check(
-  'Tracking shows its paused or active state in the menu',
-  await evaluate("document.getElementById('tracklabel').textContent.trim() === (document.getElementById('toggle').getAttribute('aria-checked') === 'true' ? 'tracking' : 'paused')"),
+  'Tracking is the first entry, and shows whether it is on',
+  await evaluate(`(() => {
+    const toggle = document.querySelector('#optionsMenu > button');
+    const on = toggle.getAttribute('aria-checked') === 'true';
+    return toggle.id === 'toggle' && document.getElementById('tracklabel').textContent.trim() === (on ? 'Tracking' : 'Not tracking');
+  })()`),
   true,
 );
 check(
@@ -2309,14 +2319,33 @@ check(
   true,
 );
 check(
-  'the menu trigger is renamed Settings',
-  await evaluate("document.querySelector('#optionsBtn [data-i18n=\"optSettings\"]').textContent.trim()"),
-  'Settings',
+  'no option ends in an ellipsis',
+  JSON.stringify(menuLabels.filter((l) => l.endsWith('…') || l.endsWith('...'))),
+  '[]',
 );
 check(
-  'profiles, import scores, filter, calculator and startup are available from their settings pages',
-  await evaluate(`['profileList', 'settingsBackfillOpen', 'settingsFilterOpen', 'settingsOpenPpCalculator', 'startupSetting']
-    .every((id) => document.getElementById(id) && document.getElementById(id).closest('#settingsModal'))`),
+  'it is Profiles, pp calculator, Import scores, Play tracking filter, Lazer scoring, Launch on startup and Settings',
+  JSON.stringify(menuLabels),
+  JSON.stringify(['Profiles', 'pp calculator', 'Import scores', 'Play tracking filter', 'Lazer scoring', 'Launch on startup', 'Settings']),
+);
+check(
+  'Import scores and Play tracking filter sit under a Tracking heading',
+  await evaluate(`(() => {
+    const heading = [...document.querySelectorAll('#optionsMenu .menu__heading')]
+      .find((h) => h.textContent.trim() === 'Tracking');
+    const first = heading?.nextElementSibling;
+    return first?.id === 'optBackfill' && first.nextElementSibling?.id === 'optFilter';
+  })()`),
+  true,
+);
+// Launch on startup is in both places, and the two are one answer.
+check(
+  'Launch on startup is shown in the menu exactly where Settings offers it',
+  await evaluate(`(async () => {
+    const d = await (await fetch('/api/startup')).json();
+    return document.getElementById('optStartup').hidden === (d.available !== true) &&
+      document.getElementById('startupRow').hidden === (d.available !== true);
+  })()`),
   true,
 );
 check(
@@ -2326,8 +2355,8 @@ check(
   true,
 );
 check(
-  'the old profile modal and action entries have been removed',
-  await evaluate("['profilesModal', 'optProfiles', 'optPpCalc', 'optBackfill', 'optFilter', 'optStartup'].filter((id) => document.getElementById(id)).length"),
+  'Open in browser, Export, Back up, Reset, Share and the settings that moved have left the menu',
+  await evaluate("['optOpenBrowser', 'optExport', 'optBackup', 'optReset', 'optShare', 'optFolders', 'optAutoUpdate'].filter((id) => document.getElementById(id)).length"),
   0,
 );
 check(
@@ -2861,10 +2890,11 @@ console.log('\nplays not tracked');
   await closeSettingsDialog();
 }
 
-console.log('\nprofile selection');
-await openSettingsAt('profile');
-check('profile selection is inside Edit profile', await evaluate("document.getElementById('profileEdit').contains(document.getElementById('profileSelection'))"), true);
-check('profile selection is inside Settings -> Profile', await evaluate("document.getElementById('settingsModal').contains(document.getElementById('profileList'))"), true);
+console.log('\nprofiles dialog');
+check('profiles dialog is hidden on load', await shown('profilesModal'), 'none');
+await evaluate("document.getElementById('optionsBtn').click()");
+await evaluate("document.getElementById('optProfiles').click()");
+check('profiles dialog opens', await shown('profilesModal'), 'grid');
 check(
   'the active profile is listed and marked',
   await evaluate("document.querySelectorAll('.profile-row--active').length"),
@@ -2887,8 +2917,21 @@ check(
   ),
   true,
 );
-check('profile selector is part of the Profile settings page', await evaluate("document.querySelector('#settingsNav .settings-nav__item--active').dataset.settingsPage"), 'profile');
+await evaluate("document.getElementById('profilesClose').click()");
+check('Close closes the profiles dialog', await shown('profilesModal'), 'none');
+
+await evaluate("document.getElementById('optionsBtn').click()");
+await evaluate("document.getElementById('optProfiles').click()");
+await evaluate("document.getElementById('profilesEdit').click()");
+check('Edit profile goes to Settings -> Profile', await evaluate("!document.getElementById('settingsModal').hidden && document.getElementById('profilesModal').hidden && document.querySelector('#settingsNav .settings-nav__item--active').dataset.settingsPage"), 'profile');
 await closeSettingsDialog();
+
+await evaluate("document.getElementById('optionsBtn').click()");
+await evaluate("document.getElementById('optProfiles').click()");
+await evaluate(
+  "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))",
+);
+check('Escape closes the profiles dialog', await shown('profilesModal'), 'none');
 
 /*
  * A profile counting things osu! does not must say so where the total is, not only on the
@@ -3722,23 +3765,43 @@ check('Import from osu! offers first place ranks, unticked', await evaluate(
   "document.querySelector('[data-import=firstPlaces]')?.checked"), false);
 
 console.log('\nthe Scores view');
-check('the header names the profile and the Scores view', await evaluate(
-  "[...document.querySelectorAll('#viewTabs [data-view-tab]')].map((a) => a.textContent.trim()).join()"), 'player info,scores');
+check('the header names the profile and Rankings', await evaluate(
+  "[...document.querySelectorAll('#viewTabs [data-view-tab]')].map((a) => a.textContent.trim()).join()"), 'player info,rankings');
 check('the Scores heading leads on to every score, beside it', await evaluate(
   "document.querySelector('#section-top_ranks .title-row > .title + #allScoresLink') !== null && getComputedStyle(document.getElementById('allScoresLink')).display !== 'none'"), true);
 check('the view is set aside until it is opened', await shown('scoreListView'), 'none');
-const scoresView = JSON.parse(await evaluate(`(async () => {
-  document.querySelector('[data-view-tab=scores]').click();
-  for (let i = 0; i < 40 && !document.querySelector('#scoreListBody table, #scoreListBody .play-detail, #scoreListBody .u-empty'); i++) {
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  const s = await (await fetch('/api/state')).json();
+const rankingsView = JSON.parse(await evaluate(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  document.querySelector('[data-view-tab=rankings]').click();
+  for (let i = 0; i < 40 && !document.querySelector('#leaderboardBody tbody tr'); i++) await wait(100);
+  const profiles = (await (await fetch('/api/state')).json()).profiles;
   const out = {
     address: location.search,
     view: getComputedStyle(document.getElementById('scoreListView')).display,
+    active: document.querySelector('#viewTabs .header-nav-v4__link--active')?.dataset.viewTab,
+    leaderboard: !document.getElementById('leaderboardView').hidden && document.getElementById('rankingsScoresView').hidden,
+    rows: document.querySelectorAll('#leaderboardBody tbody tr').length === profiles.length,
+    wide: document.getElementById('scoreListView').classList.contains('score-list-view--wide'),
+  };
+  return JSON.stringify(out);
+})()`));
+check('its tab opens the leaderboard, and the address says so', rankingsView.address, '?view=rankings&tab=leaderboard');
+check('it shows in place of the profile', rankingsView.view, 'block');
+check('its tab is the one marked open', rankingsView.active, 'rankings');
+check('the leaderboard is shown, the scores are not', rankingsView.leaderboard, true);
+check('every profile has a row', rankingsView.rows, true);
+check('the leaderboard is wider than the profile', rankingsView.wide, true);
+
+const scoresView = JSON.parse(await evaluate(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const drawn = () => document.querySelector('#scoreListBody table, #scoreListBody .play-detail, #scoreListBody .u-empty');
+  document.querySelector('[data-ranking-tab=scores]').click();
+  for (let i = 0; i < 40 && !drawn(); i++) await wait(100);
+  const s = await (await fetch('/api/state')).json();
+  const out = {
+    address: location.search,
     cover: getComputedStyle(document.querySelector('.profile-info__bg')).display,
     profile: getComputedStyle(document.querySelector('.user-profile-pages:not(.score-list-view)')).display,
-    active: document.querySelector('#viewTabs .header-nav-v4__link--active')?.dataset.viewTab,
     layout: s.settings.scoreList.layout,
     drawn: document.querySelector('#scoreListBody table') ? 'table' : document.querySelector('#scoreListBody .play-detail') ? 'rows' : 'empty',
     sorted: document.querySelector('#scoreListBody th[aria-sort] [data-sort]')?.dataset.sort ?? null,
@@ -3753,32 +3816,59 @@ const scoresView = JSON.parse(await evaluate(`(async () => {
       document.querySelector('#scoreListAvatar img, #scoreListAvatar *') !== null].join(),
     // The strip ends where the heading's row does, on the right.
     whoRight: (() => {
-      const who = document.querySelector('.score-list__who').getBoundingClientRect();
+      const who = document.getElementById('scoreListWho').getBoundingClientRect();
       const row = document.querySelector('.score-list__head').getBoundingClientRect();
       return Math.abs(who.right - row.right) <= 1;
     })(),
+    // The current profile alone, at the profile's width, with no one named on the rows.
+    onlyMine: [...document.querySelectorAll('#scoreListProfiles [data-profile-id]')].filter((b) => b.checked).map((b) => Number(b.dataset.profileId)).join() === String(s.profile.id),
+    narrow: !document.getElementById('scoreListView').classList.contains('score-list-view--wide'),
+    unnamed: document.querySelector('#scoreListBody .leaderboard-table__player') === null,
+    select: !document.getElementById('scoreListSelectBtn').hidden,
     reset: document.getElementById('scoreListReset') !== null,
     pageSize: document.getElementById('scoreListPageSize').value,
     savedPageSize: String(s.settings.scoreList.pageSize),
     pageFull: document.querySelectorAll('#scoreListBody [data-score-id]').length <= s.settings.scoreList.pageSize,
     changed: JSON.stringify(s.settings.scoreList) !== JSON.stringify({ ...s.settings.scoreList, show: 'best', uncounted: false, sort: 'pp', order: 'desc', search: '', mods: [], grades: [], clients: [], starsMin: null, starsMax: null, from: null, to: null }),
+    filters: document.querySelectorAll('#scoreListMods [data-value]').length > 1 || document.querySelectorAll('#scoreListBody [data-score-id]').length === 0,
   };
+  // Another profile ticked as well, when there is one: wider, each row named, Select gone, both exported.
+  const other = [...document.querySelectorAll('#scoreListProfiles [data-profile-id]')].find((b) => !b.checked);
+  if (other) {
+    other.click();
+    for (let i = 0; i < 40 && !document.getElementById('scoreListView').classList.contains('score-list-view--wide'); i++) await wait(100);
+    for (let i = 0; i < 40 && !document.querySelector('#scoreListBody .leaderboard-table__player, #scoreListBody .u-empty'); i++) await wait(100);
+    out.multi = [
+      document.getElementById('scoreListView').classList.contains('score-list-view--wide'),
+      document.getElementById('scoreListWho').hidden,
+      document.getElementById('scoreListSelectBtn').hidden,
+      /[?&]profiles=/.test(document.getElementById('scoreListExport-csv').href),
+    ].join();
+    out.named = document.querySelector('#scoreListBody .u-empty') ? null : document.querySelector('#scoreListBody .leaderboard-table__player') !== null;
+    other.click();
+    for (let i = 0; i < 40 && document.getElementById('scoreListView').classList.contains('score-list-view--wide'); i++) await wait(100);
+  }
   document.querySelector('[data-view-tab=profile]').click();
   out.back = getComputedStyle(document.getElementById('scoreListView')).display + ',' + getComputedStyle(document.querySelector('.profile-info__bg')).display;
   out.backAddress = location.search;
   return JSON.stringify(out);
 })()`));
-check('its tab opens it, and the address says so', scoresView.address, '?view=scores');
-check('it shows in place of the profile', [scoresView.view, scoresView.cover, scoresView.profile].join(), 'block,none,none');
-check('its tab is the one marked open', scoresView.active, 'scores');
+check('its Scores tab opens the list, and the address says so', scoresView.address, '?view=rankings&tab=scores');
+check('it shows in place of the profile', [scoresView.cover, scoresView.profile].join(), 'none,none');
+check('it lists the current profile alone to begin with', scoresView.onlyMine, true);
+check('at the profile\'s width, with no one named on the rows', [scoresView.narrow, scoresView.unnamed].join(), 'true,true');
 check('beside its heading, the profile\'s picture, name and pp', scoresView.who, 'true,true,true');
 check('at the right end of the heading\'s row', scoresView.whoRight, true);
+check('Select is offered on the current profile\'s own list', scoresView.select, true);
+check('the filters offer the mods its scores have', scoresView.filters, true);
 check('it is drawn as the profile last chose', scoresView.drawn === 'empty' ? SKIP : scoresView.drawn, scoresView.layout);
 check('the table marks the column it is sorted by', scoresView.drawn === 'table' ? scoresView.sorted : SKIP, scoresView.sort);
 check('each row keeps its menu inside the table', scoresView.menuInRow, true);
 check('Reset is offered exactly when the view is off its default', scoresView.reset, scoresView.changed);
 check('it shows as many at a time as the profile picked', scoresView.pageSize, scoresView.savedPageSize);
 check('and no more than that to begin with', scoresView.pageFull, true);
+check('with another profile ticked: wider, no one profile\'s figures, no Select, both exported', scoresView.multi ?? SKIP, 'true,true,true,true');
+check('and each row names whose it is', scoresView.named ?? SKIP, true);
 check('player info goes back to the profile', scoresView.back, 'none,block');
 check('and the address with it', scoresView.backAddress, '');
 

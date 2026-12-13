@@ -406,14 +406,11 @@
   }
 }
 
-/* Tracking state sits beside its switch in the Settings menu. */
+/* Tracking or not, with its dot, beside its switch at the top of the Options menu. */
 .tracking-menu-status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  color: hsl(var(--hsl-f1));
-  font-size: var(--fs-normal);
+  gap: 8px;
 }
 
 .tracking-menu-status::before {
@@ -4776,15 +4773,6 @@ html.sticky-section-tabs {
   margin-top: 12px;
 }
 
-#profileEdit > .profile-selection {
-  margin-top: 0;
-  border-top: 0;
-}
-
-.profile-selection .profile-list {
-  max-height: 320px;
-}
-
 /* A section's own confirm button, at the end of the section rather than in the footer. */
 .modal .actions--inline {
   margin-top: 10px;
@@ -8982,6 +8970,9 @@ s.bbcode-editor__glyph {
 
 .score-list-view .score-list { margin: 0; }
 
+/* The leaderboard, and scores from more than one profile: a column more, so wider than the profile. */
+.score-list-view--wide { max-width: 1200px; }
+
 .rankings-tabs {
   display: flex;
   min-height: 48px;
@@ -9045,7 +9036,6 @@ s.bbcode-editor__glyph {
 .leaderboard-table__avatar-placeholder .avatar-guest { display: block; width: 100%; height: 100%; }
 .leaderboard-table__flag { width: 25px; height: 18px; flex: none; object-fit: cover; border-radius: 2px; }
 .leaderboard-table__name { overflow: hidden; color: hsl(var(--hsl-c1)); text-overflow: ellipsis; }
-.leaderboard-table__beatmap { min-width: 220px; max-width: 460px; overflow: hidden; color: hsl(var(--hsl-h1)); text-overflow: ellipsis; text-align: left !important; }
 .leaderboard-table__mods { display: flex; justify-content: flex-end; gap: 3px; }
 .leaderboard-table__num { font-variant-numeric: tabular-nums; }
 .leaderboard-table--profiles { min-width: 760px; }
@@ -9575,13 +9565,7 @@ s.bbcode-editor__glyph {
   font-size: var(--fs-normal-2);
 }
 
-.rankings-score-table {
-  width: 100%;
-  min-width: 100%;
-  table-layout: auto;
-}
-
-.rankings-score-table-wrap { overflow: visible; }
+.score-table__player { white-space: nowrap; }
 
 .score-table th {
   padding: 2px 6px 4px;
@@ -9645,13 +9629,10 @@ s.bbcode-editor__glyph {
 
 .score-table__place {
   width: 1px;
-  min-width: 48px;
   color: hsl(var(--hsl-f1));
-  text-align: center;
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }
-
-.score-table th.score-table__place { text-align: center; }
 
 .score-table td.score-table__place {
   color: hsl(var(--hsl-f1));
