@@ -8995,6 +8995,11 @@ s.bbcode-editor__glyph {
 /* The leaderboard, and scores from more than one profile: a column more, so wider than the profile. */
 .score-list-view--wide { max-width: 1200px; }
 
+/* The header bar with it, its three columns as they are: tabs left, modes centred, buttons right. */
+.view-scores.rankings-wide .profile-info,
+.view-scores.rankings-wide .header-v4__container,
+.view-scores.rankings-wide .header-v4__nav { max-width: 1200px; }
+
 .rankings-tabs {
   display: flex;
   min-height: 48px;

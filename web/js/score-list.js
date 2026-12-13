@@ -354,9 +354,14 @@ function selectedIds() {
 /** Whether the Scores view lists more than one profile. */
 const multiSelected = () => selectedIds().length > 1;
 
-/** Wider than the profile only for scores from more than one profile, which have a column more. */
+/**
+ * Wider than the profile only for scores from more than one profile, which have a column more.
+ * The header bar widens with it (`rankings-wide`), so the two keep the same edges.
+ */
 function renderWidth() {
-  $('scoreListView').classList.toggle('score-list-view--wide', rankingTab === 'scores' && multiSelected());
+  const wide = rankingTab === 'scores' && multiSelected();
+  $('scoreListView').classList.toggle('score-list-view--wide', wide);
+  document.body.classList.toggle('rankings-wide', wide);
 }
 
 function renderProfileFilter() {
@@ -813,7 +818,7 @@ export function setRankingTab(tab, { push = true } = {}) {
 export function closeScoreList() {
   closePopovers();
   closeSortDialog();
-  document.body.classList.remove('view-scores');
+  document.body.classList.remove('view-scores', 'rankings-wide');
   renderViewTabs();
 }
 
