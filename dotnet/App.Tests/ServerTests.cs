@@ -126,6 +126,8 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.True(rows[0].GetProperty("stats").TryGetProperty("rankedScore", out _));
         Assert.True(rows[0].GetProperty("stats").TryGetProperty("playcount", out _));
         Assert.True(rows[0].TryGetProperty("rank", out _));
+        // Each profile's estimated global rank, or null where there is no curve to read it from.
+        Assert.True(rows[0].TryGetProperty("globalRank", out _));
         Assert.False(rows[0].TryGetProperty("score", out _));
         Assert.True(rows[0].GetProperty("stats").GetProperty("totalPp").GetDouble()
             > rows[1].GetProperty("stats").GetProperty("totalPp").GetDouble());

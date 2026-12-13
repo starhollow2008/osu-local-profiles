@@ -64,7 +64,10 @@ internal static class MultiProfileApi
         });
     }
 
-    /// <summary>The selected profiles ranked by total pp, kept until the database changes.</summary>
+    /// <summary>
+    /// The selected profiles ranked by total pp, each with its estimated global rank as its own
+    /// profile page gives it (<see cref="Ranks.Estimate"/>), kept until the database changes.
+    /// </summary>
     public static Answer Leaderboard(HttpRequest request, ServerOptions opts)
     {
         var (profiles, error) = RequestedProfiles(request, opts);
@@ -88,6 +91,7 @@ internal static class MultiProfileApi
                     rank = offset + index + 1,
                     profile = row.Profile,
                     stats = row.Stats,
+                    globalRank = Ranks.Estimate(row.Stats.TotalPp, mode),
                 }).ToList(),
             };
         }

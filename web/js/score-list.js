@@ -558,7 +558,7 @@ function render() {
 /** Bumped by each ask for another profile's figures, so a late answer is dropped. */
 let otherWhoGeneration = 0;
 
-/** One profile listed that isn't the current one: its picture, name and total pp, from the leaderboard. */
+/** One profile listed that isn't the current one: its picture, name, estimated rank and total pp, from the leaderboard. */
 async function renderOtherWho(id) {
   const mine = ++otherWhoGeneration;
   if (id == null) {
@@ -574,6 +574,11 @@ async function renderOtherWho(id) {
       ? `<img src="${escapeHtml(assetUrl(p.avatarUrl))}" alt="">`
       : guestAvatar(p.name ?? '');
     $('scoreListOtherName').textContent = p.name ?? '';
+    // Estimated as the current profile's is, from the same curve; left out when there is none.
+    const rank = row.globalRank;
+    $('scoreListOtherRank').hidden = !rank;
+    $('scoreListOtherRank').textContent = rank ? t('scoreList.rankGlobal', { rank: fmt(rank.rank) }) : '';
+    $('scoreListOtherRank').title = rank ? `${t('rank.estimatedFrom', { dump: rank.dump })}. ${t('rank.approximate')}` : '';
     $('scoreListOtherPp').textContent = `${fmtPp(row.stats?.totalPp ?? 0)} pp`;
     $('scoreListOtherWho').hidden = false;
   } catch {
