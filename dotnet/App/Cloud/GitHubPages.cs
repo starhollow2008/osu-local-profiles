@@ -226,10 +226,12 @@ internal sealed class GitHubPages(HttpClient http, string dataDir)
 
         const string branch = Branch;
         var content = Convert.ToBase64String(Encoding.UTF8.GetBytes(html));
+        var hasPages = status == 200 && HasPages(existing);
         var (hasBranch, _) = await Call(account, HttpMethod.Get, $"/repos/{owner}/{repo}/git/ref/heads/{branch}");
         if (hasBranch == 404)
         {
             await FirstCommit(account, owner, repo, content);
+            hasPages = await PagesTurnedOn(account, owner, repo);
         }
         else
         {
@@ -237,12 +239,17 @@ internal sealed class GitHubPages(HttpClient http, string dataDir)
         }
 
         /*
-         * A gh-pages branch turns Pages on by itself. Asking as well makes sure, but GitHub's Pages API
-         * wants the repo scope, private repositories and all, which the app doesn't ask for: refused, the
-         * branch is relied on. 409 is Pages already on.
+         * A gh-pages branch turns Pages on by itself, within seconds. Only when it hasn't is Pages asked
+         * for: asked while it is turning on, GitHub runs two builds at once and emails the one that
+         * fails. The Pages API wants the repo scope, private repositories and all, which the app
+         * doesn't ask for, so a refusal leaves it to the branch.
          */
-        var (turnedOn, pages) = await Call(account, HttpMethod.Post, $"/repos/{owner}/{repo}/pages", new { source = new { branch, path = "/" } });
-        var url = turnedOn == 201 && Str(pages, "html_url") is { Length: > 0 } served ? served : pageUrl;
+        var url = pageUrl;
+        if (!hasPages)
+        {
+            var (turnedOn, pages) = await Call(account, HttpMethod.Post, $"/repos/{owner}/{repo}/pages", new { source = new { branch, path = "/" } });
+            if (turnedOn == 201 && Str(pages, "html_url") is { Length: > 0 } served) url = served;
+        }
         if (Account is { } now) CloudFile.Write(AccountFile, now with { Repo = repo, PublishedAt = Js.Now(), PageUrl = url });
         return url;
     }
@@ -281,6 +288,24 @@ internal sealed class GitHubPages(HttpClient http, string dataDir)
         if (commitMade != 201 || Str(commit, "sha") is not { } sha) throw Refused("take the page", commit);
         var (refMade, made) = await Call(account, HttpMethod.Post, $"/repos/{owner}/{repo}/git/refs", new { @ref = $"refs/heads/{Branch}", sha });
         if (refMade != 201) throw Refused("make the page's branch", made);
+    }
+
+    /// <summary>How long a new gh-pages branch is given to turn Pages on, between looks.</summary>
+    internal TimeSpan PagesWait { get; init; } = TimeSpan.FromSeconds(2);
+
+    private static bool HasPages(JsonElement repository) =>
+        repository.ValueKind == JsonValueKind.Object && repository.TryGetProperty("has_pages", out var on) && on.ValueKind == JsonValueKind.True;
+
+    /// <summary>Whether the new branch has turned Pages on, looked at a few times over some seconds.</summary>
+    private async Task<bool> PagesTurnedOn(GitHubAccount account, string owner, string repo)
+    {
+        for (var look = 0; look < 6; look++)
+        {
+            await Task.Delay(PagesWait);
+            var (found, repository) = await Call(account, HttpMethod.Get, $"/repos/{owner}/{repo}");
+            if (found == 200 && HasPages(repository)) return true;
+        }
+        return false;
     }
 
     /// <summary>The page replaced, by its sha. A repository made a moment ago can answer 409 once.</summary>

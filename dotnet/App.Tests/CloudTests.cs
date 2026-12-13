@@ -55,10 +55,16 @@ public sealed class CloudTests : IDisposable
     public async Task A_first_publish_makes_the_repository_and_its_page_branch_and_writes_the_page()
     {
         SignInToGitHub();
+        var made = false;
+        (HttpStatusCode, object?, string?) Create()
+        {
+            made = true;
+            return (HttpStatusCode.Created, new { default_branch = "main" }, null);
+        }
         var handler = new FakeHandler((request, _) => (request.Method.Method, request.RequestUri!.AbsolutePath) switch
         {
-            ("GET", "/repos/Player/osu-profile") => (HttpStatusCode.NotFound, new { message = "Not Found" }, null),
-            ("POST", "/user/repos") => (HttpStatusCode.Created, new { default_branch = "main" }, null),
+            ("GET", "/repos/Player/osu-profile") => made ? Ok(new { has_pages = false }) : (HttpStatusCode.NotFound, new { message = "Not Found" }, null),
+            ("POST", "/user/repos") => Create(),
             ("GET", "/repos/Player/osu-profile/git/ref/heads/gh-pages") => (HttpStatusCode.NotFound, null, null),
             ("POST", "/repos/Player/osu-profile/git/blobs") => (HttpStatusCode.Created, new { sha = "page" }, null),
             ("POST", "/repos/Player/osu-profile/git/trees") => (HttpStatusCode.Created, new { sha = "files" }, null),
@@ -68,13 +74,15 @@ public sealed class CloudTests : IDisposable
             ("POST", "/repos/Player/osu-profile/pages") => (HttpStatusCode.NotFound, new { message = "Not Found" }, null),
             var other => throw new InvalidOperationException($"unexpected {other}"),
         });
-        var pages = new GitHubPages(new HttpClient(handler), dir);
+        var pages = new GitHubPages(new HttpClient(handler), dir) { PagesWait = TimeSpan.Zero };
 
         var url = await pages.Publish("<!DOCTYPE html><p>hi</p>");
 
         Assert.Equal("https://player.github.io/osu-profile/", url);
-        var made = JsonDocument.Parse(handler.Asked.Single(a => a.Url.EndsWith("/user/repos", StringComparison.Ordinal)).Body).RootElement;
-        Assert.Contains(GitHubPages.Marker, made.GetProperty("description").GetString(), StringComparison.Ordinal);
+        var repository = JsonDocument.Parse(handler.Asked.Single(a => a.Url.EndsWith("/user/repos", StringComparison.Ordinal)).Body).RootElement;
+        Assert.Contains(GitHubPages.Marker, repository.GetProperty("description").GetString(), StringComparison.Ordinal);
+        // The branch didn't turn Pages on in time, so it was asked for, once.
+        Assert.Single(handler.Asked, a => a.Url.EndsWith("/pages", StringComparison.Ordinal));
         // One commit, so one Pages build: the page, and .nojekyll to serve it as it is.
         Assert.DoesNotContain(handler.Asked, a => a.Method == HttpMethod.Put);
         var blob = JsonDocument.Parse(handler.Asked.Single(a => a.Url.EndsWith("/git/blobs", StringComparison.Ordinal)).Body).RootElement;
@@ -93,6 +101,36 @@ public sealed class CloudTests : IDisposable
         Assert.Equal(url, kept.PageUrl);
         Assert.NotNull(kept.PublishedAt);
         Assert.Null(pages.State().Error);
+    }
+
+    [Fact]
+    public async Task Pages_turned_on_by_the_new_branch_is_not_asked_for_again()
+    {
+        SignInToGitHub();
+        var made = false;
+        (HttpStatusCode, object?, string?) Create()
+        {
+            made = true;
+            return (HttpStatusCode.Created, new { default_branch = "main" }, null);
+        }
+        var looks = 0;
+        var handler = new FakeHandler((request, _) => (request.Method.Method, request.RequestUri!.AbsolutePath) switch
+        {
+            // Pages comes on at the second look after the branch is made.
+            ("GET", "/repos/Player/osu-profile") => made ? Ok(new { has_pages = ++looks >= 2 }) : (HttpStatusCode.NotFound, null, null),
+            ("POST", "/user/repos") => Create(),
+            ("GET", "/repos/Player/osu-profile/git/ref/heads/gh-pages") => (HttpStatusCode.NotFound, null, null),
+            ("POST", "/repos/Player/osu-profile/git/blobs") => (HttpStatusCode.Created, new { sha = "page" }, null),
+            ("POST", "/repos/Player/osu-profile/git/trees") => (HttpStatusCode.Created, new { sha = "files" }, null),
+            ("POST", "/repos/Player/osu-profile/git/commits") => (HttpStatusCode.Created, new { sha = "first" }, null),
+            ("POST", "/repos/Player/osu-profile/git/refs") => (HttpStatusCode.Created, new { }, null),
+            var other => throw new InvalidOperationException($"unexpected {other}"),
+        });
+
+        var url = await new GitHubPages(new HttpClient(handler), dir) { PagesWait = TimeSpan.Zero }.Publish("<p></p>");
+
+        Assert.Equal("https://player.github.io/osu-profile/", url);
+        Assert.Equal(2, looks);
     }
 
     [Fact]
@@ -121,11 +159,10 @@ public sealed class CloudTests : IDisposable
         SignInToGitHub(repo: "osu-profile");
         var handler = new FakeHandler((request, _) => (request.Method.Method, request.RequestUri!.AbsolutePath) switch
         {
-            ("GET", "/repos/Player/osu-profile") => Ok(new { default_branch = "main" }),
+            ("GET", "/repos/Player/osu-profile") => Ok(new { default_branch = "main", has_pages = true }),
             ("GET", "/repos/Player/osu-profile/git/ref/heads/gh-pages") => Ok(new { @object = new { sha = "page" } }),
             ("GET", "/repos/Player/osu-profile/contents/index.html") => Ok(new { sha = "abc" }),
             ("PUT", "/repos/Player/osu-profile/contents/index.html") => Ok(new { }),
-            ("POST", "/repos/Player/osu-profile/pages") => (HttpStatusCode.Conflict, new { message = "already enabled" }, null),
             var other => throw new InvalidOperationException($"unexpected {other}"),
         });
 
@@ -134,7 +171,7 @@ public sealed class CloudTests : IDisposable
         var put = JsonDocument.Parse(handler.Asked.Single(a => a.Method == HttpMethod.Put).Body).RootElement;
         Assert.Equal("abc", put.GetProperty("sha").GetString());
         Assert.Equal("gh-pages", put.GetProperty("branch").GetString());
-        Assert.DoesNotContain(handler.Asked, a => a.Url.EndsWith("/git/refs", StringComparison.Ordinal) || a.Url.EndsWith("/user/repos", StringComparison.Ordinal));
+        Assert.DoesNotContain(handler.Asked, a => a.Method == HttpMethod.Post);
     }
 
     [Fact]
