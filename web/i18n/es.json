@@ -1155,5 +1155,13 @@
   "rankings.performance": "Rendimiento",
   "rankings.showScores": "Ver las puntuaciones de {name}",
   "rankings.noCountry": "Sin país",
-  "rankings.scoresTab": "puntuaciones"
+  "rankings.scoresTab": "puntuaciones",
+  "installSettings.readStableMemory": "Leer osu!stable mientras se ejecuta",
+  "installSettings.readStableMemoryHint": "Registra el estado de clasificación, los fallos, abandonos y reintentos desde el juego, como hacen las herramientas de overlay.",
+  "stableReading.reading": "Leyendo osu!stable.",
+  "stableReading.waiting": "osu!stable no se está ejecutando.",
+  "stableReading.unrecognised": "Esta versión de osu!stable aún no se puede leer.",
+  "stableReading.unsupported": "Por ahora solo en Windows.",
+  "stableNote.reading": "<b>¿Juegas en osu!stable?</b> Las puntuaciones solo se registran después de salir de la pantalla de resultados y volver a la selección de canciones.",
+  "setting.statusFromStable": "Con solo osu!stable, un mapa cuenta hasta que lo selecciones en osu!stable."
 }

@@ -1155,5 +1155,13 @@
   "rankings.performance": "パフォーマンス",
   "rankings.showScores": "{name} のスコアを表示",
   "rankings.noCountry": "国が設定されていません",
-  "rankings.scoresTab": "スコア"
+  "rankings.scoresTab": "スコア",
+  "installSettings.readStableMemory": "起動中の osu!stable を読み取る",
+  "installSettings.readStableMemoryHint": "オーバーレイツールと同じように、ランク状態、失敗、中断、リトライをゲームから記録します。",
+  "stableReading.reading": "osu!stable を読み取り中です。",
+  "stableReading.waiting": "osu!stable は起動していません。",
+  "stableReading.unrecognised": "このバージョンの osu!stable はまだ読み取れません。",
+  "stableReading.unsupported": "現在は Windows のみです。",
+  "stableNote.reading": "<b>osu!stable でプレイしていますか？</b> スコアはリザルト画面を抜けて選曲画面に戻ったあとにだけ記録されます。",
+  "setting.statusFromStable": "osu!stable だけの場合、ビートマップは osu!stable で選ぶまでカウントされます。"
 }

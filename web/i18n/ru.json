@@ -1155,5 +1155,13 @@
   "rankings.performance": "Производительность",
   "rankings.showScores": "Показать результаты {name}",
   "rankings.noCountry": "Страна не указана",
-  "rankings.scoresTab": "результаты"
+  "rankings.scoresTab": "результаты",
+  "installSettings.readStableMemory": "Считывать osu!stable во время работы",
+  "installSettings.readStableMemoryHint": "Записывает рейтинговый статус, провалы, выходы и повторы из игры, как это делают оверлеи.",
+  "stableReading.reading": "Считывается osu!stable.",
+  "stableReading.waiting": "osu!stable не запущена.",
+  "stableReading.unrecognised": "Эту версию osu!stable пока нельзя считать.",
+  "stableReading.unsupported": "Пока только в Windows.",
+  "stableNote.reading": "<b>Играете в osu!stable?</b> Результаты записываются только после того, как вы уйдёте с экрана результатов обратно к выбору песни.",
+  "setting.statusFromStable": "Только с osu!stable карта учитывается, пока вы не выберете её в osu!stable."
 }

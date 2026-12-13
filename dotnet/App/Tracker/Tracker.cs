@@ -58,6 +58,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
     private List<McosuWatcher> mcosuWatchers = [];
     private List<NekiWatcher> nekiWatchers = [];
     private SongsWatcher? songsWatcher;
+    private StableWatcher? stableWatcher;
     private bool enabled;
     private double liveFrom;
     private long profile = profileId;
@@ -83,6 +84,15 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
     public event Action<RecomputeResult>? Recalculated;
 
     public BeatmapResolver Beatmaps => resolver;
+
+    /// <summary>
+    /// Whether to read osu!stable while it runs (<c>readStableMemory</c>): asked on every look, so
+    /// turning it off in Settings takes effect at once. On when nothing says otherwise.
+    /// </summary>
+    public Func<bool> StableMemoryEnabled { get; set; } = () => true;
+
+    /// <summary>Where reading osu!stable stands (<see cref="StableReading"/>), or null with no osu!stable to read.</summary>
+    public string? StableReadingState => stableWatcher?.State;
 
     /// <summary>Stop for imports of past plays, and for recalculating every score (#56).</summary>
     public Stopper ImportStop { get; } = new();
@@ -258,6 +268,13 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
             w.Start();
         }
 
+        // osu!stable's ranked status and the attempts it keeps no replay of, read from the game itself.
+        if (installs.Any(i => i.Kind == "stable"))
+        {
+            stableWatcher = new StableWatcher(() => StableMemoryEnabled(), HandleStableStatuses, HandleStableUnfinished);
+            stableWatcher.Start();
+        }
+
         var songs = installs.Where(i => i.Kind != "lazer").SelectMany(i => i.BeatmapRoots).ToList();
         songs = [.. songs.Where((p, n) => songs.FindIndex(o => SamePath(o, p)) == n)];
         if (songs.Count > 0)
@@ -292,6 +309,8 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         nekiWatchers = [];
         songsWatcher?.Stop();
         songsWatcher = null;
+        stableWatcher?.Stop();
+        stableWatcher = null;
         resolver.OnMiss = null;
         enabled = false;
     }
@@ -924,6 +943,43 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
             foreach (var attempt in attempts)
             {
                 var result = Incomplete.IngestAttempt(attempt, new IncompleteContext(db, resolver, profile, LiveCutoff, CurrentFilter(), "live"));
+                if (result.Status == "added") IncompletePlay?.Invoke(result.Play!);
+                else if (result.Status == "filtered") ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, "incomplete");
+                else Skip?.Invoke(result.Reason!);
+            }
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>Ranked statuses osu!stable showed: on the beatmaps, and the scores set on them.</summary>
+    private void HandleStableStatuses(IReadOnlyList<(string Md5, int RankedStatus)> statuses)
+    {
+        Queue(() =>
+        {
+            foreach (var (md5, status) in statuses) Clients.Beatmaps.ApplyStableStatus(db, resolver, md5, status);
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// osu!stable's fails, quits and retries. A play under a name that isn't one of the profile's is
+    /// someone else's (spectating), and is left out; an unknown identity fails towards yours.
+    /// </summary>
+    private void HandleStableUnfinished(IReadOnlyList<Clients.Stable.StableAttempt> attempts)
+    {
+        Arrived();
+        Queue(() =>
+        {
+            var identity = Players.Resolve(db, profile, installs);
+            foreach (var attempt in attempts)
+            {
+                // Nobody signed in ("Guest") says nothing about who played, which counts as yours.
+                if (attempt.KnownPlayer is { } player && identity.Names.Count > 0 && !identity.Names.Contains(Js.ToLower(player)))
+                {
+                    Skip?.Invoke("another-player");
+                    continue;
+                }
+                var result = Incomplete.IngestStablePlay(attempt, new IncompleteContext(db, resolver, profile, LiveCutoff, CurrentFilter(), "live"));
                 if (result.Status == "added") IncompletePlay?.Invoke(result.Play!);
                 else if (result.Status == "filtered") ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, "incomplete");
                 else Skip?.Invoke(result.Reason!);

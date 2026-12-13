@@ -1155,5 +1155,13 @@
   "rankings.performance": "表现",
   "rankings.showScores": "查看 {name} 的成绩",
   "rankings.noCountry": "未设置国家",
-  "rankings.scoresTab": "成绩"
+  "rankings.scoresTab": "成绩",
+  "installSettings.readStableMemory": "在 osu!stable 运行时读取",
+  "installSettings.readStableMemoryHint": "像叠加层工具一样，从游戏中记录排名状态、失败、退出和重试。",
+  "stableReading.reading": "正在读取 osu!stable。",
+  "stableReading.waiting": "osu!stable 没有在运行。",
+  "stableReading.unrecognised": "目前还无法读取这个版本的 osu!stable。",
+  "stableReading.unsupported": "目前仅支持 Windows。",
+  "stableNote.reading": "<b>在 osu!stable 上游玩吗？</b>成绩只有在你离开结算画面、回到选歌界面后才会记录。",
+  "setting.statusFromStable": "只有 osu!stable 时，谱面在你于 osu!stable 中选择它之前都会计入。"
 }

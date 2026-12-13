@@ -80,7 +80,8 @@ function countingNoteRest(counting) {
    * instead, which has to be said plainly -- it is the one case where the profile counts
    * unranked plays without anybody having asked it to.
    */
-  if (counting?.countUnresolved) {
+  // Read from osu!stable as it runs, statuses do arrive, so this isn't the case any more.
+  if (counting?.countUnresolved && !counting?.statusFromStable) {
     return (
       t('note.stableOnly') + (plays ? ` ${plays}` : '')
     );

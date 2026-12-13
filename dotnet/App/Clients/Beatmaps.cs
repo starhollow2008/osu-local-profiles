@@ -461,6 +461,30 @@ internal static partial class Beatmaps
     });
 
     /// <summary>
+    /// A beatmap's ranked status as osu!stable has it right now (<see cref="Stable.StableReader"/>):
+    /// on the beatmap, and on the scores set on it, as <see cref="RefreshStatuses"/> does for
+    /// <c>online.db</c>. Imported scores are left as osu! reported them. False when nothing changed.
+    /// </summary>
+    public static bool ApplyStableStatus(Database db, BeatmapResolver resolver, string md5, int stableStatus) => db.Serialized(() =>
+    {
+        if (Stable.StableReader.WebStatus(stableStatus) is not { } status) return false;
+        // Cached first, so a beatmap seen before it was ever played has a row to hold its status.
+        resolver.Resolve(md5);
+        if (db.Get("SELECT status FROM beatmaps WHERE md5 = ?", r => r.IsDBNull(0) ? (double?)null : r.GetDouble(0), md5) == status) return false;
+        var ranked = Status.AwardsPp(status) ? 1 : 0;
+        db.Transaction(() =>
+        {
+            db.Run("UPDATE beatmaps SET status = ?, submitted_at = NULL, ranked_at = NULL WHERE md5 = ?", status, md5);
+            db.Run("""
+                UPDATE scores SET map_status = ?, ranked = CASE WHEN ? = 1 AND mods_ranked = 1 THEN 1 ELSE 0 END
+                 WHERE beatmap_md5 = ? AND imported_at IS NULL AND (map_status IS NOT ? OR ranked IS NOT
+                       (CASE WHEN ? = 1 AND mods_ranked = 1 THEN 1 ELSE 0 END))
+                """, status, ranked, md5, status, ranked);
+        });
+        return true;
+    });
+
+    /// <summary>
     /// Fill in the original-language artist and title for beatmaps cached before those columns
     /// existed, <c>''</c> where a file has none or cannot be read so it is never read twice.
     /// </summary>

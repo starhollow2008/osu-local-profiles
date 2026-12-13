@@ -1155,5 +1155,13 @@
   "rankings.performance": "Prestation",
   "rankings.showScores": "Visa resultat för {name}",
   "rankings.noCountry": "Inget land angivet",
-  "rankings.scoresTab": "resultat"
+  "rankings.scoresTab": "resultat",
+  "installSettings.readStableMemory": "Läs osu!stable medan det körs",
+  "installSettings.readStableMemoryHint": "Registrerar rankstatus, misslyckanden, avbrott och omförsök från spelet, som överlagringsverktyg gör.",
+  "stableReading.reading": "Läser osu!stable.",
+  "stableReading.waiting": "osu!stable körs inte.",
+  "stableReading.unrecognised": "Den här versionen av osu!stable kan inte läsas än.",
+  "stableReading.unsupported": "Bara på Windows än så länge.",
+  "stableNote.reading": "<b>Spelar du på osu!stable?</b> Resultat registreras först när du lämnar resultatskärmen och går tillbaka till låtvalet.",
+  "setting.statusFromStable": "Med bara osu!stable räknas en beatmap tills du väljer den i osu!stable."
 }

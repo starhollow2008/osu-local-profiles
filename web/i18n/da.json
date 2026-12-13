@@ -1155,5 +1155,13 @@
   "rankings.performance": "Præstation",
   "rankings.showScores": "Vis resultater for {name}",
   "rankings.noCountry": "Intet land valgt",
-  "rankings.scoresTab": "resultater"
+  "rankings.scoresTab": "resultater",
+  "installSettings.readStableMemory": "Læs osu!stable, mens det kører",
+  "installSettings.readStableMemoryHint": "Registrerer rangstatus, fejl, afbrydelser og genforsøg fra spillet, som overlay-værktøjer gør.",
+  "stableReading.reading": "Læser osu!stable.",
+  "stableReading.waiting": "osu!stable kører ikke.",
+  "stableReading.unrecognised": "Denne version af osu!stable kan ikke læses endnu.",
+  "stableReading.unsupported": "Kun på Windows indtil videre.",
+  "stableNote.reading": "<b>Spiller du på osu!stable?</b> Resultater registreres først, når du forlader resultatskærmen og går tilbage til sangvalget.",
+  "setting.statusFromStable": "Med osu!stable alene tæller et beatmap, indtil du vælger det i osu!stable."
 }

@@ -221,10 +221,23 @@ from each `.osu`, unique matches only. On 20 real logs it matched 59 of 59 attem
 and unsubmitted attempts are separate sources beside replays, and preview and import share
 `checkIncompletePlay`/`checkUnsubmittedAttempt`, so the preview's numbers are the import's.
 
-**osu!stable's unfinished plays can't be counted** (measured on `b20260711.1`, roadmap 5.12). Its
+**osu!stable's unfinished plays aren't in any file** (measured on `b20260711.1`, roadmap 5.12). Its
 logs say nothing about plays. The only trace is a per-beatmap "last played" time in `osu!.db`,
-which can't count retries or tell a fail from a pass. Don't build a play counter on it. The page
-says so (`showStableNote`), and `ingestIncompletePlay` stays client-agnostic.
+which can't count retries or tell a fail from a pass. Don't build a play counter on it.
+
+**So they are read from the game while it runs** (`dotnet/App/Clients/Stable/`, ported from
+[tosu](https://github.com/tosuapp/tosu), LGPL-3.0). `StableReader` finds tosu's patterns in
+osu!stable's memory once it has started and follows tosu's pointers to the screen, the selected
+beatmap (MD5, ids, ranked status), the play (mods, judgements, health) and the retry count; it only
+reads. `StableSession` turns those frames into attempts that ended anywhere but a results screen (a
+quit, a retry, a solo fail) or whose health ran out without No Fail (a multiplayer fail, which plays
+on to the results with no replay), never a watched replay or one with nothing judged.
+`Tracker/StableWatcher.cs` reads a few times a second on its own thread, only a 32-bit `osu!.exe`
+(lazer's is 64-bit), and gives up on a process whose patterns never turn up: an osu! version tosu's
+patterns don't match, said in Settings -> Tracking until osu! starts again. Attempts go through
+`Incomplete.IngestStablePlay` like neki's, under a name that must be one of the profile's (spectating
+is someone else's). Windows only: Linux's `/proc/<pid>/mem` needs ptrace rights a normal user lacks.
+`readStableMemory` in config.json turns it off; on by default.
 
 ## Whose replay is it?
 
@@ -760,10 +773,14 @@ Verified on a real install.
   against the install; a stale one falls back to `<root>/Songs`.
 - **The signed-in username** is in the cfg only if "remember" was ticked. Otherwise
   `detectLocalSessions` finds nothing and the page falls back to typing a name.
-- **Ranked status for stable plays comes from lazer's `online.db`.** A stable-only install resolves
-  every beatmap to `UNRESOLVED_STATUS`; pp is unaffected. `BeatmapResolver.knowsStatus` is false and
-  `countsSql` counts unresolved beatmaps too. The Scores note says so and the beatmap-status
-  settings are dimmed. It isn't a setting: it follows what the machine knows.
+- **Ranked status for stable plays comes from lazer's `online.db`, and from the game itself.** A
+  stable-only install resolves every beatmap to `UNRESOLVED_STATUS`; pp is unaffected.
+  `BeatmapResolver.knowsStatus` is false and `countsSql` counts unresolved beatmaps too. Reading
+  osu!stable while it runs (above) gives each beatmap selected or played its real status
+  (`Beatmaps.ApplyStableStatus`, onto its scores as `RefreshStatuses` does), so those then follow the
+  Scores & pp statuses; a map it hasn't seen still counts. Stable files pending, WIP and graveyard
+  as one, so they become pending, and "not submitted" stays `UNRESOLVED_STATUS`, which a stable-only
+  install still counts.
 - **A beatmap downloaded mid-session** (osu!direct, every multiplayer pick you lacked) lands in a new
   `Songs` folder the replay watcher doesn't see. `SongsWatcher` (`dotnet/App/Tracker/Watchers.cs`)
   watches `Songs` itself, non-recursively (a recursive watch is an inotify watch per set folder on

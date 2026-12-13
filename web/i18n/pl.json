@@ -1167,5 +1167,13 @@
   "rankings.performance": "Wydajność",
   "rankings.showScores": "Pokaż wyniki profilu {name}",
   "rankings.noCountry": "Nie ustawiono kraju",
-  "rankings.scoresTab": "wyniki"
+  "rankings.scoresTab": "wyniki",
+  "installSettings.readStableMemory": "Odczytuj osu!stable podczas działania",
+  "installSettings.readStableMemoryHint": "Zapisuje status rankingowy, porażki, przerwania i ponowienia z gry, tak jak narzędzia do nakładek.",
+  "stableReading.reading": "Odczytywanie osu!stable.",
+  "stableReading.waiting": "osu!stable nie jest uruchomione.",
+  "stableReading.unrecognised": "Tej wersji osu!stable nie da się jeszcze odczytać.",
+  "stableReading.unsupported": "Na razie tylko w systemie Windows.",
+  "stableNote.reading": "<b>Grasz na osu!stable?</b> Wyniki są zapisywane dopiero po wyjściu z ekranu wyników i powrocie do wyboru utworu.",
+  "setting.statusFromStable": "Przy samym osu!stable beatmapa się liczy, dopóki nie wybierzesz jej w osu!stable."
 }

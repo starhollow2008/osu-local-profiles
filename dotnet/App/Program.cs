@@ -228,6 +228,8 @@ var handedOff = false;
 
 var resolver = new OsuLocalProfiles.Clients.BeatmapResolver(db, installs);
 var tracker = new OsuLocalProfiles.Tracker.PlayTracker(db, resolver, installs, active.Id, active.TrackingSince, calculator);
+// Settings -> Tracking: whether osu!stable is read while it runs, asked each time it looks.
+tracker.StableMemoryEnabled = () => config["readStableMemory"] is not { ValueKind: System.Text.Json.JsonValueKind.False };
 Startup.Announce(db, tracker);
 
 /*

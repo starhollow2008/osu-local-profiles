@@ -174,6 +174,25 @@ internal static class Incomplete
 
     public static IncompleteResult IngestNekiPlay(NekiRecentPlay play, IncompleteContext ctx) => Settle(CheckNekiPlay(play, ctx), ctx);
 
+    /// <summary>An osu!stable attempt's key: its beatmap and the moment it started, as read from the game.</summary>
+    public static string StableKey(Clients.Stable.StableAttempt attempt) =>
+        $"stable:{attempt.Md5}:{Js.NumberToString(attempt.StartedAt)}";
+
+    /// <summary>
+    /// Everything <see cref="IngestStablePlay"/> decides, without writing anything: an osu!stable
+    /// attempt read from the game (<see cref="StableWatcher"/>) that stable kept no replay of. osu!
+    /// counts a stable fail or quit, so it is not an unsubmitted attempt.
+    /// </summary>
+    public static IncompleteResult CheckStablePlay(Clients.Stable.StableAttempt attempt, IncompleteContext ctx)
+    {
+        if (attempt.EndedAt < ctx.TrackingSince) return new IncompleteResult("skipped", "too-old");
+        var key = StableKey(attempt);
+        if (IsRecorded(ctx, key)) return new IncompleteResult("skipped", "duplicate");
+        return Assess(new Recording(key, attempt.Md5, null, attempt.EndedAt, attempt.StartedAt, null, false, attempt.Mode, "stable", attempt.KnownPlayer), ctx);
+    }
+
+    public static IncompleteResult IngestStablePlay(Clients.Stable.StableAttempt attempt, IncompleteContext ctx) => Settle(CheckStablePlay(attempt, ctx), ctx);
+
     /// <summary>
     /// What lazer's logs hold that a profile has not tracked: plays osu! counted but never wrote a
     /// replay for, and attempts it could not submit, from every session that changed since

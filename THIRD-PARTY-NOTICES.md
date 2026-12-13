@@ -23,6 +23,7 @@ commercially, check each component's terms against what's actually in `dist/<bui
 | [SixLabors.ImageSharp](https://github.com/SixLabors/ImageSharp) | pulled in by osu!'s beatmap handling | Six Labors Split License (Apache-2.0 for open-source use) |
 | [SharpCompress](https://github.com/adamhathcock/sharpcompress) | archive handling in osu!'s IO layer, and the replay block lazer appends | MIT |
 | various osu! transitive dependencies | AutoMapper, MessagePack, Newtonsoft.Json, SQLitePCLRaw, Remotion.Linq and similar | individually permissive; see each package on NuGet |
+| [tosu](https://github.com/tosuapp/tosu) (© Mikhail Babynichev and contributors) | reading osu!stable while it runs: its memory patterns and pointer offsets for the screen, the beatmap and its ranked status, the play, the retry count and replay watching (`packages/tosu/src/memory/stable.ts`), and its pattern scan (`packages/tsprocess`), ported to C# in `dotnet/App/Clients/Stable/` | LGPL-3.0, combined here under the AGPL-3.0 |
 
 The rank curves in `dotnet/App/Calc/rank-tables/` are derived from osu!'s public
 [data.ppy.sh](https://data.ppy.sh) dumps. They hold no personal data, only a pp-to-rank curve

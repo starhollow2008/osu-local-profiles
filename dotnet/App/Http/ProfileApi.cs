@@ -102,6 +102,10 @@ internal static class ProfileApi
                 e.Scoring,
                 e.CountUnresolved,
                 e.CountUnsubmitted,
+                // osu!stable read while it runs (Tracker/StableWatcher.cs): statuses arrive from the game,
+                // so the unranked-beatmap settings apply to every beatmap it has seen.
+                statusFromStable = opts.Tracker?.StableReadingState is { } reading
+                    && reading is not (Tracker.StableReading.Off or Tracker.StableReading.Unsupported),
                 // Priced by the player's own osu! source rather than a release: the one departure from
                 // osu! that is about the formula itself, so the note has to say it.
                 // A rosu-pp rework (#66) prices osu!standard alone, so the other modes are osu!'s as ever.

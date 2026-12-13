@@ -1155,5 +1155,13 @@
   "rankings.performance": "Prestaties",
   "rankings.showScores": "Scores van {name} bekijken",
   "rankings.noCountry": "Geen land ingesteld",
-  "rankings.scoresTab": "scores"
+  "rankings.scoresTab": "scores",
+  "installSettings.readStableMemory": "osu!stable uitlezen terwijl het draait",
+  "installSettings.readStableMemoryHint": "Legt rankstatus, fails, afbrekingen en herkansingen vast vanuit het spel, zoals overlaytools doen.",
+  "stableReading.reading": "osu!stable wordt uitgelezen.",
+  "stableReading.waiting": "osu!stable draait niet.",
+  "stableReading.unrecognised": "Deze versie van osu!stable kan nog niet worden uitgelezen.",
+  "stableReading.unsupported": "Voorlopig alleen op Windows.",
+  "stableNote.reading": "<b>Speel je op osu!stable?</b> Scores worden pas vastgelegd nadat je het resultatenscherm verlaat en teruggaat naar de nummerselectie.",
+  "setting.statusFromStable": "Met alleen osu!stable telt een beatmap mee totdat je hem in osu!stable selecteert."
 }

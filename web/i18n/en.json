@@ -1172,5 +1172,13 @@
   "rankings.performance": "Performance",
   "rankings.showScores": "Show {name}'s scores",
   "rankings.noCountry": "No country set",
-  "rankings.scoresTab": "scores"
+  "rankings.scoresTab": "scores",
+  "installSettings.readStableMemory": "Read osu!stable while it runs",
+  "installSettings.readStableMemoryHint": "Records ranked status, fails, quits and retries from the game, as overlay tools do.",
+  "stableReading.reading": "Reading osu!stable.",
+  "stableReading.waiting": "osu!stable isn't running.",
+  "stableReading.unrecognised": "This version of osu!stable can't be read yet.",
+  "stableReading.unsupported": "Only on Windows for now.",
+  "stableNote.reading": "<b>Playing on osu!stable?</b> Scores are only recorded after you leave the results screen and go back to song select.",
+  "setting.statusFromStable": "With osu!stable alone, a beatmap counts until you select it in osu!stable."
 }

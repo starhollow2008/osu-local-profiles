@@ -1155,5 +1155,13 @@
   "rankings.performance": "퍼포먼스",
   "rankings.showScores": "{name}의 점수 보기",
   "rankings.noCountry": "국가가 설정되지 않음",
-  "rankings.scoresTab": "점수"
+  "rankings.scoresTab": "점수",
+  "installSettings.readStableMemory": "실행 중인 osu!stable 읽기",
+  "installSettings.readStableMemoryHint": "오버레이 도구처럼 게임에서 랭크 상태, 실패, 중단, 재시도를 기록합니다.",
+  "stableReading.reading": "osu!stable을 읽는 중입니다.",
+  "stableReading.waiting": "osu!stable이 실행 중이 아닙니다.",
+  "stableReading.unrecognised": "이 버전의 osu!stable은 아직 읽을 수 없습니다.",
+  "stableReading.unsupported": "현재는 Windows에서만 됩니다.",
+  "stableNote.reading": "<b>osu!stable로 플레이하시나요?</b> 점수는 결과 화면을 나와 곡 선택으로 돌아간 뒤에만 기록됩니다.",
+  "setting.statusFromStable": "osu!stable만 있으면 비트맵은 osu!stable에서 선택하기 전까지 집계됩니다."
 }

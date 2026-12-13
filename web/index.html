@@ -1231,6 +1231,18 @@
           </div>
           <div class="setting" data-setting="countUnsubmittedAttempts"></div>
           <div class="setting" data-setting="importPlaysWhileClosed"></div>
+          <!--
+            In config.json: readStableMemory (dotnet/App/Tracker/StableWatcher.cs). Shown only with an
+            osu!stable install; the line under it says whether it is reading now.
+          -->
+          <div class="setting" id="stableMemoryRow" hidden>
+            <label class="field">
+              <span data-i18n="installSettings.readStableMemory">Read osu!stable while it runs</span>
+              <input type="checkbox" id="readStableMemorySetting">
+            </label>
+            <div class="setting__hint" data-i18n="installSettings.readStableMemoryHint">Records ranked status, fails, quits and retries from the game, as overlay tools do.</div>
+            <div class="setting__hint" id="stableMemoryState"></div>
+          </div>
           <div class="setting">
             <label class="field">
               <span data-i18n="installSettings.otherClientMods">Show mods from custom clients</span>

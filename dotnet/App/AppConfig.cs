@@ -111,6 +111,8 @@ internal sealed class AppConfig
         ["autoUpdate"] = JsonText.From(false),
         // Rank curves built from data.ppy.sh's newer dumps (Calc/RankRefresh.cs). Off, nothing is asked of it.
         ["updateRankEstimates"] = JsonText.From(true),
+        // osu!stable read while it runs, as overlay tools do (Tracker/StableWatcher.cs). Off, nothing reads it.
+        ["readStableMemory"] = JsonText.From(true),
         ["sharedFavorites"] = JsonText.From(true),
         ["ppSource"] = JsonText.From(""),
     };
@@ -321,6 +323,7 @@ internal sealed class AppConfig
         ["scoreThumbnails"] = this["scoreThumbnails"] is { ValueKind: JsonValueKind.True },
         ["autoUpdate"] = this["autoUpdate"] is { ValueKind: JsonValueKind.True },
         ["updateRankEstimates"] = this["updateRankEstimates"] is not { ValueKind: JsonValueKind.False },
+        ["readStableMemory"] = this["readStableMemory"] is not { ValueKind: JsonValueKind.False },
     };
 
     /// <summary>

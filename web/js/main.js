@@ -957,7 +957,8 @@ $('favoritesNote').onclick = async (e) => {
  */
 function renderStableNote() {
   const paragraphs = [
-    ...(installKinds.includes('stable') ? [t('stableNote.text')] : []),
+    // While osu!stable is read as it runs, its fails, quits and retries are tracked: only the first sentence stands.
+    ...(installKinds.includes('stable') ? [app.config?.readStableMemory !== false && stableReading !== 'unsupported' ? t('stableNote.reading') : t('stableNote.text')] : []),
     ...(installKinds.includes('mcosu') ? [t('mcosuNote.text')] : []),
   ];
   const show = paragraphs.length > 0 && settings.showStableNote !== false;
@@ -1158,6 +1159,8 @@ async function loadState() {
   profile = s.profile;
   profiles = s.profiles ?? [];
   settings = s.settings ?? {};
+  stableReading = s.stableReading ?? null;
+  renderStableReading();
   if (previousId !== null && previousId !== profile?.id) profileChanged(s);
   renderProfileHue();
   staleScores = s.staleScores ?? 0;
@@ -3254,7 +3257,12 @@ function applySettingDependencies() {
    * and these boxes cannot change anything. Dimmed and disabled rather than hidden: the
    * reason is worth reading, and it is the same treatment a dependent setting gets.
    */
-  if (counting?.countUnresolved) {
+  if (counting?.countUnresolved && counting?.statusFromStable) {
+    // osu!stable is read as it runs: statuses arrive from the game, so the boxes apply to what it has seen.
+    const hint = $('set-includeUnrankedMaps').closest('.setting').querySelector('.setting__hint');
+    const note = ` ${t('setting.statusFromStable')}`;
+    if (!hint.textContent.includes(note.trim())) hint.textContent += note;
+  } else if (counting?.countUnresolved) {
     const field = $('set-includeUnrankedMaps');
     for (const box of field.querySelectorAll('input')) box.disabled = true;
     const setting = field.closest('.setting');
@@ -3669,6 +3677,25 @@ function fillInstallSettings() {
   $('ppDecimalsSetting').value = String(app.config?.ppDecimals ?? 0);
   $('autoUpdateSetting').checked = app.config?.autoUpdate === true;
   $('updateRankEstimatesSetting').checked = app.config?.updateRankEstimates !== false;
+  $('readStableMemorySetting').checked = app.config?.readStableMemory !== false;
+  renderStableReading();
+}
+
+/** Where reading osu!stable stands (Tracker/StableWatcher.cs), from the last state; null with no osu!stable here. */
+let stableReading = null;
+
+/** Settings -> Tracking's osu!stable switch: shown with an osu!stable install, and what it is doing. */
+function renderStableReading() {
+  $('stableMemoryRow').hidden = stableReading === null;
+  const on = app.config?.readStableMemory !== false;
+  $('stableMemoryState').hidden = !on || stableReading === null || stableReading === 'off';
+  const says = {
+    reading: () => t('stableReading.reading'),
+    waiting: () => t('stableReading.waiting'),
+    unrecognised: () => t('stableReading.unrecognised'),
+    unsupported: () => t('stableReading.unsupported'),
+  }[stableReading];
+  $('stableMemoryState').textContent = on && says ? says() : '';
 }
 
 /** The counts beside Removed scores and Plays not tracked, and the mark beside Tracking. */
@@ -3846,6 +3873,12 @@ $('starRatingSetting').onchange = () => {
 for (const key of ['judgements', 'scoreBackgrounds', 'scoreThumbnails', 'otherClientMods', 'rankTiers', 'showCountryRank', 'showOnlineStats', 'updateRankEstimates']) {
   $(`${key}Setting`).onchange = () => void saveInstallSetting({ [key]: $(`${key}Setting`).checked });
 }
+// Reading osu!stable: its status line follows the switch, and the reader's own state a moment later.
+$('readStableMemorySetting').onchange = async () => {
+  await saveInstallSetting({ readStableMemory: $('readStableMemorySetting').checked });
+  renderStableReading();
+  setTimeout(() => void loadState().catch(() => {}), 3500);
+};
 $('lowerGradesSetting').onchange = () => void saveInstallSetting({ lowerGrades: $('lowerGradesSetting').value });
 
 /*

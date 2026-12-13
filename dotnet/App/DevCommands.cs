@@ -177,10 +177,60 @@ internal static class DevCommands
                 return BackfillAll(args[1], args[2]).GetAwaiter().GetResult();
             case "ingest" when args.Length == 5 && args[4] is "plain" or "judged":
                 return IngestAll(args[1], args[2], args[3], judged: args[4] == "judged").GetAwaiter().GetResult();
+            case "stable-memory" when args.Length is 1 or 2:
+                return StableMemory(args.Length == 2 ? double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : 30);
             default:
-                Console.Error.WriteLine("usage: --dev pp-helper | pp-requests <list> | parse-replays <list> | discover <data folder> [force] | mcosu <list> <folder> | mcosu-replays <list> | release-notes <file> | release-page <file> <version> [<published>] | index-beatmaps <db> <roots.json> | resolve <db> <installs.json> <md5 list> | backfill <db> <installs.json> | ingest <db> <installs.json> <list> plain|judged");
+                Console.Error.WriteLine("usage: --dev pp-helper | pp-requests <list> | parse-replays <list> | discover <data folder> [force] | mcosu <list> <folder> | mcosu-replays <list> | release-notes <file> | release-page <file> <version> [<published>] | index-beatmaps <db> <roots.json> | resolve <db> <installs.json> <md5 list> | backfill <db> <installs.json> | ingest <db> <installs.json> <list> plain|judged | stable-memory [seconds]");
                 return 2;
         }
+    }
+
+    /// <summary>
+    /// What reading osu!stable sees, for checking the reader against a real game (Clients/Stable): each
+    /// frame that differs from the last, and what the session makes of it, for <paramref name="seconds"/>.
+    /// </summary>
+    private static int StableMemory(double seconds)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Console.Error.WriteLine("reading osu!stable is Windows only for now");
+            return 1;
+        }
+        Clients.Stable.StableReader? reader = null;
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName("osu!"))
+        {
+            var memory = Clients.Stable.WindowsProcessMemory.Open(process.Id);
+            if (memory is null || !memory.Is32Bit)
+            {
+                memory?.Dispose();
+                continue;
+            }
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            reader = Clients.Stable.StableReader.Attach(memory);
+            Console.WriteLine($"osu!stable {process.Id}: {(reader is null ? "patterns not found" : "attached")} in {started.ElapsedMilliseconds} ms");
+            if (reader is not null) break;
+            memory.Dispose();
+        }
+        if (reader is null)
+        {
+            Console.Error.WriteLine("no osu!stable to read");
+            return 1;
+        }
+        var session = new Clients.Stable.StableSession();
+        string? last = null;
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        while (DateTime.UtcNow < until && reader.Alive)
+        {
+            var frame = reader.Frame();
+            var text = JsonText.Stringify(frame);
+            if (text != last) Console.WriteLine(text);
+            last = text;
+            var events = session.Observe(frame, Js.Now());
+            foreach (var (md5, status) in events.Statuses) Console.WriteLine($"  status {md5}: stable {status}, osu! {Clients.Stable.StableReader.WebStatus(status)}");
+            foreach (var attempt in events.Unfinished) Console.WriteLine($"  unfinished {JsonText.Stringify(attempt)}");
+            Thread.Sleep(250);
+        }
+        return 0;
     }
 
     private sealed record McosuPlay(string File, Clients.McosuScore Score);

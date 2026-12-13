@@ -1155,5 +1155,13 @@
   "rankings.performance": "Prestazioni",
   "rankings.showScores": "Mostra i punteggi di {name}",
   "rankings.noCountry": "Nessun paese impostato",
-  "rankings.scoresTab": "punteggi"
+  "rankings.scoresTab": "punteggi",
+  "installSettings.readStableMemory": "Leggi osu!stable mentre è in esecuzione",
+  "installSettings.readStableMemoryHint": "Registra lo stato di classifica, i fallimenti, gli abbandoni e i nuovi tentativi dal gioco, come fanno gli strumenti di overlay.",
+  "stableReading.reading": "Lettura di osu!stable in corso.",
+  "stableReading.waiting": "osu!stable non è in esecuzione.",
+  "stableReading.unrecognised": "Questa versione di osu!stable non si può ancora leggere.",
+  "stableReading.unsupported": "Per ora solo su Windows.",
+  "stableNote.reading": "<b>Giochi su osu!stable?</b> I punteggi vengono registrati solo dopo che esci dalla schermata dei risultati e torni alla selezione dei brani.",
+  "setting.statusFromStable": "Con solo osu!stable, una beatmap conta finché non la selezioni in osu!stable."
 }

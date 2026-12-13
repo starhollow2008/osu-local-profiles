@@ -100,19 +100,19 @@ an attempt quit before hitting anything counts here.
 
 ## osu!stable is different
 
-Measured on a real stable install, and not something the app can work around:
+Stable keeps less on disk than lazer, so the app also reads it while it runs, as overlay tools such
+as tosu do: **Settings → Tracking → Read osu!stable while it runs**, on by default, on Windows. It only
+reads, and the line under it says whether it's reading now.
 
 - **A score arrives when you leave the results screen**, not when the play ends, because that's when
   stable writes the replay.
-- **Plays you quit, failed or retried aren't counted**, failed multiplayer plays included. Stable
-  writes no replay or log for them. Its
-  only trace is one "last played" time per beatmap, which can't count retries or tell a fail from a
-  pass.
-- **With osu!stable and no osu!lazer, every beatmap counts toward pp.** Only lazer ships the database
-  that says whether a beatmap is ranked. pp is still calculated for every play from the beatmap in
-  your Songs folder, so the profile counts everything and says so in **Scores**, and the *Include pp
-  for unranked beatmaps* settings are dimmed. Install osu!lazer alongside and statuses resolve for
-  stable's plays too.
+- **Plays you quit, failed or retried are counted while the app is running**, failed multiplayer plays
+  included, read from the game as they happen. Stable writes no replay or log for them, so ones from
+  before the app was running, or with reading turned off, can't be counted.
+- **Each beatmap's ranked status is read from the game** when you select or play it, so its plays
+  follow your *Include pp for unranked beatmaps* settings. With osu!stable and no osu!lazer, a beatmap
+  you haven't selected since then still counts toward pp, as stable's files don't say whether it's
+  ranked. Install osu!lazer alongside and every status resolves.
 
 The page says the first two once, wherever a stable install is found, with **Don't show again**.
 The evidence is in [roadmap.md](roadmap.md) under 5.12.

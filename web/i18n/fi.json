@@ -1155,5 +1155,13 @@
   "rankings.performance": "Suoritus",
   "rankings.showScores": "Näytä profiilin {name} tulokset",
   "rankings.noCountry": "Maata ei ole asetettu",
-  "rankings.scoresTab": "tulokset"
+  "rankings.scoresTab": "tulokset",
+  "installSettings.readStableMemory": "Lue osu!stablea sen ollessa käynnissä",
+  "installSettings.readStableMemoryHint": "Tallentaa rankkitilan, epäonnistumiset, keskeytykset ja uusintayritykset pelistä, kuten overlay-työkalut.",
+  "stableReading.reading": "Luetaan osu!stablea.",
+  "stableReading.waiting": "osu!stable ei ole käynnissä.",
+  "stableReading.unrecognised": "Tätä osu!stable-versiota ei voi vielä lukea.",
+  "stableReading.unsupported": "Toistaiseksi vain Windowsissa.",
+  "stableNote.reading": "<b>Pelaatko osu!stablella?</b> Tulokset tallentuvat vasta, kun poistut tulosnäytöltä takaisin kappalevalintaan.",
+  "setting.statusFromStable": "Pelkällä osu!stablella beatmap lasketaan, kunnes valitset sen osu!stablessa."
 }
