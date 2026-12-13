@@ -46,8 +46,6 @@ App that automatically tracks scores in a local, offline browser page, resemblin
 - **pp:** [osu! 2026.916.0](https://github.com/ppy/osu/releases/tag/2026.916.0), July 2026 pp rework
 - **Global rank estimate:** [December 2026](https://data.ppy.sh/)
 
-Inspired by [Sheppsu's project](https://github.com/Sheppsu/osu-score-tracker) and [Kariyu's video](https://youtu.be/5wVU4kYC3So).
-
 ## Installation
 
 1. [Download the latest release](https://github.com/jonathant09/osu-local-profiles/releases/latest) for your OS and unzip the folder.
