@@ -114,6 +114,27 @@ internal static class Tables
     }
 
     /// <summary>
+    /// Several profiles' score tables as one, a Profile column first and each profile's rows in
+    /// turn. A column only some of them have (a pp part) is empty in the others.
+    /// </summary>
+    public static Table WithProfiles(IReadOnlyList<(string Profile, Table Table)> tables, Translator t)
+    {
+        var headers = new List<Column>();
+        foreach (var (_, table) in tables)
+            foreach (var column in table.Columns)
+                if (!headers.Any(c => c.Header == column.Header)) headers.Add(column);
+        var rows = new List<object?[]>();
+        foreach (var (profile, table) in tables)
+        {
+            var at = new Dictionary<string, int>();
+            for (var i = 0; i < table.Columns.Count; i++) at.TryAdd(table.Columns[i].Header, i);
+            foreach (var row in table.Rows)
+                rows.Add([profile, .. headers.Select(c => at.TryGetValue(c.Header, out var i) ? row[i] : null)]);
+        }
+        return new Table(tables[0].Table.Name, [new(t.T("export.profile"), 16), .. headers], rows);
+    }
+
+    /// <summary>
     /// Every score this profile holds, in every mode or in <paramref name="mode"/>, by pp from
     /// highest to lowest, then those with no pp newest first.
     /// </summary>

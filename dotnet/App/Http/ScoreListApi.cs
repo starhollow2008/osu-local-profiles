@@ -15,7 +15,7 @@ namespace OsuLocalProfiles.Http;
 internal static partial class ExportApi
 {
     /// <summary>The view a request asks for: its <c>view</c>, else what the profile last saved.</summary>
-    internal static ScoreListView ViewForMultiProfile(HttpRequest request, ProfileSettings settings)
+    internal static ScoreListView ViewOf(HttpRequest request, ProfileSettings settings)
     {
         if (!request.Query.TryGetValue("view", out var values) || values.Count == 0 || string.IsNullOrEmpty(values[0])) return settings.ScoreList;
         try
@@ -30,14 +30,14 @@ internal static partial class ExportApi
     }
 
     /// <summary>A whole number of rows to skip, 0 when it is not one.</summary>
-    private static int Offset(HttpRequest request)
+    internal static int Offset(HttpRequest request)
     {
         var raw = request.Query.TryGetValue("offset", out var values) && values.Count > 0 ? values[0] ?? "" : "";
         var n = Js.StringToNumber(raw);
         return double.IsFinite(n) && n > 0 ? (int)Math.Min(Math.Floor(n), int.MaxValue / 2) : 0;
     }
 
-    private static Func<string, List<double>>? MappedBy(ServerOptions opts) =>
+    internal static Func<string, List<double>>? MappedBy(ServerOptions opts) =>
         opts.Tracker?.Beatmaps is { } beatmaps ? beatmaps.BeatmapsMappedBy : null;
 
     /// <summary>One page of the list, and on the first page what the filters can offer.</summary>
@@ -47,7 +47,7 @@ internal static partial class ExportApi
         var settings = SettingsStore.Get(db, profileId, opts.Config.SettingsFallbacks());
         var e = Eligibility.Of(settings, opts.StatusKnown);
         var mode = ProfileApi.Mode(request);
-        var view = ViewForMultiProfile(request, settings);
+        var view = ViewOf(request, settings);
         var offset = Offset(request);
         var page = Stats.ScoreList(db, profileId, mode, view, e, offset, ProfileApi.Page(request, "limit", 50), MappedBy(opts));
         return new
@@ -77,19 +77,36 @@ internal static partial class ExportApi
             return;
         }
         var db = opts.Db;
-        var profile = Profiles.Get(db, profileId)!;
+        // Several profiles' lists at once when the page has more than one selected (`profiles`).
+        List<Profile> profiles = [Profiles.Get(db, profileId)!];
+        if (request.Query.ContainsKey("profiles"))
+        {
+            var (asked, error) = MultiProfileApi.RequestedProfiles(request, opts);
+            if (asked is null)
+            {
+                context.Response.StatusCode = 400;
+                context.Response.ContentType = "application/json; charset=utf-8";
+                await context.Response.WriteAsync(JsonText.Stringify(new { error }));
+                return;
+            }
+            profiles = asked;
+        }
         var settings = SettingsStore.Get(db, profileId, opts.Config.SettingsFallbacks());
-        var e = Eligibility.Of(settings, opts.StatusKnown);
         var mode = ProfileApi.Mode(request);
-        var view = ViewForMultiProfile(request, settings);
-        var listed = Stats.ScoreListAll(db, profileId, mode, view, e, MappedBy(opts));
+        var view = ViewOf(request, settings);
+        var t = new Translator(opts.Paths.WebRoot, format == "json" ? "en" : Locale(request, opts.Config));
+        var tables = profiles.Select(p =>
+        {
+            var e = Eligibility.Of(SettingsStore.Get(db, p.Id, opts.Config.SettingsFallbacks()), opts.StatusKnown);
+            var listed = Stats.ScoreListAll(db, p.Id, mode, view, e, MappedBy(opts));
+            return (p.Name, Table: Tables.Scores(db, p.Id, e, mode, t, listed: listed));
+        }).ToList();
+        var table = tables.Count == 1 ? tables[0].Table : Tables.WithProfiles(tables, t);
 
         var now = DateTime.Now;
-        var cleaned = Js.Trim(UnsafeInFileName().Replace(profile.Name, "-"));
+        var cleaned = tables.Count == 1 ? Js.Trim(UnsafeInFileName().Replace(profiles[0].Name, "-")) : "profiles";
         var modeName = mode switch { 1 => "taiko", 2 => "catch", 3 => "mania", _ => "osu" };
         var stem = $"{(cleaned.Length > 0 ? cleaned : "profile")}-{modeName}-scores-{LocalDay(now)}";
-        var t = new Translator(opts.Paths.WebRoot, format == "json" ? "en" : Locale(request, opts.Config));
-        var table = Tables.Scores(db, profileId, e, mode, t, listed: listed);
 
         byte[] body;
         string type;
@@ -120,7 +137,7 @@ internal static partial class ExportApi
             {
                 exportedAt = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
                 app = "osu! local profiles",
-                profile = profile.Name,
+                profile = string.Join(", ", profiles.Select(p => p.Name)),
                 mode,
                 view,
                 scores,

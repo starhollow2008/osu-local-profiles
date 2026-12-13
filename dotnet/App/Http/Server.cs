@@ -365,7 +365,7 @@ internal static partial class Server
         }
         if (pathname == "/api/score-list/multi" && method is "GET" or "HEAD")
         {
-            var answer = MultiProfileApi.ScoreList(request, opts);
+            var answer = MultiProfileApi.ScoreList(request, opts, Current());
             await Json(context, answer.Body, answer.Status);
             return;
         }

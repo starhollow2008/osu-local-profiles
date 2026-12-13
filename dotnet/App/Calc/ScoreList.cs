@@ -189,6 +189,34 @@ internal static partial class Stats
         return [.. db.Rows($"{sql}\n{ListOrder(view)}", [.. args]).Select(ListedPlay(e))];
     }
 
+    /// <summary>
+    /// One page of several profiles' Scores views as one list: each profile's rows listed under its
+    /// own eligibility, then sorted and paged together by the same order as one profile's list.
+    /// Each row comes with the profile it belongs to.
+    /// </summary>
+    public static (List<(long ProfileId, Play Play)> Rows, int Total) ScoreListAcross(Database db,
+        IReadOnlyList<(long ProfileId, Eligibility E)> profiles, double mode, ScoreListView view, int offset, int limit,
+        Func<string, List<double>>? mappedBy = null)
+    {
+        var parts = new List<string>();
+        var args = new List<object?>();
+        foreach (var (profileId, e) in profiles)
+        {
+            var (sql, partArgs) = ListedSql(profileId, mode, view, e, mappedBy);
+            parts.Add($"SELECT *, {profileId} AS listed_profile FROM ({sql})");
+            args.AddRange(partArgs);
+        }
+        var union = string.Join("\nUNION ALL\n", parts);
+        var total = Convert.ToInt32(db.Scalar($"SELECT COUNT(*) AS n FROM ({union})", [.. args]));
+        var rows = db.Rows($"SELECT * FROM ({union})\n{ListOrder(view)}\nLIMIT ? OFFSET ?", [.. args, limit, offset]);
+        var eligibility = profiles.ToDictionary(p => p.ProfileId, p => p.E);
+        return ([.. rows.Select(r =>
+        {
+            var profileId = Convert.ToInt64(r["listed_profile"]);
+            return (profileId, ListedPlay(eligibility[profileId])(r));
+        })], total);
+    }
+
     private static Func<Row, Play> ListedPlay(Eligibility e) => r =>
     {
         var play = ToPlay(r, e);

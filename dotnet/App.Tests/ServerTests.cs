@@ -104,10 +104,15 @@ public sealed class ServerTests : IAsyncLifetime
 
         var multi = await GetJson($"/api/score-list/multi?profiles={data.ProfileId},{second}");
         Assert.Equal(2, multi.GetProperty("profiles").GetArrayLength());
-        var first = multi.GetProperty("profiles")[0];
-        Assert.Equal(data.ProfileId, first.GetProperty("profile").GetProperty("id").GetInt64());
-        Assert.Equal("First", first.GetProperty("profile").GetProperty("name").GetString());
-        Assert.Equal(firstScore, first.GetProperty("rows")[0].GetProperty("id").GetInt64());
+        Assert.Equal("First", multi.GetProperty("profiles")[0].GetProperty("name").GetString());
+        Assert.Equal(2, multi.GetProperty("total").GetInt32());
+        // One list, sorted by pp across both profiles, each row with its owner.
+        Assert.Equal(new[] { secondScore, firstScore }, multi.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("id").GetInt64()));
+        Assert.Equal(new[] { second, data.ProfileId }, multi.GetProperty("owners").EnumerateArray().Select(o => o.GetInt64()));
+        // Paged by the server: the second row alone, and no filter choices after the first page.
+        var page = await GetJson($"/api/score-list/multi?profiles={data.ProfileId},{second}&offset=1&limit=1");
+        Assert.Equal(firstScore, page.GetProperty("rows")[0].GetProperty("id").GetInt64());
+        Assert.Equal(JsonValueKind.Null, page.GetProperty("choices").ValueKind);
         var choices = multi.GetProperty("choices");
         Assert.Equal(new[] { "DT", "HD" }, choices.GetProperty("mods").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal(new[] { "S", "A" }, choices.GetProperty("grades").EnumerateArray().Select(x => x.GetString()));
@@ -130,6 +135,15 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         var missing = await client.GetAsync("/api/leaderboard");
         Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+
+        // Export with several profiles: one file, a Profile column first, each profile's rows.
+        var export = await client.GetStringAsync($"/api/score-list/export?format=json&profiles={data.ProfileId},{second}");
+        using var exported = JsonDocument.Parse(export);
+        var scores = exported.RootElement.GetProperty("scores");
+        Assert.Equal(new[] { "First", "Second" }, scores.EnumerateArray().Select(s => s.EnumerateObject().First().Value.GetString()));
+        Assert.Equal("First, Second", exported.RootElement.GetProperty("profile").GetString());
+        var badExport = await client.GetAsync("/api/score-list/export?format=csv&profiles=999999");
+        Assert.Equal(HttpStatusCode.BadRequest, badExport.StatusCode);
     }
 
     [Fact]
