@@ -233,6 +233,18 @@
   height: 1em;
 }
 
+/* osu-web's cover toggle uses Font Awesome 5's 10.5x12 chevron-up glyph. */
+#coverToggle svg {
+  width: 10.5px;
+  height: 12px;
+}
+
+/* Font Awesome 5's `users` glyph is 1.25em wide, unlike the square pencil icons. */
+#detailToggle svg {
+  width: 1.25em;
+  height: 1em;
+}
+
 .profile-info__details {
   padding-top: 10px;
   padding-bottom: 10px;
@@ -451,12 +463,15 @@
 .quit-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 28px;
   gap: 6px;
   border-radius: 10000px;
   background-color: hsla(var(--hsl-b6), 0.75);
   color: hsl(var(--hsl-c1));
   font-size: var(--fs-normal);
-  padding: 5px 14px 5px 11px;
+  padding: 0;
 }
 
 .quit-pill svg {
@@ -1718,6 +1733,196 @@
 /* ======================================================================== */
 /* Level bar                                                                */
 /* ======================================================================== */
+
+.profile-links {
+  --gutter: 10px;
+  position: relative;
+  display: flex;
+  min-height: 45px;
+  justify-content: center;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 10px var(--gutter);
+  font-size: var(--fs-normal);
+  background-color: hsl(var(--hsl-b4));
+}
+
+.profile-links[hidden],
+.view-scores #profileLinks {
+  display: none !important;
+}
+
+@media (min-width: 900px) {
+  .profile-links {
+    --gutter: 40px;
+  }
+}
+
+.profile-links__edit {
+  position: absolute;
+  top: 0;
+  right: 20px;
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-links__edit .btn-circle svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+
+.profile-links__tagline {
+  margin: 0 0 5px;
+  color: hsl(var(--hsl-l1));
+  font-size: var(--fs-normal-2);
+}
+
+.profile-links__icon svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+
+.profile-links__row {
+  display: flex;
+  flex-wrap: wrap;
+  margin: -2px -5px;
+}
+
+.profile-links__row--0 + .profile-links__row {
+  margin-top: 10px;
+}
+
+.profile-links__item {
+  display: flex;
+  min-width: 0;
+  margin: 2px 5px;
+  gap: 3px;
+}
+
+.profile-links__icon {
+  flex: none;
+  color: hsl(var(--hsl-f1));
+}
+
+.profile-links__value {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.profile-links__value--link {
+  color: hsl(var(--hsl-l2));
+}
+
+.profile-links__value--link:hover {
+  text-decoration: underline;
+}
+
+.profile-links__refresh {
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--hsl-l2));
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.profile-links__refresh:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@media (min-width: 900px) {
+  .profile-links__edit {
+    right: 0;
+    width: 50px;
+  }
+}
+
+.identity-link-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 0 14px;
+}
+
+.identity-link-fields--social {
+  border-top: 1px solid hsl(var(--hsl-b3));
+  margin-top: 12px;
+  padding-top: 4px;
+}
+
+.identity-profile-preferences {
+  display: block;
+  border-top: 1px solid hsl(var(--hsl-b3));
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.identity-profile-preferences__label {
+  grid-column: 1 / -1;
+  margin-bottom: 4px;
+  font-size: var(--fs-normal-2);
+  font-weight: 600;
+}
+
+.identity-devices {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 8px 14px;
+}
+
+.identity-devices .identity-profile-preferences__label {
+  flex-basis: 100%;
+}
+
+.identity-devices .account-edit__input-group {
+  display: block;
+  flex-basis: 100%;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid hsl(var(--hsl-b3));
+}
+
+.identity-devices .account-edit__input-group > span {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.identity-devices label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-normal-2);
+}
+
+.identity-devices input {
+  accent-color: hsl(var(--hsl-h1));
+}
+
+.identity-profile-preferences .field {
+  margin-top: 0;
+}
+
+.identity-profile-preferences select {
+  width: 100%;
+  min-width: 0;
+  background: hsl(var(--hsl-b6));
+  color: hsl(var(--hsl-c1));
+  border: 1px solid hsl(var(--hsl-b3));
+  border-radius: var(--radius-base);
+  padding: 7px 9px;
+  font: inherit;
+}
+
+@media (max-width: 560px) {
+  .identity-profile-preferences { display: block; }
+}
 
 .profile-detail-bar {
   width: 100%;
@@ -3614,8 +3819,9 @@ html.sticky-section-tabs {
 }
 
 .btn-circle--page-toggle {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 30px;
   height: 30px;
   padding: 0;
@@ -7998,6 +8204,10 @@ s.bbcode-editor__glyph {
   font-weight: 400;
 }
 
+.settings-nav__count + .settings-nav__count {
+  margin-left: 0;
+}
+
 /* A play tracking filter is on: seen from the sidebar, as it is from the Options menu. */
 .settings-nav__mark {
   width: 7px;
@@ -8106,6 +8316,10 @@ s.bbcode-editor__glyph {
   .settings__pages {
     padding: 14px 16px 18px;
   }
+}
+
+.settings-subsection {
+  margin-top: 24px;
 }
 
 .tfilter {

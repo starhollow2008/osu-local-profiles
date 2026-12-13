@@ -30,6 +30,62 @@ public class SettingsTests
     }
 
     [Fact]
+    public void Profile_links_are_local_to_the_profile_and_cleaned_as_text()
+    {
+        using var h = new TempDb();
+        var saved = SettingsStore.Update(h.Db, h.ProfileId, Patch(("profileLinks", new
+        {
+            joinDate = "2014-06-12",
+            location = "  Spain\n",
+            interests = "Touhou",
+            website = " https://example.com ",
+            unknown = "ignored",
+        })));
+        Assert.Equal("Spain", saved.ProfileLinks["location"]);
+        Assert.Equal("2014-06-12", saved.ProfileLinks["joinDate"]);
+        Assert.Equal("Touhou", saved.ProfileLinks["interests"]);
+        Assert.Equal("https://example.com", saved.ProfileLinks["website"]);
+        Assert.DoesNotContain("unknown", Json(saved));
+
+        var second = Profiles.Create(h.Db, "Other");
+        Assert.Empty(SettingsStore.Get(h.Db, second.Id).ProfileLinks);
+
+        var cleared = SettingsStore.Update(h.Db, h.ProfileId, Patch(("profileLinks", new { location = "" })));
+        Assert.DoesNotContain("location", cleared.ProfileLinks.Keys);
+    }
+
+    [Fact]
+    public void Profile_link_join_date_must_be_an_iso_calendar_date()
+    {
+        using var h = new TempDb();
+        var saved = SettingsStore.Update(h.Db, h.ProfileId, Patch(("profileLinks", new
+        {
+            joinDate = "2025-02-30",
+            location = "Spain",
+        })));
+        Assert.DoesNotContain("joinDate", saved.ProfileLinks.Keys);
+        Assert.Equal("Spain", saved.ProfileLinks["location"]);
+    }
+
+    [Fact]
+    public void Profile_device_and_default_gamemode_preferences_round_trip_and_are_validated()
+    {
+        using var h = new TempDb();
+        var saved = SettingsStore.Update(h.Db, h.ProfileId, Patch(
+            ("profileDevices", new[] { "mouse", "tablet", "tablet", "unknown" }),
+            ("profileDefaultMode", 3)));
+        Assert.Equal(["mouse", "tablet"], saved.ProfileDevices);
+        Assert.Equal(3, saved.ProfileDefaultMode);
+
+        var invalid = SettingsStore.Update(h.Db, h.ProfileId, Patch(
+            ("profileDevices", new[] { "keyboard", "not-a-device" }),
+            ("profileDefaultMode", 8)));
+        Assert.Equal(["keyboard"], invalid.ProfileDevices);
+        Assert.Null(invalid.ProfileDefaultMode);
+        Assert.Equal(Json(invalid), Json(SettingsStore.Get(h.Db, h.ProfileId)));
+    }
+
+    [Fact]
     public void A_patch_only_touches_the_keys_it_names()
     {
         using var h = new TempDb();

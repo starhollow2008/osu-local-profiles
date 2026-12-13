@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Globalization;
 using OsuLocalProfiles.Calc;
 using OsuLocalProfiles.Db;
 
@@ -16,6 +17,12 @@ internal sealed class ProfileSettings
 {
     public string Country { get; set; } = "";
     public string Tagline { get; set; } = "";
+    /// <summary>Locally editable public links shown beneath this profile's level bar.</summary>
+    public Dictionary<string, string> ProfileLinks { get; set; } = new(StringComparer.Ordinal);
+    /// <summary>Devices used to play, as selected in the local profile editor.</summary>
+    public List<string>? ProfileDevices { get; set; }
+    /// <summary>Preferred osu! ruleset, independent of the currently viewed ruleset.</summary>
+    public int? ProfileDefaultMode { get; set; }
     /// <summary>
     /// The page's colour, as osu-web's <c>profile_hue</c>: a hue from 1 to 360 that the whole
     /// palette is built from, or null for osu!'s pink (333).
@@ -44,6 +51,8 @@ internal sealed class ProfileSettings
     public List<string> HiddenSections { get; set; } = [];
     public long LinkedUserId { get; set; }
     public string LinkedUsername { get; set; } = "";
+    /// <summary>The public profile details used by the profile-links row, captured when the account is linked.</summary>
+    public JsonElement? LinkedProfile { get; set; }
     public bool LinkedNamesKnown { get; set; }
     public List<string> LinkedPreviousNames { get; set; } = [];
     public List<string> AccountNames { get; set; } = [];
@@ -144,6 +153,43 @@ internal static partial class SettingsStore
             s.Country = CountryCode().IsMatch(code) ? code : "";
         }, s => s.Country),
         new("tagline", (s, raw) => s.Tagline = CleanText(raw, 120), s => s.Tagline),
+        new("profileLinks", (s, raw) =>
+        {
+            var links = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (raw is { ValueKind: JsonValueKind.Object } obj)
+            {
+                foreach (var key in new[] { "playstyle", "joinDate", "location", "interests", "occupation", "twitter", "discord", "website" })
+                {
+                    var value = Js.Get(obj, key);
+                    if (key == "joinDate")
+                    {
+                        if (Js.IsString(value, out var date)
+                            && DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                            links[key] = date;
+                        continue;
+                    }
+                    var cleaned = CleanText(value, key == "interests" ? 240 : 120);
+                    if (cleaned.Length > 0) links[key] = cleaned;
+                }
+            }
+            s.ProfileLinks = links;
+        }, s => s.ProfileLinks),
+        new("profileDevices", (s, raw) =>
+        {
+            var allowed = new HashSet<string>(["mouse", "keyboard", "tablet", "touch"], StringComparer.Ordinal);
+            s.ProfileDevices = Js.IsArray(raw)
+                ? [.. raw!.Value.EnumerateArray()
+                    .Where(v => v.ValueKind == JsonValueKind.String)
+                    .Select(v => v.GetString()!)
+                    .Where(allowed.Contains)
+                    .Distinct(StringComparer.Ordinal)]
+                : null;
+        }, s => s.ProfileDevices),
+        new("profileDefaultMode", (s, raw) =>
+        {
+            var mode = raw is { ValueKind: JsonValueKind.Number } n ? Js.NumberOf(n) : double.NaN;
+            s.ProfileDefaultMode = double.IsFinite(mode) && mode == Math.Floor(mode) && mode is >= 0 and <= 3 ? (int)mode : null;
+        }, s => s.ProfileDefaultMode),
         // osu-web's slider runs 1-360 in whole degrees. Anything else, null included, is the default.
         new("profileHue", (s, raw) =>
         {
@@ -187,6 +233,7 @@ internal static partial class SettingsStore
             s.LinkedUserId = double.IsFinite(id) && id > 0 ? (id >= long.MaxValue ? long.MaxValue : (long)id) : 0;
         }, s => s.LinkedUserId),
         new("linkedUsername", (s, raw) => s.LinkedUsername = CleanText(raw, 32), s => s.LinkedUsername),
+        new("linkedProfile", (s, raw) => s.LinkedProfile = raw is { ValueKind: JsonValueKind.Object } obj ? obj.Clone() : null, s => s.LinkedProfile),
         new("linkedNamesKnown", (s, raw) => s.LinkedNamesKnown = raw is { ValueKind: JsonValueKind.True }, s => s.LinkedNamesKnown),
         new("linkedPreviousNames", (s, raw) => s.LinkedPreviousNames = NameList(raw), s => s.LinkedPreviousNames),
         new("accountNames", (s, raw) => s.AccountNames = NameList(raw), s => s.AccountNames),
@@ -217,10 +264,11 @@ internal static partial class SettingsStore
 
     /// <summary>
     /// The rows that are who a profile is rather than a setting, which Reset settings keeps: its
-    /// country, tagline, colour and me!, and the osu! account and names it is linked to.
+    /// country, tagline, profile links and preferences, colour and me!, and the osu! account and
+    /// names it is linked to.
     /// </summary>
     public static readonly string[] IdentityKeys =
-        ["country", "tagline", "profileHue", "aboutMe", "linkedUserId", "linkedUsername", "linkedNamesKnown", "linkedPreviousNames", "accountNames", "ownNames"];
+        ["country", "tagline", "profileLinks", "profileDevices", "profileDefaultMode", "profileHue", "aboutMe", "linkedUserId", "linkedUsername", "linkedProfile", "linkedNamesKnown", "linkedPreviousNames", "accountNames", "ownNames"];
 
     public static ProfileSettings Defaults() => new();
 

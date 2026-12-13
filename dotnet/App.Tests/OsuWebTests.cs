@@ -108,7 +108,7 @@ public class OsuWebTests
     [Fact]
     public async Task A_lookup_says_what_went_wrong_in_words_worth_showing()
     {
-        var html = """<div data-initial-data="{&quot;user&quot;:{&quot;id&quot;:3119700,&quot;username&quot;:&quot;Tangy&quot;,&quot;profile_hue&quot;:42,&quot;country&quot;:{&quot;code&quot;:&quot;NZ&quot;},&quot;page&quot;:{&quot;raw&quot;:&quot;  &quot;},&quot;previous_usernames&quot;:[&quot;old&quot;,&quot;&quot;,5]}}"></div>""";
+        var html = """<div data-initial-data="{&quot;user&quot;:{&quot;id&quot;:3119700,&quot;username&quot;:&quot;Tangy&quot;,&quot;profile_hue&quot;:42,&quot;country&quot;:{&quot;code&quot;:&quot;NZ&quot;},&quot;page&quot;:{&quot;raw&quot;:&quot;  &quot;},&quot;previous_usernames&quot;:[&quot;old&quot;,&quot;&quot;,5],&quot;is_online&quot;:true,&quot;join_date&quot;:&quot;2012-01-02T03:04:05Z&quot;,&quot;last_visit&quot;:&quot;2026-12-01T00:00:00Z&quot;,&quot;playstyle&quot;:[&quot;mouse&quot;,&quot;keyboard&quot;],&quot;post_count&quot;:12,&quot;comments_count&quot;:34,&quot;location&quot;:&quot;Auckland&quot;,&quot;interests&quot;:&quot;music&quot;,&quot;occupation&quot;:&quot;student&quot;,&quot;twitter&quot;:&quot;tangy&quot;,&quot;discord&quot;:&quot;tangy#1234&quot;,&quot;website&quot;:&quot;https://example.com&quot;}}"></div>""";
         var osu = new FakeOsu(url => url.EndsWith("/Tangy", StringComparison.Ordinal) ? FakeOsu.Answer(html)
             : url.EndsWith("/broken", StringComparison.Ordinal) ? FakeOsu.Answer("<html></html>")
             : FakeOsu.Answer("", HttpStatusCode.NotFound));
@@ -118,6 +118,18 @@ public class OsuWebTests
         Assert.Equal(42, user.ProfileHue);
         Assert.Null(user.PageRaw);
         Assert.Equal(["old"], user.PreviousUsernames);
+        Assert.True(user.IsOnline);
+        Assert.Equal("2012-01-02T03:04:05Z", user.JoinDate);
+        Assert.Equal("2026-12-01T00:00:00Z", user.LastVisit);
+        Assert.Equal(["mouse", "keyboard"], user.Playstyle);
+        Assert.Equal(12, user.PostCount);
+        Assert.Equal(34, user.CommentsCount);
+        Assert.Equal("Auckland", user.Location);
+        Assert.Equal("music", user.Interests);
+        Assert.Equal("student", user.Occupation);
+        Assert.Equal("tangy", user.Twitter);
+        Assert.Equal("tangy#1234", user.Discord);
+        Assert.Equal("https://example.com", user.Website);
         Assert.Equal("https://osu.ppy.sh/users/Tangy", osu.Asked[0]);
 
         Assert.Equal("osu! has no user called \"nobody\"", (await Assert.ThrowsAsync<NoSuchUser>(() => osu.Client().LookupUser("nobody"))).Message);
