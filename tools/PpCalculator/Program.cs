@@ -23,6 +23,10 @@
 // still reads the replay, mods and judgements, and only osu!standard's pp and stars come from the
 // rework. Every other ruleset is priced by osu! as ever. The separate helper never has one.
 //
+// A setting osu!'s own mod can't hold -- neki's and neomod's rates above 2x, McOsu's below 0.5x --
+// is clamped by osu! to its range, which would price a different play. osu!'s calculator prices it
+// at nothing; a rework is handed the mods as played, and only those reading settings price them.
+//
 // A McOsu play has no replay of its own, so the app builds an osu!stable one from McOsu's
 // scores.db and hands that over like any other: the decoder still does all of the stable
 // work. What a stable replay cannot hold -- a custom speed, a difficulty override -- comes
@@ -34,6 +38,8 @@ using System.Text.Json.Serialization;
 using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.Formats;
 using osu.Game.Beatmaps.Legacy;
+using osu.Game.Configuration;
+using osu.Game.Extensions;
 using osu.Game.IO;
 using osu.Game.Online.API;
 using osu.Game.Rulesets;
@@ -226,11 +232,17 @@ public static class Program
         var scoreInfo = score.ScoreInfo;
         var ruleset = RulesetFor(scoreInfo.Ruleset.OnlineID);
 
+        // A setting osu!'s mod can't hold, such as a rate above 2x: why osu! can't price the play as played.
+        string? outsideOsu = null;
         if (request.Mods != null)
         {
             var classic = scoreInfo.Mods.OfType<ModClassic>();
-            scoreInfo.Mods = BuildMods(ruleset, request.Mods).Concat(classic).ToArray();
+            var built = BuildMods(ruleset, request.Mods);
+            outsideOsu = OutsideOsu(built, request.Mods);
+            scoreInfo.Mods = built.Concat(classic).ToArray();
         }
+        // Only an osu!standard rework can price it; osu!'s calculator would price the clamped play.
+        if (outsideOsu is not null && (rework is null || scoreInfo.Ruleset.OnlineID != 0)) throw new ArgumentException(outsideOsu);
 
         var stripped = false;
         if (request.StripMods is { Length: > 0 })
@@ -253,6 +265,8 @@ public static class Program
         {
             long Hits(HitResult hit) => scoreInfo.Statistics.GetValueOrDefault(hit);
             var (bits, mods) = ModsForRework(ruleset, scoreInfo.Mods, scoreInfo.IsLegacyScore);
+            // The mods as played, not as osu! clamped them; a rework reading only the bits refuses them.
+            if (outsideOsu is not null) mods = new ReworkMods(JsonSerializer.Serialize(request.Mods, JsonOptions), outsideOsu);
             reworked = rework(request.BeatmapPath,
             [
                 bits, scoreInfo.MaxCombo,
@@ -502,6 +516,34 @@ public static class Program
     /// osu!'s own mod objects, built the way osu! builds them from a lazer replay. An acronym
     /// this ruleset does not have comes back as osu!'s UnknownMod, which is not ranked.
     /// </summary>
+    /// <summary>
+    /// The first setting asked for that osu!'s mod could not hold, as why the play can't be priced by
+    /// osu!: a number outside the setting's range, which osu!'s bindable clamps. Null when every one fits.
+    /// </summary>
+    public static string? OutsideOsu(Mod[] built, IReadOnlyList<ModRequest> requested)
+    {
+        for (var i = 0; i < requested.Count && i < built.Length; i++)
+        {
+            if (requested[i].Settings is not { } settings) continue;
+            foreach (var (_, property) in built[i].GetSettingsSourceProperties())
+            {
+                if (!settings.TryGetValue(property.Name.ToSnakeCase(), out var raw) || raw.ValueKind != JsonValueKind.Number) continue;
+                var bindable = property.GetValue(built[i]);
+                if (bindable?.GetType().GetProperty("MinValue")?.GetValue(bindable) is not IConvertible min
+                    || bindable.GetType().GetProperty("MaxValue")?.GetValue(bindable) is not IConvertible max) continue;
+                var value = raw.GetDouble();
+                var low = min.ToDouble(System.Globalization.CultureInfo.InvariantCulture);
+                var high = max.ToDouble(System.Globalization.CultureInfo.InvariantCulture);
+                if (value < low || value > high)
+                {
+                    return $"osu! can't price {requested[i].Acronym} with {property.Name.ToSnakeCase()} {value.ToString(System.Globalization.CultureInfo.InvariantCulture)}: "
+                        + $"it goes from {low.ToString(System.Globalization.CultureInfo.InvariantCulture)} to {high.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+                }
+            }
+        }
+        return null;
+    }
+
     private static Mod[] BuildMods(Ruleset ruleset, IEnumerable<ModRequest> mods) =>
         mods.Select(m => new APIMod { Acronym = m.Acronym, Settings = SettingValues(m.Settings) }.ToMod(ruleset))
             .ToArray();

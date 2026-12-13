@@ -956,8 +956,10 @@ AP+RX. Fails, quits and retries leave nothing, so they can't be counted.
 - **Mods are what osu! would write** (`mcosuMods`): speed from what was played, not the bits (the
   speed slider sets none); overrides as Difficulty Adjust after EZ/HR, since osu! applies mods in
   order; Nightmare (Cinema's bit in McOsu) and the experimental mods as the app's own **MC**, never
-  shown to osu!'s calculator. A speed outside 0.5x-2.0x or a value past DA's limits stores no pp,
-  since osu! would clamp rather than refuse.
+  shown to osu!'s calculator. A value past DA's limits stores no pp, since osu! would clamp rather
+  than refuse. A speed outside 0.5x-2.0x goes to the pp helper as played, which refuses it for
+  osu!'s calculator for the same reason (`Program.OutsideOsu`, for neki and neomod too) and hands
+  it to a rosu-pp rework from 2024 on, the ones that read a rate; older reworks refuse it.
 - **The stable total is withheld** (`ignoreLegacyTotalScore`) where McOsu's multipliers for its bits
   differ from osu!'s for the priced mods (`legacyTotalComparable`). osu! uses the total to estimate
   combo breaks.

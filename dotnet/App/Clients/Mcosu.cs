@@ -191,9 +191,9 @@ internal static partial class Mcosu
 
     private const int DT = 1 << 6, HT = 1 << 8, NC = 1 << 9, HR = 1 << 4, EZ = 1 << 1;
 
-    /// <summary>The rates osu!'s rate mods accept, and their defaults.</summary>
-    private const double FasterMin = 1.01, FasterMax = 2, FasterDefault = 1.5;
-    private const double SlowerMin = 0.5, SlowerMax = 0.99, SlowerDefault = 0.75;
+    /// <summary>osu!'s rate mods' defaults.</summary>
+    private const double FasterDefault = 1.5;
+    private const double SlowerDefault = 0.75;
 
     /// <summary>Difficulty Adjust's limits with <c>extended_limits</c> on.</summary>
     private const double DaMax = 11, DaMinAr = -10;
@@ -254,13 +254,13 @@ internal static partial class Mcosu
         if (speed > 1)
         {
             rateBit = (legacyMods & NC) != 0 ? NC | DT : DT;
-            if (speed < FasterMin || speed > FasterMax) priceable = false;
+            // A rate osu!'s mods can't hold is still the play's: the pp helper prices it with a
+            // rework that reads it, and gives no pp from osu!'s own calculator (OutsideOsu).
             if (speed != FasterDefault) rate = speed;
         }
         else if (speed < 1)
         {
             rateBit = HT;
-            if (speed < SlowerMin || speed > SlowerMax) priceable = false;
             if (speed != SlowerDefault) rate = speed;
         }
         var bits = (legacyMods & ~(DT | NC | HT | NightmareBit)) | rateBit;

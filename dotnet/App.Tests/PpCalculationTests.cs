@@ -138,6 +138,64 @@ public sealed class PpCalculationTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// A rate osu!'s mods can't hold (neki's and neomod's above 2x, McOsu's below 0.5x) would be priced
+    /// by osu! at the rate it clamps to. osu!'s calculator prices it at nothing; a rework that reads
+    /// lazer's mods is handed the rate as played, and one reading only the bits refuses it.
+    /// </summary>
+    /// <summary>The helper's reason for a setting osu!'s mod can't hold, and its range's own edges let through.</summary>
+    [Fact]
+    public void The_helper_names_a_setting_osu_would_clamp_and_lets_its_range_through()
+    {
+        string? Outside(string acronym, double rate)
+        {
+            var asked = new PpCalculator.ModRequest { Acronym = acronym, Settings = new() { ["speed_change"] = JsonDocument.Parse(rate.ToString(System.Globalization.CultureInfo.InvariantCulture)).RootElement } };
+            var built = new osu.Game.Online.API.APIMod { Acronym = acronym, Settings = new() { ["speed_change"] = rate } }.ToMod(new osu.Game.Rulesets.Osu.OsuRuleset());
+            return PpCalculator.Program.OutsideOsu([built], [asked]);
+        }
+        Assert.Equal("osu! can't price DT with speed_change 3: it goes from 1.01 to 2", Outside("DT", 3));
+        Assert.Equal("osu! can't price HT with speed_change 0.3: it goes from 0.5 to 0.99", Outside("HT", 0.3));
+        Assert.Null(Outside("DT", 2));
+        Assert.Null(Outside("NC", 1.01));
+        Assert.Null(Outside("HT", 0.5));
+    }
+
+    [Fact]
+    public async Task A_rate_beyond_osus_is_priced_only_by_a_rework_that_reads_it()
+    {
+        object[] fast = [new { acronym = "DT", settings = new { speed_change = 3.0 } }];
+        object[] slow = [new { acronym = "HT", settings = new { speed_change = 0.3 } }];
+
+        // osu!'s own calculator: no pp, rather than the pp of the rate it clamps to.
+        var osu = Deps();
+        var md5 = PpCalculation.Upload(osu, Encoding.UTF8.GetBytes(Beatmap())).Md5;
+        await Assert.ThrowsAnyAsync<Exception>(() => Calculate(osu, new { md5, mode = 0, mods = fast }));
+        await Assert.ThrowsAnyAsync<Exception>(() => Calculate(osu, new { md5, mode = 0, mods = slow }));
+        // Within osu!'s range nothing changes.
+        Assert.True((await Calculate(osu, new { md5, mode = 0, mods = new[] { new { acronym = "DT", settings = new { speed_change = 2.0 } } } })).Pp > 0);
+
+        // A rework reading lazer's mods: the rate as played, not osu!'s 2x.
+        var lines = new List<string>();
+        var reads = OfficialCalculator.WithRework("rosu-pp 2025-11", (beatmap, fields, mods) =>
+        {
+            lines.Add(RosuHelper.Request("2025-11", beatmap, fields, mods));
+            return [321.5, 9.5, 60, 50, 13.5, 0, 0];
+        });
+        var deps = EntryDeps.Of(new PlayTracker(h.Db, new BeatmapResolver(h.Db, []), [], h.ProfileId, 0, reads), h.Db, h.Folder, h.ProfileId,
+            new FakeOsu(_ => throw new HttpRequestException("offline")).Client());
+        Assert.Equal(321.5, (await Calculate(deps, new { md5, mode = 0, mods = fast })).Pp);
+        Assert.Equal(3.0, JsonDocument.Parse(lines[^1].Split('\t')[14]).RootElement[0].GetProperty("settings").GetProperty("speed_change").GetDouble(), 6);
+        Assert.Equal(321.5, (await Calculate(deps, new { md5, mode = 0, mods = slow })).Pp);
+        Assert.Equal(0.3, JsonDocument.Parse(lines[^1].Split('\t')[14]).RootElement[0].GetProperty("settings").GetProperty("speed_change").GetDouble(), 6);
+
+        // A rework reading only the bits can't say 3x, so it refuses rather than pricing 1.5x.
+        var bitsOnly = OfficialCalculator.WithRework("rosu-pp 2019-02", (beatmap, fields, mods) =>
+            RosuHelper.Request("2019-02", beatmap, fields, mods) is var _ ? [1, 1, 0, 0, 0, 0, 0] : null!);
+        var old = EntryDeps.Of(new PlayTracker(h.Db, new BeatmapResolver(h.Db, []), [], h.ProfileId, 0, bitsOnly), h.Db, h.Folder, h.ProfileId,
+            new FakeOsu(_ => throw new HttpRequestException("offline")).Client());
+        await Assert.ThrowsAnyAsync<Exception>(() => Calculate(old, new { md5, mode = 0, mods = fast }));
+    }
+
     [Fact]
     public void Mods_are_taken_as_osu_writes_them_with_Classic_left_to_osu()
     {

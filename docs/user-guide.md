@@ -154,8 +154,8 @@ wherever you've run it from, the next time the app starts. Otherwise add the fol
 - **Its speed and CS/AR/OD/HP settings count as Double Time, Half Time and Difficulty Adjust**, and
   Singletap, Alternate, Traceable and Freeze Frame as osu!lazer's mods. AR or OD locked to the speed counts as the Difficulty Adjust value it works
   out to. Its other experimental mods and note lock settings show as one **NEO** mod and don't
-  change pp. A speed outside 0.5x-2x, or a value past what Difficulty Adjust allows, leaves a play
-  without pp.
+  change pp. A value past what Difficulty Adjust allows leaves a play without pp, and so does a
+  speed outside 0.5x-2x, unless a rosu-pp rework from 2024 on calculates your pp.
 - **neomod doesn't save Flip, Approach Different or Strict Tracking** with a play, so plays show
   without them.
 - Plays with any of these count toward pp only while [unranked mods are
@@ -741,6 +741,8 @@ needs git and the .NET 10 SDK.
   rosu-pp** builds it on this computer, downloading rosu-pp the first time, which takes a few minutes;
   then pick a rework and press **Use**. Every score is recalculated, as with your own source. Taiko,
   catch and mania keep osu!'s own pp, and the rank estimate means little while a rework is in use.
+  The reworks from 2024 on also price a rate osu! has no pp for, above 2x or below 0.5x, as neki,
+  neomod and McOsu can play.
 - Every build is kept, under **Built before**: **Use** switches back to one without building it
   again, and the red minus deletes it. A build made by an earlier version of the app can't be used,
   only built again or deleted.

@@ -178,7 +178,7 @@ public sealed class IngestTests : IDisposable
     private static double F32(double n) => (float)n;
 
     [Fact]
-    public void McOsu_speed_is_a_rate_mod_at_its_rate_and_one_osu_cannot_hold_gets_no_pp()
+    public void McOsu_speed_is_a_rate_mod_at_its_rate_even_one_osu_cannot_hold()
     {
         var dt = Mcosu.Mods(64, Facts(speed: 1.5), Hard);
         Assert.Equal("""[{"acronym":"DT"}]""", Json(dt.Mods));
@@ -194,8 +194,9 @@ public sealed class IngestTests : IDisposable
         Assert.Equal("""[{"acronym":"HT","settings":{"speed_change":0.6}}]""", Json(Mcosu.Mods(0, Facts(speed: F32(0.6)), Hard).Mods));
         Assert.Equal("""[{"acronym":"HD"}]""", Json(Mcosu.Mods(64 | 8, Facts(speed: 1), Hard).Mods));
 
-        Assert.Null(Mcosu.Mods(0, Facts(speed: 2.5), Hard).Priced);
-        Assert.Null(Mcosu.Mods(0, Facts(speed: 0.4), Hard).Priced);
+        // Past osu!'s limits the rate is still the play's: the pp helper decides (OutsideOsu).
+        Assert.Equal("""[{"acronym":"DT","settings":{"speed_change":2.5}}]""", Json(Mcosu.Mods(0, Facts(speed: 2.5), Hard).Priced!));
+        Assert.Equal("""[{"acronym":"HT","settings":{"speed_change":0.4}}]""", Json(Mcosu.Mods(0, Facts(speed: 0.4), Hard).Priced!));
     }
 
     [Fact]

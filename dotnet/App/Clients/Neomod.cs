@@ -169,9 +169,9 @@ internal static class Neomod
 
     private const int SuddenDeathBit = 7, PerfectBit = 8, NoPitchBit = 10, FlipUpDownBit = 34, FlipLeftRightBit = 35;
 
-    /// <summary>The rates osu!'s rate mods accept, and their defaults; Difficulty Adjust's extended limits.</summary>
-    private const double FasterMin = 1.01, FasterMax = 2, FasterDefault = 1.5;
-    private const double SlowerMin = 0.5, SlowerMax = 0.99, SlowerDefault = 0.75;
+    /// <summary>osu!'s rate mods' defaults; Difficulty Adjust's extended limits.</summary>
+    private const double FasterDefault = 1.5;
+    private const double SlowerDefault = 0.75;
     private const double DaMax = 11, DaMinAr = -10;
 
     /// <summary>neomod stores floats; two decimals is as fine as its sliders go.</summary>
@@ -213,13 +213,13 @@ internal static class Neomod
         var noPitch = Has(f, NoPitchBit);
         if (speed > 1)
         {
-            if (speed < FasterMin || speed > FasterMax) priceable = false;
+            // A rate osu!'s mods can't hold is still the play's: the pp helper prices it with a
+            // rework that reads it, and gives no pp from osu!'s own calculator (OutsideOsu).
             var acronym = noPitch ? "NC" : "DT";
             mods.Add(speed == FasterDefault ? Calc.Mods.Of(acronym) : Calc.Mods.With(acronym, new Dictionary<string, object> { ["speed_change"] = speed }));
         }
         else if (speed < 1)
         {
-            if (speed < SlowerMin || speed > SlowerMax) priceable = false;
             var acronym = noPitch ? "DC" : "HT";
             mods.Add(speed == SlowerDefault ? Calc.Mods.Of(acronym) : Calc.Mods.With(acronym, new Dictionary<string, object> { ["speed_change"] = speed }));
         }

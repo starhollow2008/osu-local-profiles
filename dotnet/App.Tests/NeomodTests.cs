@@ -135,7 +135,7 @@ public sealed class NeomodTests : IDisposable
     /* ------------------------------------------------------------------ mods */
 
     [Fact]
-    public void Speed_is_a_rate_mod_at_its_rate_and_one_osu_cannot_hold_gets_no_pp()
+    public void Speed_is_a_rate_mod_at_its_rate_even_one_osu_cannot_hold()
     {
         Assert.Equal("DT", Label(Facts(speed: 1.5)));
         Assert.Equal("""[{"acronym":"DT","settings":{"speed_change":1.2}}]""", Json(Neomod.Mods(Facts(speed: 1.2)).Mods));
@@ -143,8 +143,9 @@ public sealed class NeomodTests : IDisposable
         Assert.Equal("HT", Label(Facts(speed: 0.75)));
         Assert.Equal("""[{"acronym":"DC","settings":{"speed_change":0.8}}]""", Json(Neomod.Mods(Facts(Bits(NoPitch), speed: 0.8)).Mods));
         Assert.Equal("None", Label(Facts(Bits(NoPitch))));
-        Assert.Null(Neomod.Mods(Facts(speed: 2.5)).Priced);
-        Assert.Null(Neomod.Mods(Facts(speed: 0.4)).Priced);
+        // Past osu!'s limits the rate is still the play's: the pp helper decides (OutsideOsu).
+        Assert.Equal("""[{"acronym":"DT","settings":{"speed_change":2.5}}]""", Json(Neomod.Mods(Facts(speed: 2.5)).Priced!));
+        Assert.Equal("""[{"acronym":"HT","settings":{"speed_change":0.4}}]""", Json(Neomod.Mods(Facts(speed: 0.4)).Priced!));
     }
 
     [Fact]
@@ -228,7 +229,10 @@ public sealed class NeomodTests : IDisposable
         Assert.Equal("HDDTNEO", Mods.Label(Mods.ScoreMods(score)));
         Assert.True(Mods.ScoredAsStable("neomod"));
         Assert.Equal("HDDTNEOCL", Mods.Label(Mods.WithClassicMod(Mods.ScoreMods(score), "neomod")));
-        Assert.True(Mods.ScorePricing(Osr.Parse(NeomodReplay(Facts(speed: 3))), null).Unpriceable);
+        // A rate osu! can't hold reaches the pp helper as played; it decides (Program.OutsideOsu).
+        var fast = Mods.ScorePricing(Osr.Parse(NeomodReplay(Facts(speed: 3))), null);
+        Assert.False(fast.Unpriceable);
+        Assert.Equal("""[{"acronym":"DT","settings":{"speed_change":3}}]""", Json(fast.Mods!));
         Assert.Contains("neomod", TrackingFilter.AllClients);
     }
 
