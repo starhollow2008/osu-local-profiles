@@ -1153,7 +1153,6 @@
   "menu.pauseTracking": "Приостановить отслеживание",
   "menu.resumeTracking": "Возобновить отслеживание",
   "rankings.performance": "Производительность",
-  "rankings.rank": "Место",
   "rankings.showScores": "Показать результаты {name}",
   "rankings.noCountry": "Страна не указана"
 }

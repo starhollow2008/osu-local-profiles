@@ -409,7 +409,7 @@ function rankingMain(profile) {
  */
 export function leaderboardHtml(items, offset = 0) {
   const heading = (label, mod = '') => `<th class="ranking-page-table__heading${mod}">${escapeHtml(label)}</th>`;
-  const head = heading(t('rankings.rank')) + heading('', ' ranking-page-table__heading--main')
+  const head = heading('') + heading('', ' ranking-page-table__heading--main')
     + heading(t('scoreList.colAccuracy')) + heading(t('stats.playCount')) + heading(t('stats.rankedScore'))
     + heading(t('rankings.performance'), ' ranking-page-table__heading--focused')
     + ['SS', 'S', 'A'].map((g) => heading(g, ' ranking-page-table__heading--grade')).join('');

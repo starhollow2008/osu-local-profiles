@@ -9115,6 +9115,12 @@ s.bbcode-editor__glyph {
 .ranking-page-table__heading--focused { color: hsl(var(--hsl-c1)); }
 .ranking-page-table__heading--grade { padding-left: 20px; padding-right: 20px; }
 .ranking-page-table__heading--main { width: 100%; }
+/*
+ * Unlike osu-web, the last grade column is centred: its heading keeps the grades' even padding,
+ * and its values have the same on both sides, so A lines up over its numbers.
+ */
+.ranking-page-table__heading--grade:last-child { padding-right: 20px; }
+.ranking-page-table__column:last-child { padding-left: 10px; }
 .ranking-page-table__row { --bg: hsl(var(--hsl-b4)); }
 .ranking-page-table__row:hover { --bg: hsl(var(--hsl-b3)); }
 

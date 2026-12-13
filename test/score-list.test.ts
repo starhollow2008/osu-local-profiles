@@ -188,7 +188,7 @@ test('the leaderboard is osu-web\'s rankings table, each player a link to their 
     { rank: 1, profile: { id: 2, name: 'Blue <Dragon>', country: 'br', avatarUrl: '/api/image/avatar?profile=2' },
       stats: { accuracy: 0.9901, playcount: 266, rankedScore: 243616128, totalPp: 12165.4, grades: { XH: 1, X: 2, SH: 3, S: 160, A: 64 } } },
   ]);
-  assert.match(html, /<th class="ranking-page-table__heading">Rank<\/th>/);
+  assert.match(html, /<thead><tr><th class="ranking-page-table__heading"><\/th>/);
   assert.match(html, /ranking-page-table__heading--focused">Performance</);
   assert.match(html, /<td class="ranking-page-table__column">#1<\/td>/);
   assert.match(html, /class="ranking-page-table-main" href="\?view=rankings&amp;tab=scores" data-leaderboard-profile="2"/);
