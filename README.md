@@ -79,9 +79,9 @@ Go is only needed to build the tray launcher. Node.js 24 runs the packaging scri
 
 | Client     | Warnings |
 | ---------- | -------- |
-| osu!stable | • **Unranked maps always count for pp** if lazer isn't installed, since stable doesn't record ranked status<br>• Scores are only tracked once you exit the results screen<br>• Incomplete plays (fail, quit, retry) are not tracked |
+| osu!stable | • Scores are only tracked once you exit the results screen<br>• Incomplete plays (fail, quit, retry) and ranked status are read from the game while the app runs (Windows only, on by default in Settings → Tracking)<br>• Without lazer, a beatmap counts for pp until you've selected it in osu!stable |
 | McOsu      | • McOsu-only mods (Nightmare and experimental mods) show as one **MC** mod<br>• Incomplete plays (fail, quit, retry) are not tracked<br>• pp may differ between McOsu and this app |
-| neki       | • **Unranked maps always count for pp** if lazer isn't installed, as on stable<br>• neki's extra mods count as lazer's mods (unranked)<br>• Quits and fails count as **Not submitted** |
+| neki       | • **Unranked maps count for pp** if lazer isn't installed, unless osu!stable has shown the map's status<br>• neki's extra mods count as lazer's mods (unranked)<br>• Quits and fails count as **Not submitted** |
 | neomod     | • Only passed plays are tracked<br>• neomod-only experimental mods show as one **NEO** mod<br>• pp may differ between neomod and this app |
 
 ## Technologies Used
@@ -127,7 +127,7 @@ App watches for a new `.osr` replay file:
 
 Stable's `Songs` folder is watched to detect beatmaps downloaded while the app is running
 
-## Incomplete plays (fail, quit, retry) - *lazer only*
+## Incomplete plays (fail, quit, retry) - *lazer and osu!stable*
 
 App reads from lazer's session log to track incomplete plays:
 
@@ -142,13 +142,24 @@ App reads from lazer's session log to track incomplete plays:
                    an unfinished play: counted, with no score attached
 ```
 
+osu!stable keeps no record of them, so the app reads the game while it runs, as overlay tools do (ported from [tosu](https://github.com/tosuapp/tosu)). It only reads, on Windows:
+
+```
+  stable: osu!.exe's memory, a few times a second  ──→ screen, beatmap, play, retry count
+                                        │
+                    beatmap selected or played  ──→ its ranked status, onto its scores
+                                        │
+                    play left without a results screen, or health ran out
+                    (quit, retry, fail)  ──→ an unfinished play: counted, with no score attached
+```
+
 ## Limitations
 
 - Require manual updates:
   - pp reworks
   - Global rank (estimate based on curve from data.ppy.sh). Refresh it with `node scripts/build-rank-table.mjs osu --dump YYYY_MM_DD`.
 - Country rank not supported (small sample size)
-- Incomplete plays (fail, quit, retry) not supported in stable, McOsu and neomod.
+- Incomplete plays (fail, quit, retry) not supported in McOsu and neomod, and in osu!stable only while the app is running, on Windows.
 
 ## Contributing
 
@@ -163,6 +174,7 @@ Thank you to [Sheppsu's project](https://github.com/Sheppsu/osu-score-tracker) a
 - [ppy/osu-web](https://github.com/ppy/osu-web) - mod glyphs, grade badges, stable's grade letters, the guest avatar, default banner, mode icons, mod badge styling (AGPL-3.0-or-later, © ppy Pty Ltd), plus mod and medal definitions
 - [data.ppy.sh](https://data.ppy.sh) - public ladder dumps behind the pp-to-rank curves
 - [Twemoji](https://github.com/jdecked/twemoji) - country flag artwork
+- [tosu](https://github.com/tosuapp/tosu) - how osu!stable is read while it runs: its memory patterns and pointer offsets (LGPL-3.0)
 - [fyne.io/systray](https://github.com/fyne-io/systray), [godbus/dbus](https://github.com/godbus/dbus) and [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) for the tray launcher
 - [Nunito](https://github.com/googlefonts/nunito) - the page's font (SIL Open Font License)
 
