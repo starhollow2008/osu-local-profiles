@@ -57,7 +57,7 @@ App that automatically tracks scores in a local, offline browser page, resemblin
 | macOS    | run `osu! local profiles`                  | menu bar              |
 | Linux    | run `./osu-local-profiles` or `./start.sh` | system tray           |
 
-3. Open http://localhost:7272 in your browser.
+3. It opens in your browser; if not, go to http://localhost:7272.
 
 **Mac users:** To allow the app to run, go to **System Settings -> Privacy & Security -> Open Anyway**, or run `xattr -dr com.apple.quarantine .` in the folder from Terminal.
 
@@ -68,6 +68,7 @@ dotnet run --project dotnet/App   # runs the app from this folder, on its data/ 
 npm install                       # for the packaging scripts
 npm run package -- --native       # builds the release package for this system
 npm run check:port                # runs the C# tests
+npm run check                     # typecheck plus the Node tests
 ```
 
 Open <http://localhost:7272>. 
@@ -191,6 +192,6 @@ osu-web's own AGPL-3.0 licence. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES
 
 osu!'s Torus and Venera fonts are not included and are only used if already installed on your PC. Otherwise, Nunito font is used by the app.
 
-This app does **not** log in to osu!, use API credentials, submit anything to your account, or automate/assist gameplay in any way.
+This app does **not** log in to osu!, use API credentials, submit anything to your account, or automate/assist gameplay in any way. Signing in to GitHub or Google is optional, only for hosting and backups.
 
 "osu!" and "ppy" are trademarks of ppy Pty Ltd. This is an unofficial community project and is not affiliated with, endorsed by, or associated with osu! or ppy Pty Ltd.
