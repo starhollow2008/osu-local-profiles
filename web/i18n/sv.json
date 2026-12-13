@@ -1146,7 +1146,7 @@
   "installSettings.showOnlineStats": "Visa Ranked Play och Daily Challenge",
   "installSettings.detailsHint": "De här tre visas alltid i Visa fler detaljer.",
   "viewTabs.rankings": "topplistor",
-  "rankings.leaderboard": "Topplista",
+  "rankings.leaderboard": "topplista",
   "rankings.empty": "Inga resultat i de här profilerna än.",
   "rankings.allProfiles": "Alla profiler",
   "rankings.views": "Topplistevyer",
@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "Återuppta spårningen",
   "rankings.performance": "Prestation",
   "rankings.showScores": "Visa resultat för {name}",
-  "rankings.noCountry": "Inget land angivet"
+  "rankings.noCountry": "Inget land angivet",
+  "rankings.scoresTab": "resultat"
 }

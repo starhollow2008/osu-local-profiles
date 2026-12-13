@@ -1146,7 +1146,7 @@
   "installSettings.showOnlineStats": "Vis Ranked Play og Daily Challenge",
   "installSettings.detailsHint": "Disse tre vises altid i Vis flere detaljer.",
   "viewTabs.rankings": "ranglister",
-  "rankings.leaderboard": "Rangliste",
+  "rankings.leaderboard": "rangliste",
   "rankings.empty": "Ingen resultater i disse profiler endnu.",
   "rankings.allProfiles": "Alle profiler",
   "rankings.views": "Ranglistevisninger",
@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "Følg igen",
   "rankings.performance": "Præstation",
   "rankings.showScores": "Vis resultater for {name}",
-  "rankings.noCountry": "Intet land valgt"
+  "rankings.noCountry": "Intet land valgt",
+  "rankings.scoresTab": "resultater"
 }

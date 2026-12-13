@@ -1146,7 +1146,7 @@
   "installSettings.showOnlineStats": "Ranked Play en Daily Challenge tonen",
   "installSettings.detailsHint": "Deze drie staan altijd in Meer details tonen.",
   "viewTabs.rankings": "ranglijsten",
-  "rankings.leaderboard": "Ranglijst",
+  "rankings.leaderboard": "ranglijst",
   "rankings.empty": "Nog geen scores in deze profielen.",
   "rankings.allProfiles": "Alle profielen",
   "rankings.views": "Ranglijstweergaven",
@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "Bijhouden hervatten",
   "rankings.performance": "Prestaties",
   "rankings.showScores": "Scores van {name} bekijken",
-  "rankings.noCountry": "Geen land ingesteld"
+  "rankings.noCountry": "Geen land ingesteld",
+  "rankings.scoresTab": "scores"
 }

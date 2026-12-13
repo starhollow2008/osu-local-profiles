@@ -1146,7 +1146,7 @@
   "installSettings.showOnlineStats": "Показывать Ranked Play и Daily Challenge",
   "installSettings.detailsHint": "Эти три пункта всегда видны в «Показать больше подробностей».",
   "viewTabs.rankings": "рейтинги",
-  "rankings.leaderboard": "Таблица лидеров",
+  "rankings.leaderboard": "таблица лидеров",
   "rankings.empty": "В этих профилях пока нет результатов.",
   "rankings.allProfiles": "Все профили",
   "rankings.views": "Разделы рейтингов",
@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "Возобновить отслеживание",
   "rankings.performance": "Производительность",
   "rankings.showScores": "Показать результаты {name}",
-  "rankings.noCountry": "Страна не указана"
+  "rankings.noCountry": "Страна не указана",
+  "rankings.scoresTab": "результаты"
 }

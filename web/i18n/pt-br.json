@@ -1146,7 +1146,7 @@
   "installSettings.showOnlineStats": "Mostrar Ranked Play e Daily Challenge",
   "installSettings.detailsHint": "Esses três sempre aparecem em Mostrar mais detalhes.",
   "viewTabs.rankings": "classificações",
-  "rankings.leaderboard": "Placar",
+  "rankings.leaderboard": "placar",
   "rankings.empty": "Ainda não há pontuações nesses perfis.",
   "rankings.allProfiles": "Todos os perfis",
   "rankings.views": "Visualizações das classificações",
@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "Retomar o acompanhamento",
   "rankings.performance": "Desempenho",
   "rankings.showScores": "Ver as pontuações de {name}",
-  "rankings.noCountry": "Nenhum país definido"
+  "rankings.noCountry": "Nenhum país definido",
+  "rankings.scoresTab": "pontuações"
 }

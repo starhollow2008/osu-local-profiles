@@ -9070,21 +9070,20 @@ s.bbcode-editor__glyph {
   background-color: hsl(var(--hsl-b4));
 }
 
-/* The leaderboard sits as osu-web's rankings do, in an `osu-page--generic` box (osu-page.less). */
+/*
+ * The leaderboard: osu-web's rankings table, made roomier. There are only ever a few profiles, so
+ * its rows are taller, its text larger and its rows darker than the panel, as Scores' rows are.
+ */
 #leaderboardView {
   min-width: 0;
-  padding: 20px 10px;
-  background-color: hsl(var(--hsl-b5));
+  padding: 18px var(--inner-gutter) 20px;
+  background-color: hsl(var(--hsl-b4));
 }
 
-@media (min-width: 900px) {
-  #leaderboardView { padding-left: 50px; padding-right: 50px; }
-}
-
-/* osu-web's ranking-page.less. */
+/* osu-web's ranking-page.less, at a larger size. */
 .ranking-page {
   color: #fff;
-  font-size: var(--fs-normal);
+  font-size: var(--fs-title-small);
   overflow-x: auto;
 }
 
@@ -9093,25 +9092,25 @@ s.bbcode-editor__glyph {
   width: 100%;
   white-space: nowrap;
   text-align: center;
-  border-spacing: 0 3px;
+  border-spacing: 0 4px;
   border-collapse: separate;
 }
-.ranking-page-table__column { background: var(--bg); padding: 6px 5px; }
+.ranking-page-table__column { background: var(--bg); padding: 11px 12px; }
 .ranking-page-table__column--dimmed { color: hsl(var(--hsl-f1)); }
 .ranking-page-table__column--main { max-width: 500px; min-width: 200px; }
 .ranking-page-table__column:first-child {
   border-top-left-radius: var(--radius-base);
   border-bottom-left-radius: var(--radius-base);
-  padding-left: 10px;
+  padding-left: 16px;
 }
 .ranking-page-table__column:last-child {
   border-top-right-radius: var(--radius-base);
   border-bottom-right-radius: var(--radius-base);
-  padding-right: 10px;
+  padding-right: 16px;
 }
-.ranking-page-table__heading { font-weight: normal; color: hsl(var(--hsl-f1)); padding: 6px 5px; text-align: center; }
-.ranking-page-table__heading:first-child { padding-left: 10px; }
-.ranking-page-table__heading:last-child { padding-right: 10px; }
+.ranking-page-table__heading { font-weight: normal; font-size: var(--fs-normal); color: hsl(var(--hsl-f1)); padding: 6px 12px; text-align: center; }
+.ranking-page-table__heading:first-child { padding-left: 16px; }
+.ranking-page-table__heading:last-child { padding-right: 16px; }
 .ranking-page-table__heading--focused { color: hsl(var(--hsl-c1)); }
 .ranking-page-table__heading--grade { padding-left: 20px; padding-right: 20px; }
 .ranking-page-table__heading--main { width: 100%; }
@@ -9120,9 +9119,9 @@ s.bbcode-editor__glyph {
  * and its values have the same on both sides, so A lines up over its numbers.
  */
 .ranking-page-table__heading--grade:last-child { padding-right: 20px; }
-.ranking-page-table__column:last-child { padding-left: 10px; }
-.ranking-page-table__row { --bg: hsl(var(--hsl-b4)); }
-.ranking-page-table__row:hover { --bg: hsl(var(--hsl-b3)); }
+.ranking-page-table__column:last-child { padding-left: 16px; }
+.ranking-page-table__row { --bg: hsl(var(--hsl-b5)); }
+.ranking-page-table__row:hover { --bg: hsl(var(--hsl-b6)); }
 
 /*
  * osu-web's ranking-page-table-main.less: flag, picture and name, as its main column shows a user
@@ -9134,12 +9133,13 @@ s.bbcode-editor__glyph {
   align-items: center;
   gap: 10px;
   width: max-content;
-  max-width: 300px;
+  max-width: 320px;
   color: inherit;
   text-decoration: none;
-  font-size: 20px;
+  font-size: 32px;
 }
-.ranking-page-table-main > .u-ellipsis { font-size: var(--fs-normal); }
+.ranking-page-table-main > .u-ellipsis { font-size: var(--fs-title-small); font-weight: 600; }
+.ranking-page-table-main .flag-country { font-size: 22px; }
 .ranking-page-table-main:hover > .u-ellipsis { color: hsl(var(--hsl-l1)); }
 .ranking-page-table-main__flag { display: contents; }
 .ranking-page-table-main__avatar {

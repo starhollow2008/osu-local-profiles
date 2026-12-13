@@ -1158,7 +1158,7 @@
   "installSettings.showOnlineStats": "Pokaż Ranked Play i Daily Challenge",
   "installSettings.detailsHint": "Te trzy elementy są zawsze widoczne w Pokaż więcej szczegółów.",
   "viewTabs.rankings": "rankingi",
-  "rankings.leaderboard": "Tabela wyników",
+  "rankings.leaderboard": "tabela wyników",
   "rankings.empty": "Brak wyników w tych profilach.",
   "rankings.allProfiles": "Wszystkie profile",
   "rankings.views": "Widoki rankingów",
@@ -1166,5 +1166,6 @@
   "menu.resumeTracking": "Wznów śledzenie",
   "rankings.performance": "Wydajność",
   "rankings.showScores": "Pokaż wyniki profilu {name}",
-  "rankings.noCountry": "Nie ustawiono kraju"
+  "rankings.noCountry": "Nie ustawiono kraju",
+  "rankings.scoresTab": "wyniki"
 }

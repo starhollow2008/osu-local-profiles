@@ -1146,7 +1146,7 @@
   "installSettings.showOnlineStats": "Näytä Ranked Play ja Daily Challenge",
   "installSettings.detailsHint": "Nämä kolme näkyvät aina kohdassa Näytä lisätiedot.",
   "viewTabs.rankings": "tulostaulukot",
-  "rankings.leaderboard": "Tulostaulukko",
+  "rankings.leaderboard": "tulostaulukko",
   "rankings.empty": "Näissä profiileissa ei ole vielä tuloksia.",
   "rankings.allProfiles": "Kaikki profiilit",
   "rankings.views": "Tulostaulukkonäkymät",
@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "Jatka seurantaa",
   "rankings.performance": "Suoritus",
   "rankings.showScores": "Näytä profiilin {name} tulokset",
-  "rankings.noCountry": "Maata ei ole asetettu"
+  "rankings.noCountry": "Maata ei ole asetettu",
+  "rankings.scoresTab": "tulokset"
 }
