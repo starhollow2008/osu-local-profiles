@@ -1151,5 +1151,6 @@
   "rankings.allProfiles": "모든 프로필",
   "rankings.views": "랭킹 보기",
   "menu.pauseTracking": "기록 일시 중지",
-  "menu.resumeTracking": "기록 다시 시작"
+  "menu.resumeTracking": "기록 다시 시작",
+  "rankings.performance": "퍼포먼스"
 }

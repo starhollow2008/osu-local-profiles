@@ -381,7 +381,7 @@ export function withOwners(page, currentId) {
 function leaderboardHtml(items, offset = 0) {
   const columns = [
     '', t('export.player'), t('scoreList.colAccuracy'), t('stats.playCount'),
-    t('stats.rankedScore'), t('page.performance'), 'SS', 'S', 'A',
+    t('stats.rankedScore'), t('rankings.performance'), 'SS', 'S', 'A',
   ];
   const header = `<thead><tr>${columns.map((name) => `<th>${escapeHtml(name)}</th>`).join('')}</tr></thead>`;
   const rows = items.map((item, index) => {

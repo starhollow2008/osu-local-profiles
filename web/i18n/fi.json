@@ -1151,5 +1151,6 @@
   "rankings.allProfiles": "Kaikki profiilit",
   "rankings.views": "Tulostaulukkonäkymät",
   "menu.pauseTracking": "Keskeytä seuranta",
-  "menu.resumeTracking": "Jatka seurantaa"
+  "menu.resumeTracking": "Jatka seurantaa",
+  "rankings.performance": "Suoritus"
 }

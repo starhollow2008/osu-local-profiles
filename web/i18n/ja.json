@@ -1151,5 +1151,6 @@
   "rankings.allProfiles": "すべてのプロフィール",
   "rankings.views": "ランキングの表示",
   "menu.pauseTracking": "記録を一時停止",
-  "menu.resumeTracking": "記録を再開"
+  "menu.resumeTracking": "記録を再開",
+  "rankings.performance": "パフォーマンス"
 }

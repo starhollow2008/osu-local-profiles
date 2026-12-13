@@ -1151,5 +1151,6 @@
   "rankings.allProfiles": "所有档案",
   "rankings.views": "排行榜视图",
   "menu.pauseTracking": "暂停记录",
-  "menu.resumeTracking": "继续记录"
+  "menu.resumeTracking": "继续记录",
+  "rankings.performance": "表现"
 }

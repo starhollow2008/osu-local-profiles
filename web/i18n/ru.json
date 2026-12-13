@@ -1151,5 +1151,6 @@
   "rankings.allProfiles": "Все профили",
   "rankings.views": "Разделы рейтингов",
   "menu.pauseTracking": "Приостановить отслеживание",
-  "menu.resumeTracking": "Возобновить отслеживание"
+  "menu.resumeTracking": "Возобновить отслеживание",
+  "rankings.performance": "Производительность"
 }

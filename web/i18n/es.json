@@ -1151,5 +1151,6 @@
   "rankings.allProfiles": "Todos los perfiles",
   "rankings.views": "Vistas de clasificaciones",
   "menu.pauseTracking": "Pausar el seguimiento",
-  "menu.resumeTracking": "Reanudar el seguimiento"
+  "menu.resumeTracking": "Reanudar el seguimiento",
+  "rankings.performance": "Rendimiento"
 }
