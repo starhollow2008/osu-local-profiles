@@ -1377,7 +1377,7 @@ check(
 );
 check(
   'and the tracking dot is a flat colour, not a lamp',
-  await evaluate("getComputedStyle(document.querySelector('.tracking-menu-status'), '::before').boxShadow"),
+  await evaluate("getComputedStyle(document.querySelector('.tracking-menu-status'), '::after').boxShadow"),
   'none',
 );
 
@@ -3781,6 +3781,8 @@ const rankingsView = JSON.parse(await evaluate(`(async () => {
     active: document.querySelector('#viewTabs .header-nav-v4__link--active')?.dataset.viewTab,
     leaderboard: !document.getElementById('leaderboardView').hidden && document.getElementById('rankingsScoresView').hidden,
     rows: document.querySelectorAll('#leaderboardBody tbody tr').length === profiles.length,
+    // A profile's name opens its scores, alone.
+    link: [...document.querySelectorAll('#leaderboardBody [data-leaderboard-profile]')].map((a) => Number(a.dataset.leaderboardProfile)).sort().join() === profiles.map((p) => p.id).sort().join(),
     wide: document.getElementById('scoreListView').classList.contains('score-list-view--wide'),
   };
   return JSON.stringify(out);
@@ -3790,7 +3792,8 @@ check('it shows in place of the profile', rankingsView.view, 'block');
 check('its tab is the one marked open', rankingsView.active, 'rankings');
 check('the leaderboard is shown, the scores are not', rankingsView.leaderboard, true);
 check('every profile has a row', rankingsView.rows, true);
-check('the leaderboard is wider than the profile', rankingsView.wide, true);
+check('and its flag, picture and name link to its scores', rankingsView.link, true);
+check('the leaderboard keeps the profile\'s width', rankingsView.wide, false);
 
 const scoresView = JSON.parse(await evaluate(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));

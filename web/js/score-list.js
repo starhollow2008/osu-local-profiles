@@ -352,17 +352,17 @@ function selectedIds() {
 /** Whether the Scores view lists more than one profile. */
 const multiSelected = () => selectedIds().length > 1;
 
-/** Wider than the profile only for the leaderboard, or scores from more than one profile. */
+/** Wider than the profile only for scores from more than one profile, which have a column more. */
 function renderWidth() {
-  $('scoreListView').classList.toggle('score-list-view--wide', rankingTab === 'leaderboard' || multiSelected());
+  $('scoreListView').classList.toggle('score-list-view--wide', rankingTab === 'scores' && multiSelected());
 }
 
 function renderProfileFilter() {
   const profiles = ctx.getProfiles?.() ?? [];
   const selected = selectedIds();
   const every = profiles.length > 0 && profiles.every((p) => selected.includes(p.id));
-  $('scoreListProfiles').innerHTML = `<label><input type="checkbox" data-profile-all ${every ? 'checked' : ''}>${escapeHtml(t('rankings.allProfiles'))}</label>`
-    + profiles.map((p) => `<label><input type="checkbox" data-profile-id="${p.id}" ${selected.includes(p.id) ? 'checked' : ''}>${escapeHtml(p.name)}</label>`).join('');
+  $('scoreListProfiles').innerHTML = `<label><input type="checkbox" data-profile-all ${every ? 'checked' : ''}><span class="rankings-profile-filter__name">${escapeHtml(t('rankings.allProfiles'))}</span></label>`
+    + profiles.map((p) => `<label><input type="checkbox" data-profile-id="${p.id}" ${selected.includes(p.id) ? 'checked' : ''}><span class="rankings-profile-filter__name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span></label>`).join('');
   $('scoreListProfilesCount').textContent = selected.length > 1 ? String(selected.length) : '';
 }
 
@@ -378,19 +378,61 @@ export function withOwners(page, currentId) {
   });
 }
 
-function leaderboardHtml(items, offset = 0) {
-  const columns = [
-    '', t('export.player'), t('scoreList.colAccuracy'), t('stats.playCount'),
-    t('stats.rankedScore'), t('rankings.performance'), 'SS', 'S', 'A',
-  ];
-  const header = `<thead><tr>${columns.map((name) => `<th>${escapeHtml(name)}</th>`).join('')}</tr></thead>`;
+/**
+ * A profile as osu-web's rankings name a player (`rankings/_main_column.blade.php`, with its
+ * avatar): flag, picture and name, all one link to that profile's scores.
+ */
+function rankingMain(profile) {
+  const country = String(profile.country ?? '').toLowerCase();
+  const flag = /^[a-z]{2}$/.test(country)
+    ? `<span class="ranking-page-table-main__flag"><span class="flag-country" role="img" aria-label="${escapeHtml(country.toUpperCase())}"
+        style="background-image: url('${escapeHtml(assetUrl(`/flags/${country}.svg`))}')"></span></span>`
+    : '';
+  const avatar = profile.avatarUrl
+    ? `<span class="ranking-page-table-main__avatar" style="background-image: url('${escapeHtml(assetUrl(profile.avatarUrl))}')"></span>`
+    : `<span class="ranking-page-table-main__avatar">${guestAvatar(profile.name ?? '')}</span>`;
+  return `<a class="ranking-page-table-main" href="?view=rankings&amp;tab=scores" data-leaderboard-profile="${Number(profile.id)}"
+    title="${escapeHtml(t('rankings.showScores', { name: profile.name ?? '' }))}">${flag}${avatar}<span class="u-ellipsis">${escapeHtml(profile.name ?? '')}</span></a>`;
+}
+
+/**
+ * The leaderboard as osu-web's global performance ranking draws it (`rankings/global.blade.php`):
+ * the place, the player, then each figure, dimmed but for the one it is sorted by.
+ */
+export function leaderboardHtml(items, offset = 0) {
+  const heading = (label, mod = '') => `<th class="ranking-page-table__heading${mod}">${escapeHtml(label)}</th>`;
+  const head = heading(t('rankings.rank')) + heading('', ' ranking-page-table__heading--main')
+    + heading(t('scoreList.colAccuracy')) + heading(t('stats.playCount')) + heading(t('stats.rankedScore'))
+    + heading(t('rankings.performance'), ' ranking-page-table__heading--focused')
+    + ['SS', 'S', 'A'].map((g) => heading(g, ' ranking-page-table__heading--grade')).join('');
+  const column = (value, dimmed = true) => `<td class="ranking-page-table__column${dimmed ? ' ranking-page-table__column--dimmed' : ''}">${value}</td>`;
   const rows = items.map((item, index) => {
-    const profile = item.profile ?? {};
     const stats = item.stats ?? {};
     const grades = stats.grades ?? {};
-    return `<tr><td class="leaderboard-table__place">#${item.rank ?? offset + index + 1}</td><td>${profileIdentity(profile, 'leaderboard')}</td><td class="leaderboard-table__num">${pct(stats.accuracy ?? 0)}</td><td class="leaderboard-table__num">${fmt(stats.playcount ?? 0)}</td><td class="leaderboard-table__num">${fmt(stats.rankedScore ?? 0)}</td><td class="leaderboard-table__num"><b>${fmtPp(stats.totalPp ?? 0)}</b></td><td class="leaderboard-table__num">${fmt((grades.XH ?? 0) + (grades.X ?? 0))}</td><td class="leaderboard-table__num">${fmt((grades.SH ?? 0) + (grades.S ?? 0))}</td><td class="leaderboard-table__num">${fmt(grades.A ?? 0)}</td></tr>`;
+    return `<tr class="ranking-page-table__row">${[
+      column(`#${fmt(item.rank ?? offset + index + 1)}`, false),
+      `<td class="ranking-page-table__column ranking-page-table__column--main">${rankingMain(item.profile ?? {})}</td>`,
+      column(pct(stats.accuracy ?? 0)),
+      column(fmt(stats.playcount ?? 0)),
+      column(fmt(Math.round(stats.rankedScore ?? 0))),
+      column(fmt(Math.round(stats.totalPp ?? 0)), false),
+      column(fmt((grades.XH ?? 0) + (grades.X ?? 0))),
+      column(fmt((grades.SH ?? 0) + (grades.S ?? 0))),
+      column(fmt(grades.A ?? 0)),
+    ].join('')}</tr>`;
   }).join('');
-  return `<table class="leaderboard-table leaderboard-table--profiles">${header}<tbody>${rows}</tbody></table>`;
+  return `<div class="ranking-page"><table class="ranking-page-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+/** A profile's name on the leaderboard: the Scores tab, listing that profile alone. */
+function showProfileScores(id) {
+  selectedProfileIds = id === activeId() ? null : [id];
+  rows = [];
+  loaded = false;
+  selecting = false;
+  picked.clear();
+  renderProfileFilter();
+  setRankingTab('scores');
 }
 
 async function loadLeaderboard({ append = false } = {}) {
@@ -837,6 +879,13 @@ export function bindScoreList(context) {
     if (button) setRankingTab(button.dataset.rankingTab);
   };
   $('leaderboardMore').onclick = () => void loadLeaderboard({ append: true });
+  $('leaderboardBody').onclick = (e) => {
+    const link = e.target.closest('[data-leaderboard-profile]');
+    // A new tab or window is the browser's: it opens the Scores tab with the current profile.
+    if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    showProfileScores(Number(link.dataset.leaderboardProfile));
+  };
   $('scoreListProfilesBtn').onclick = (e) => {
     e.stopPropagation();
     const panel = $('scoreListProfiles');

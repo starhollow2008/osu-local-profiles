@@ -1152,5 +1152,7 @@
   "rankings.views": "Ranglijstweergaven",
   "menu.pauseTracking": "Bijhouden pauzeren",
   "menu.resumeTracking": "Bijhouden hervatten",
-  "rankings.performance": "Prestaties"
+  "rankings.performance": "Prestaties",
+  "rankings.rank": "Rang",
+  "rankings.showScores": "Scores van {name} bekijken"
 }

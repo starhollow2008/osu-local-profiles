@@ -1152,5 +1152,7 @@
   "rankings.views": "Topplistevyer",
   "menu.pauseTracking": "Pausa spårningen",
   "menu.resumeTracking": "Återuppta spårningen",
-  "rankings.performance": "Prestation"
+  "rankings.performance": "Prestation",
+  "rankings.rank": "Placering",
+  "rankings.showScores": "Visa resultat för {name}"
 }

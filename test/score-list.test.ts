@@ -13,6 +13,7 @@ import {
   sortLevels,
   sortedBy,
   tableHtml,
+  leaderboardHtml,
   viewChanged,
   withOwners,
   withSortLevels,
@@ -180,4 +181,20 @@ test('a page of several profiles\' scores comes back with whose each one is', ()
   };
   const rows = withOwners(page, 1);
   assert.deepEqual(rows.map((r) => [r.id, r.profile?.name, r.profile?.active]), [[9, 'Second', false], [7, 'First', true]]);
+});
+
+test('the leaderboard is osu-web\'s rankings table, each player a link to their scores', () => {
+  const html = leaderboardHtml([
+    { rank: 1, profile: { id: 2, name: 'Blue <Dragon>', country: 'br', avatarUrl: '/api/image/avatar?profile=2' },
+      stats: { accuracy: 0.9901, playcount: 266, rankedScore: 243616128, totalPp: 12165.4, grades: { XH: 1, X: 2, SH: 3, S: 160, A: 64 } } },
+  ]);
+  assert.match(html, /<th class="ranking-page-table__heading">Rank<\/th>/);
+  assert.match(html, /ranking-page-table__heading--focused">Performance</);
+  assert.match(html, /<td class="ranking-page-table__column">#1<\/td>/);
+  assert.match(html, /class="ranking-page-table-main" href="\?view=rankings&amp;tab=scores" data-leaderboard-profile="2"/);
+  assert.match(html, /flags\/br\.svg/);
+  assert.ok(html.includes('Blue &lt;Dragon&gt;'));
+  // Performance stands out, the rest are dimmed; SS and S each count silver with gold.
+  assert.match(html, /<td class="ranking-page-table__column">12,165<\/td>/);
+  assert.match(html, /--dimmed">3<\/td><td class="ranking-page-table__column ranking-page-table__column--dimmed">163<\/td>/);
 });

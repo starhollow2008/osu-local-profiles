@@ -1152,5 +1152,7 @@
   "rankings.views": "排行榜檢視",
   "menu.pauseTracking": "暫停記錄",
   "menu.resumeTracking": "繼續記錄",
-  "rankings.performance": "表現"
+  "rankings.performance": "表現",
+  "rankings.rank": "排名",
+  "rankings.showScores": "查看 {name} 的成績"
 }

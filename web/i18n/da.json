@@ -1152,5 +1152,7 @@
   "rankings.views": "Ranglistevisninger",
   "menu.pauseTracking": "Stop med at følge",
   "menu.resumeTracking": "Følg igen",
-  "rankings.performance": "Præstation"
+  "rankings.performance": "Præstation",
+  "rankings.rank": "Placering",
+  "rankings.showScores": "Vis resultater for {name}"
 }

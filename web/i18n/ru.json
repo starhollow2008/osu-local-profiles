@@ -1152,5 +1152,7 @@
   "rankings.views": "Разделы рейтингов",
   "menu.pauseTracking": "Приостановить отслеживание",
   "menu.resumeTracking": "Возобновить отслеживание",
-  "rankings.performance": "Производительность"
+  "rankings.performance": "Производительность",
+  "rankings.rank": "Место",
+  "rankings.showScores": "Показать результаты {name}"
 }

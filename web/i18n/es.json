@@ -1152,5 +1152,7 @@
   "rankings.views": "Vistas de clasificaciones",
   "menu.pauseTracking": "Pausar el seguimiento",
   "menu.resumeTracking": "Reanudar el seguimiento",
-  "rankings.performance": "Rendimiento"
+  "rankings.performance": "Rendimiento",
+  "rankings.rank": "Puesto",
+  "rankings.showScores": "Ver las puntuaciones de {name}"
 }

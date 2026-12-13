@@ -1152,5 +1152,7 @@
   "rankings.views": "ランキングの表示",
   "menu.pauseTracking": "記録を一時停止",
   "menu.resumeTracking": "記録を再開",
-  "rankings.performance": "パフォーマンス"
+  "rankings.performance": "パフォーマンス",
+  "rankings.rank": "順位",
+  "rankings.showScores": "{name} のスコアを表示"
 }

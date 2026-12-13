@@ -1164,5 +1164,7 @@
   "rankings.views": "Widoki rankingów",
   "menu.pauseTracking": "Wstrzymaj śledzenie",
   "menu.resumeTracking": "Wznów śledzenie",
-  "rankings.performance": "Wydajność"
+  "rankings.performance": "Wydajność",
+  "rankings.rank": "Miejsce",
+  "rankings.showScores": "Pokaż wyniki profilu {name}"
 }

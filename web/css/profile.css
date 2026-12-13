@@ -413,7 +413,7 @@
   gap: 8px;
 }
 
-.tracking-menu-status::before {
+.tracking-menu-status::after {
   content: "";
   width: 7px;
   height: 7px;
@@ -421,7 +421,7 @@
   background-color: var(--red);
 }
 
-#toggle[aria-checked="true"] .tracking-menu-status::before {
+#toggle[aria-checked="true"] .tracking-menu-status::after {
   background-color: var(--green-light);
 }
 
@@ -9009,41 +9009,123 @@ s.bbcode-editor__glyph {
 
 .rankings-tabs__tab--active { color: hsl(var(--hsl-c1)); font-weight: 700; }
 .rankings-tabs__tab--active::after { transform: scaleX(1); }
-.rankings-profile-filter__panel { min-width: 220px; max-height: 320px; overflow: auto; }
-.rankings-profile-filter__panel label { display: flex; align-items: center; gap: 9px; padding: 7px 10px; }
-.rankings-profile-filter__panel input { accent-color: hsl(var(--hsl-h1)); }
+/*
+ * Profiles: as wide as the longest name, opening to the right from its button so it stays on the
+ * page; a name too long for that takes two lines.
+ */
+.rankings-profile-filter__panel {
+  right: auto;
+  left: 0;
+  width: max-content;
+  min-width: 160px;
+  max-width: min(260px, calc(100vw - 32px));
+  max-height: 320px;
+  overflow: auto;
+  gap: 0;
+  padding: 6px;
+}
+.rankings-profile-filter__panel label { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: var(--radius-base); cursor: pointer; }
+.rankings-profile-filter__panel label:hover { background-color: hsl(var(--hsl-b3)); }
+.rankings-profile-filter__panel input { flex: none; margin: 0; accent-color: hsl(var(--hsl-h1)); }
+.rankings-profile-filter__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
 
-#leaderboardView,
 #rankingsScoresView {
   min-width: 0;
   padding: 18px var(--inner-gutter) 20px;
   background-color: hsl(var(--hsl-b4));
 }
 
-/* Keep the controls and score rows distinct from their shared content band. */
+/* The leaderboard sits as osu-web's rankings do, in an `osu-page--generic` box (osu-page.less). */
+#leaderboardView {
+  min-width: 0;
+  padding: 20px 10px;
+  background-color: hsl(var(--hsl-b5));
+}
 
-.leaderboard-table-wrap { overflow-x: auto; }
-.leaderboard-table { width: 100%; border-collapse: separate; border-spacing: 0 3px; white-space: nowrap; font-size: var(--fs-normal); }
-.leaderboard-table th { padding: 5px 8px; color: hsl(var(--hsl-c2)); font-size: var(--fs-small); font-weight: 500; text-align: right; }
-.leaderboard-table th:nth-child(2), .leaderboard-table td:nth-child(2) { text-align: left; }
-.leaderboard-table th:first-child, .leaderboard-table td:first-child { min-width: 48px; text-align: center; }
-.leaderboard-table td { padding: 7px 8px; background: hsl(var(--hsl-b5)); text-align: right; }
-.leaderboard-table td:first-child { border-radius: 4px 0 0 4px; font-weight: 700; }
-.leaderboard-table td:last-child { border-radius: 0 4px 4px 0; }
+@media (min-width: 900px) {
+  #leaderboardView { padding-left: 50px; padding-right: 50px; }
+}
+
+/* osu-web's ranking-page.less. */
+.ranking-page {
+  color: #fff;
+  font-size: var(--fs-normal);
+  overflow-x: auto;
+}
+
+/* osu-web's ranking-page-table.less, without the rank change and kudosu columns this page has no use for. */
+.ranking-page-table {
+  width: 100%;
+  white-space: nowrap;
+  text-align: center;
+  border-spacing: 0 3px;
+  border-collapse: separate;
+}
+.ranking-page-table__column { background: var(--bg); padding: 6px 5px; }
+.ranking-page-table__column--dimmed { color: hsl(var(--hsl-f1)); }
+.ranking-page-table__column--main { max-width: 500px; min-width: 200px; }
+.ranking-page-table__column:first-child {
+  border-top-left-radius: var(--radius-base);
+  border-bottom-left-radius: var(--radius-base);
+  padding-left: 10px;
+}
+.ranking-page-table__column:last-child {
+  border-top-right-radius: var(--radius-base);
+  border-bottom-right-radius: var(--radius-base);
+  padding-right: 10px;
+}
+.ranking-page-table__heading { font-weight: normal; color: hsl(var(--hsl-f1)); padding: 6px 5px; text-align: center; }
+.ranking-page-table__heading:first-child { padding-left: 10px; }
+.ranking-page-table__heading:last-child { padding-right: 10px; }
+.ranking-page-table__heading--focused { color: hsl(var(--hsl-c1)); }
+.ranking-page-table__heading--grade { padding-left: 20px; padding-right: 20px; }
+.ranking-page-table__heading--main { width: 100%; }
+.ranking-page-table__row { --bg: hsl(var(--hsl-b4)); }
+.ranking-page-table__row:hover { --bg: hsl(var(--hsl-b3)); }
+
+/*
+ * osu-web's ranking-page-table-main.less: flag, picture and name, as its main column shows a user
+ * with `showAvatar` (rankings/_main_column.blade.php). Here the whole of it opens that profile's scores.
+ */
+.ranking-page-table-main {
+  display: grid;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: 300px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 20px;
+}
+.ranking-page-table-main > .u-ellipsis { font-size: var(--fs-normal); }
+.ranking-page-table-main:hover > .u-ellipsis { color: hsl(var(--hsl-l1)); }
+.ranking-page-table-main__flag { display: contents; }
+.ranking-page-table-main__avatar {
+  display: block;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
+  border-radius: var(--radius-base);
+  background-color: hsl(var(--hsl-b6));
+  background-size: cover;
+  background-position: center;
+}
+.ranking-page-table-main__avatar .avatar-guest { display: block; width: 100%; height: 100%; background-size: cover; }
 .leaderboard-table__player { display: flex; align-items: center; gap: 9px; min-width: 150px; text-align: left; }
 .leaderboard-table__avatar { width: 34px; height: 34px; flex: none; border-radius: 5px; object-fit: cover; background: hsl(var(--hsl-b6)); }
 .leaderboard-table__avatar-placeholder { display: block; width: 34px; height: 34px; flex: none; overflow: hidden; border-radius: 5px; background: hsl(var(--hsl-b6)); }
 .leaderboard-table__avatar-placeholder .avatar-guest { display: block; width: 100%; height: 100%; }
 .leaderboard-table__flag { width: 25px; height: 18px; flex: none; object-fit: cover; border-radius: 2px; }
 .leaderboard-table__name { overflow: hidden; color: hsl(var(--hsl-c1)); text-overflow: ellipsis; }
-.leaderboard-table__mods { display: flex; justify-content: flex-end; gap: 3px; }
-.leaderboard-table__num { font-variant-numeric: tabular-nums; }
-.leaderboard-table--profiles { min-width: 760px; }
-.leaderboard-table--profiles th:not(:nth-child(2)),
-.leaderboard-table--profiles td:not(:nth-child(2)) { text-align: right; }
-.leaderboard-table--profiles th:nth-child(2) { min-width: 190px; }
-.leaderboard-table--profiles th:first-child,
-.leaderboard-table--profiles td:first-child { text-align: center; }
 .play-detail__group--top > .leaderboard-table__player { flex: 0 0 176px; min-width: 0; gap: 7px; }
 .play-detail__group--top > .leaderboard-table__player .leaderboard-table__avatar,
 .play-detail__group--top > .leaderboard-table__player .leaderboard-table__avatar-placeholder { width: 30px; height: 30px; }

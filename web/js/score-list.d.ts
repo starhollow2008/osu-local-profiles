@@ -50,6 +50,7 @@ export interface ListedProfile {
   active?: boolean;
 }
 
+export function leaderboardHtml(items: Record<string, unknown>[], offset?: number): string;
 export function profileIdentity(profile: ListedProfile, layout: 'rows' | 'table' | 'leaderboard'): string;
 export function withOwners(
   page: { rows?: Record<string, unknown>[]; owners?: number[]; profiles?: ListedProfile[] },

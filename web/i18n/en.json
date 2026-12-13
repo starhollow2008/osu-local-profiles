@@ -1169,5 +1169,7 @@
   "rankings.views": "Rankings views",
   "menu.pauseTracking": "Pause tracking",
   "menu.resumeTracking": "Resume tracking",
-  "rankings.performance": "Performance"
+  "rankings.performance": "Performance",
+  "rankings.rank": "Rank",
+  "rankings.showScores": "Show {name}'s scores"
 }

@@ -1152,5 +1152,7 @@
   "rankings.views": "랭킹 보기",
   "menu.pauseTracking": "기록 일시 중지",
   "menu.resumeTracking": "기록 다시 시작",
-  "rankings.performance": "퍼포먼스"
+  "rankings.performance": "퍼포먼스",
+  "rankings.rank": "순위",
+  "rankings.showScores": "{name}의 점수 보기"
 }

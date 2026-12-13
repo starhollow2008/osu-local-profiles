@@ -1152,5 +1152,7 @@
   "rankings.views": "Ranglistenansichten",
   "menu.pauseTracking": "Verfolgung pausieren",
   "menu.resumeTracking": "Verfolgung fortsetzen",
-  "rankings.performance": "Leistung"
+  "rankings.performance": "Leistung",
+  "rankings.rank": "Rang",
+  "rankings.showScores": "Scores von {name} anzeigen"
 }
