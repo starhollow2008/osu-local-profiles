@@ -174,6 +174,26 @@ internal static class Incomplete
 
     public static IncompleteResult IngestNekiPlay(NekiRecentPlay play, IncompleteContext ctx) => Settle(CheckNekiPlay(play, ctx), ctx);
 
+    /// <summary>A neomod fail's key: its beatmap, when it ended, and who played, as neomod kept them.</summary>
+    public static string NeomodKey(Replays.ReplayScore score) =>
+        $"neomod:{Js.ToLower(score.BeatmapMD5)}:{Js.NumberToString(Math.Floor(score.PlayedAtMs / 1000.0))}:{score.Username}";
+
+    /// <summary>
+    /// Everything <see cref="IngestNeomodFail"/> decides, without writing anything: a fail or quit neomod
+    /// kept as a grade-F replay, which it does with its hidden <c>save_failed_scores</c> on. neomod plays
+    /// on its own servers, never osu!'s, so like neki's it is an attempt osu! never received.
+    /// </summary>
+    public static IncompleteResult CheckNeomodFail(Replays.ReplayScore score, IncompleteContext ctx)
+    {
+        if (score.PlayedAtMs < ctx.TrackingSince) return new IncompleteResult("skipped", "too-old");
+        var key = NeomodKey(score);
+        if (IsRecorded(ctx, key)) return new IncompleteResult("skipped", "duplicate");
+        return Assess(new Recording(key, Js.ToLower(score.BeatmapMD5), null, score.PlayedAtMs, null, null, true, score.Mode, "neomod",
+            string.IsNullOrWhiteSpace(score.Username) ? null : Js.Trim(score.Username)), ctx);
+    }
+
+    public static IncompleteResult IngestNeomodFail(Replays.ReplayScore score, IncompleteContext ctx) => Settle(CheckNeomodFail(score, ctx), ctx);
+
     /// <summary>An osu!stable attempt's key: its beatmap and the moment it started, as read from the game.</summary>
     public static string StableKey(Clients.Stable.StableAttempt attempt) =>
         $"stable:{attempt.Md5}:{Js.NumberToString(attempt.StartedAt)}";

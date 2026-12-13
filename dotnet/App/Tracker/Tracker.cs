@@ -435,6 +435,10 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
                         imported++;
                         Interlocked.Increment(ref added);
                     }
+                    else if (result.Status == "incomplete")
+                    {
+                        attempts++;
+                    }
                     else if (result.Status == "filtered")
                     {
                         filteredCount++;
@@ -1007,9 +1011,13 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
                 Interlocked.Increment(ref added);
                 Score?.Invoke(Announced(result.Score!));
             }
+            else if (result.Status == "incomplete")
+            {
+                IncompletePlay?.Invoke(result.Incomplete!);
+            }
             else if (result.Status == "filtered")
             {
-                ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, "score");
+                ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, result.Reason == "incomplete" ? "incomplete" : "score");
             }
             else if (result.Reason == "another-player")
             {

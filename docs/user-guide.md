@@ -149,8 +149,9 @@ wherever you've run it from, the next time the app starts. Otherwise add the fol
 **neomod**. Only the Windows x64 build has been looked at.
 
 - **Plays are scored as osu!stable scores them**, with the Classic mod.
-- **Only passed plays are tracked.** neomod keeps nothing of a quit, and a fail only with a hidden
-  setting, which isn't tracked either.
+- **Fails, quits and retries are tracked once you turn on neomod's hidden `save_failed_scores`**:
+  type `save_failed_scores 1` in neomod's console, which keeps it. They count as **Not submitted**,
+  as neomod doesn't play on osu!'s servers. Without it, neomod keeps only passes.
 - **Its speed and CS/AR/OD/HP settings count as Double Time, Half Time and Difficulty Adjust**, and
   Singletap, Alternate, Traceable and Freeze Frame as osu!lazer's mods. AR or OD locked to the speed counts as the Difficulty Adjust value it works
   out to. Its other experimental mods and note lock settings show as one **NEO** mod and don't

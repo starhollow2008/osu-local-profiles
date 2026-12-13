@@ -1051,8 +1051,11 @@ is beside `neomod.exe` (`Clients/Neomod.cs`).
   mirror bits only come from scores it imported from McOsu.
 - **Stable's total is withheld** unless every priced mod is stable's and neomod's multiplier for
   them (its own speed curve, `getScoreV1ScoreMultiplier`) is stable's.
-- **Only passes are kept**, unless its hidden `save_failed_scores` is on: then a fail is a replay
-  too, grade F in `neomod_scores.db`, which `Neomod.Failed` reads so it is never stored as a pass.
+- **Only passes are kept**, unless its hidden `save_failed_scores` is on: then a fail, a quit or a
+  retry is a replay too, grade F in `neomod_scores.db`, which `Neomod.Failed` reads so it is never
+  stored as a pass. It is an unfinished play instead (`Incomplete.IngestNeomodFail`, the
+  `incomplete` outcome of `Ingest.Score`), unsubmitted as neki's are: neomod plays on its own
+  servers, never osu!'s.
 - **Found** by its folder (`neomod.exe`), from configured roots, the usual unzip places, where
   Windows remembers running it (`Discover.RunHistoryRoots`: MuiCache and the Program Compatibility
   Assistant's list, read on every launch, which find McOsu outside Steam too), shortcuts and the walk. Its beatmaps are its `songs_folder` (`cfg\osu.cfg`, copied from stable's

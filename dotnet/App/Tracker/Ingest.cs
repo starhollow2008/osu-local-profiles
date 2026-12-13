@@ -44,9 +44,10 @@ internal sealed record IngestedScore(
     double? ProfilePpChange = null);
 
 /// <summary>
-/// What became of a replay: <c>added</c> with its score; <c>skipped</c> with a reason (too-old,
-/// duplicate, deleted, unparseable, not-passed, or another-player with who and which map); or
-/// <c>filtered</c> by the profile's filter, with the criterion and which map.
+/// What became of a replay: <c>added</c> with its score; <c>incomplete</c> with the unfinished play a
+/// neomod fail is; <c>skipped</c> with a reason (too-old, duplicate, deleted, unparseable, not-passed,
+/// or another-player with who and which map); or <c>filtered</c> by the profile's filter, with the
+/// criterion and which map (and <c>incomplete</c> as the reason for an unfinished play).
 /// </summary>
 internal sealed record IngestOutcome(
     string Status,
@@ -55,7 +56,8 @@ internal sealed record IngestOutcome(
     string? Player = null,
     string? Title = null,
     string? TitleOriginal = null,
-    string? Criterion = null);
+    string? Criterion = null,
+    IngestedIncomplete? Incomplete = null);
 
 /// <summary>A replay read, judged, priced and written as a score: src/tracker/ingest.ts.</summary>
 internal static class Ingest
@@ -131,9 +133,6 @@ internal static class Ingest
         score = WithClient(score, ctx.Neki, replayPath);
         double playedAt = score.PlayedAtMs;
         if (playedAt < ctx.TrackingSince) return new IngestOutcome("skipped", "too-old");
-        // A fail neomod kept: never a score, which would read as a pass (roadmap 5.85).
-        if (Neomod.Failed(score, replayPath)) return new IngestOutcome("skipped", "not-passed");
-
         // Someone else's play: checked before anything is read or priced. Not knowing is yours.
         var player = Players.ReplayPlayer(score);
         var key = DedupeKey(score);
@@ -147,6 +146,20 @@ internal static class Ingest
             var named = Describe(ctx.Resolver.Resolve(score.BeatmapMD5), score.BeatmapMD5);
             Declined(ctx, Play("another-player", named));
             return new IngestOutcome("skipped", "another-player", Player: Js.Trim(player.Name), Title: named.Title, TitleOriginal: named.TitleOriginal);
+        }
+
+        // A fail or quit neomod kept (with its hidden save_failed_scores on): never a score, which would
+        // read as a pass (roadmap 5.85), but an unfinished play, as neki's are.
+        if (Neomod.Failed(score, replayPath))
+        {
+            var unfinished = Incomplete.IngestNeomodFail(score, new IncompleteContext(ctx.Db, ctx.Resolver, ctx.ProfileId, ctx.TrackingSince, ctx.Filter, ctx.Declines));
+            return unfinished.Status switch
+            {
+                "added" => new IngestOutcome("incomplete", Incomplete: unfinished.Play),
+                // Turned away as the unfinished play it is: the reason says so.
+                "filtered" => new IngestOutcome("filtered", "incomplete", Title: unfinished.Title, TitleOriginal: unfinished.TitleOriginal, Criterion: unfinished.Criterion),
+                _ => new IngestOutcome("skipped", unfinished.Reason ?? "not-passed"),
+            };
         }
 
         if (ctx.Db.Exists("SELECT id FROM scores WHERE profile_id = ? AND dedupe_key = ?", ctx.ProfileId, key))

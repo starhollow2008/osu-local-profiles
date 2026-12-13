@@ -82,7 +82,7 @@ Go is only needed to build the tray launcher. Node.js 24 runs the packaging scri
 | osu!stable | • Scores are only tracked once you exit the results screen<br>• Incomplete plays (fail, quit, retry) and ranked status are read from the game while the app runs (Windows only, on by default in Settings → Tracking)<br>• Without lazer, a beatmap counts for pp until you've selected it in osu!stable |
 | McOsu      | • McOsu-only mods (Nightmare and experimental mods) show as one **MC** mod<br>• Incomplete plays (fail, quit, retry) are not tracked<br>• pp may differ between McOsu and this app |
 | neki       | • **Unranked maps count for pp** if lazer isn't installed, unless osu!stable has shown the map's status<br>• neki's extra mods count as lazer's mods (unranked)<br>• Quits and fails count as **Not submitted** |
-| neomod     | • Only passed plays are tracked<br>• neomod-only experimental mods show as one **NEO** mod<br>• pp may differ between neomod and this app |
+| neomod     | • Incomplete plays (fail, quit, retry) are only tracked with neomod's hidden `save_failed_scores 1` on, as **Not submitted**<br>• neomod-only experimental mods show as one **NEO** mod<br>• pp may differ between neomod and this app |
 
 ## Technologies Used
 
@@ -127,7 +127,7 @@ App watches for a new `.osr` replay file:
 
 Stable's `Songs` folder is watched to detect beatmaps downloaded while the app is running
 
-## Incomplete plays (fail, quit, retry) - *lazer and osu!stable*
+## Incomplete plays (fail, quit, retry) - *lazer, osu!stable and neomod*
 
 App reads from lazer's session log to track incomplete plays:
 
@@ -153,13 +153,15 @@ osu!stable keeps no record of them, so the app reads the game while it runs, as 
                     (quit, retry, fail)  ──→ an unfinished play: counted, with no score attached
 ```
 
+neomod keeps its fails, quits and retries as replays (grade F) once its hidden `save_failed_scores` is on (`save_failed_scores 1` in its console). Those are tracked as unfinished plays rather than scores.
+
 ## Limitations
 
 - Require manual updates:
   - pp reworks
   - Global rank (estimate based on curve from data.ppy.sh). Refresh it with `node scripts/build-rank-table.mjs osu --dump YYYY_MM_DD`.
 - Country rank not supported (small sample size)
-- Incomplete plays (fail, quit, retry) not supported in McOsu and neomod, and in osu!stable only while the app is running, on Windows.
+- Incomplete plays (fail, quit, retry) not supported in McOsu, in neomod only with its `save_failed_scores` on, and in osu!stable only while the app is running, on Windows.
 
 ## Contributing
 

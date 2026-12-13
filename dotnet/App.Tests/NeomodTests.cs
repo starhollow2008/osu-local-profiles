@@ -283,7 +283,7 @@ public sealed class NeomodTests : IDisposable
     }
 
     [Fact]
-    public async Task A_neomod_pass_is_tracked_as_neomod_and_a_fail_it_kept_is_not_a_score()
+    public async Task A_neomod_pass_is_tracked_as_neomod_and_a_fail_it_kept_is_an_unfinished_play()
     {
         var root = Path.Combine(h.Folder, "neomod");
         var replays = Path.Combine(root, "replays");
@@ -296,14 +296,24 @@ public sealed class NeomodTests : IDisposable
         var tracked = await Ingest.ReplayFile(passed, ctx);
         Assert.Equal(("added", "neomod", "HDDTNEO"), (tracked.Status, tracked.Score!.Client, tracked.Score.ModsLabel));
 
-        // neomod kept a fail too (save_failed_scores): grade F in its database, never a pass here.
+        // neomod kept a fail too (save_failed_scores): grade F in its database, never a pass here, but an
+        // unfinished play osu! never received, as neki's are, once.
         var failedAt = PlayedAt + 600_000;
         Directory.CreateDirectory(Path.Combine(replays, "neomod.net"));
         var failed = Path.Combine(replays, "neomod.net", $"5-{failedAt / 1000}.osr");
         File.WriteAllBytes(failed, NeomodReplay(facts, player: "Tangy", replayMd5: "f411", playedAt: failedAt));
         File.WriteAllBytes(Neomod.ScoresFile(root), ScoresDb(facts, "Tangy", (long)(failedAt / 1000), 8));
         Assert.True(Neomod.Failed(Osr.Parse(File.ReadAllBytes(failed)), failed));
-        Assert.Equal(("skipped", "not-passed"), ((await Ingest.ReplayFile(failed, ctx)).Status, (await Ingest.ReplayFile(failed, ctx)).Reason));
+        var unfinished = await Ingest.ReplayFile(failed, ctx);
+        Assert.Equal(("incomplete", true, 0), (unfinished.Status, unfinished.Incomplete!.Unsubmitted, unfinished.Incomplete.Mode));
+        Assert.Equal(("skipped", "duplicate"), ((await Ingest.ReplayFile(failed, ctx)).Status, (await Ingest.ReplayFile(failed, ctx)).Reason));
+        Assert.Equal(0L, Convert.ToInt64(h.Db.Scalar("SELECT COUNT(*) FROM scores WHERE dedupe_key LIKE '%f411%'")));
+        var row = h.Db.FirstRow("SELECT * FROM incomplete_plays")!;
+        Assert.Equal(($"neomod:{Map}:{failedAt / 1000}:Tangy", failedAt, 1L), (row.Str("dedupe_key"), row.Num("played_at")!.Value, (long)row.Num("unsubmitted")!));
+        // The tracking filter judges it as any unfinished play, by its player's name too.
+        var onlyHr = new IncompleteContext(h.Db, new BeatmapResolver(h.Db, []), h.ProfileId, 0,
+            new TrackingFilter { Enabled = true, Names = ["TangyHR"], NoName = false });
+        Assert.Equal("filtered", Incomplete.CheckNeomodFail(Osr.Parse(File.ReadAllBytes(failed)) with { PlayedAtMs = (long)failedAt + 1000 }, onlyHr).Status);
         Assert.Single(Neomod.FailedScores(File.ReadAllBytes(Neomod.ScoresFile(root))));
 
         // The same entry as a pass is a pass. Dated a second later, as neomod's next write would be: the
