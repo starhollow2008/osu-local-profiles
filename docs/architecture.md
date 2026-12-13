@@ -240,8 +240,10 @@ is someone else's). Windows only: Linux's `/proc/<pid>/mem` needs ptrace rights 
 `readStableMemory` in config.json turns it off; on by default.
 
 **Slider breaks are counted as the play happens**, since no replay records them. While a play is on,
-the watcher reads ten times a second, and a combo that fell with no new miss is a slider break
-(tosu's rule; two within one read count once). An osu! play that reaches the results is reported
+the watcher reads ten times a second. A combo that fell with no new miss is tosu's slider break, but
+here it counts only once the combo climbs again before any miss (or the play ends first): a slider
+missed outright drops the combo at its head and is judged a miss at its end, which tosu's rule counts
+as both. Two within one read count once. An osu! play that reaches the results is reported
 (`StablePass`) with its numbers as its replay records them (MD5, score, max combo, 300/100/50/miss).
 `Tracker/SliderBreaks.cs` joins the two whichever comes first: written straight to the score if its
 replay is tracked already, otherwise kept an hour for `Ingest` to take. `scores.slider_breaks` is

@@ -215,22 +215,27 @@ public sealed class StableMemoryTests : IDisposable
     }
 
     [Fact]
-    public void A_slider_break_is_the_combo_falling_with_no_new_miss()
+    public void A_slider_break_is_the_combo_falling_with_no_miss_then_climbing_again()
     {
         var pass = Assert.Single(Passes(
             At(StableScreen.Play, Moment(10, 10)),
             At(StableScreen.Play, Moment(60, 60)),
-            // The combo falls and the misses don't move: a slider break.
+            // The combo falls and the misses don't move, then it climbs: a slider break.
             At(StableScreen.Play, Moment(61, 0)),
             At(StableScreen.Play, Moment(90, 29)),
             // It falls with a new miss: a miss, not a slider break.
             At(StableScreen.Play, Moment(91, 0, miss: 1)),
             At(StableScreen.Play, Moment(100, 9, miss: 1)),
+            // A slider missed outright: the combo falls at its head, then its end is the miss.
             At(StableScreen.Play, Moment(101, 0, miss: 1)),
+            At(StableScreen.Play, Moment(102, 0, miss: 2)),
+            At(StableScreen.Play, Moment(110, 8, miss: 2)),
+            // A fall still open at the end, with no miss after it, is a slider break.
+            At(StableScreen.Play, Moment(111, 0, miss: 2)),
             At(StableScreen.Results)));
         Assert.Equal(2, pass.SliderBreaks);
         // The play's numbers as its replay records them, to find it by.
-        Assert.Equal((Md5, 100, 1, 60, 101 * 300L), (pass.Md5, pass.Great, pass.Miss, pass.MaxCombo, pass.Score));
+        Assert.Equal((Md5, 109, 2, 60, 111 * 300L), (pass.Md5, pass.Great, pass.Miss, pass.MaxCombo, pass.Score));
     }
 
     [Fact]

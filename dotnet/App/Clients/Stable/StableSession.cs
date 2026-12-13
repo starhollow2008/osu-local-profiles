@@ -33,8 +33,10 @@ internal sealed record StableEvents(IReadOnlyList<(string Md5, int RankedStatus)
 /// moving, or the judgements starting again), or failed in solo play, which ends at the fail screen.</item>
 /// <item>A multiplayer fail plays on to the results, and stable writes it no replay, so an attempt whose
 /// health ran out without No Fail counts as unfinished wherever it ended.</item>
-/// <item>An osu! (standard) play that reached the results, with its slider breaks: each time the combo
-/// fell without a new miss, as tosu counts them. Two in one look (a tenth of a second) count once.</item>
+/// <item>An osu! (standard) play that reached the results, with its slider breaks: the combo falling
+/// without a new miss, as tosu counts them, but only once the combo climbs again before any miss.
+/// A slider missed outright drops the combo at its head and is judged a miss at its end, which tosu's
+/// rule counts twice. Two in one look (a tenth of a second) count once.</item>
 /// </list>
 /// Watched replays are never attempts, nor is one with nothing judged yet.
 /// </summary>
@@ -50,6 +52,27 @@ internal sealed class StableSession
         public StablePlay Last { get; set; } = play;
         public bool Failed { get; set; }
         public int SliderBreaks { get; set; }
+
+        /// <summary>A fall in combo with no miss, not yet a slider break: the misses then, and the combo it fell to.</summary>
+        public (int Miss, int Combo)? Falling { get; set; }
+
+        /// <summary>One frame's combo and misses: a fall settles as a slider break when the combo climbs before any miss.</summary>
+        public void Follow(StablePlay play)
+        {
+            if (Falling is { } fall)
+            {
+                if (play.Miss > fall.Miss) Falling = null;
+                else if (play.Combo > fall.Combo)
+                {
+                    SliderBreaks++;
+                    Falling = null;
+                }
+            }
+            if (play.Combo < Last.Combo && play.Miss == Last.Miss) Falling = (play.Miss, play.Combo);
+        }
+
+        /// <summary>A fall still open when the play ends, with no miss after it, was a slider break.</summary>
+        public int SliderBreaksAtEnd => SliderBreaks + (Falling is { } fall && Last.Miss == fall.Miss ? 1 : 0);
     }
 
     private Attempt? current;
@@ -80,14 +103,8 @@ internal sealed class StableSession
             {
                 End(unfinished, now, passed: false);
             }
-            if (current is null)
-            {
-                current = new Attempt(md5, play, frame.Retries, now);
-            }
-            else if (play.Combo < current.Last.Combo && play.Miss == current.Last.Miss)
-            {
-                current.SliderBreaks++;
-            }
+            if (current is null) current = new Attempt(md5, play, frame.Retries, now);
+            else current.Follow(play);
             current.Last = play;
             if (play.Judged > 0 && play.Health <= 0 && (play.Mods & NoFail) == 0) current.Failed = true;
         }
@@ -98,7 +115,7 @@ internal sealed class StableSession
             if (passed && current.Last is { Mode: 0 } last)
             {
                 passes.Add(new StablePass(current.Md5, last.Mods, last.Player, last.Score, last.MaxCombo,
-                    last.Great, last.Ok, last.Meh, last.Miss, current.SliderBreaks));
+                    last.Great, last.Ok, last.Meh, last.Miss, current.SliderBreaksAtEnd));
             }
             End(unfinished, now, passed);
         }
