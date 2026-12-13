@@ -98,13 +98,16 @@ Go is only needed to build the tray launcher. Node.js 24 runs the packaging scri
 
 ## Online fetches (optional)
 
-| host            | assets fetched                                                |
-| --------------- | ------------------------------------------------------------- |
-| `assets.ppy.sh` | beatmap cover art and medal icons                             |
-| `data.ppy.sh`   | rank-curve dumps when manually running `npm run rank:refresh` |
-| `osu.ppy.sh`    | import existing profile details, scores, beatmaps             |
-| `b.ppy.sh`      | song audio previews                                           |
-| `github.com`    | check for new app updates                                     |
+| host               | used for                                                      |
+| ------------------ | ------------------------------------------------------------- |
+| `assets.ppy.sh`    | beatmap cover art and medal icons                             |
+| `a.ppy.sh`         | avatar, when importing an existing profile                    |
+| `data.ppy.sh`      | global rank curves, at most once a day                        |
+| `osu.ppy.sh`       | import existing profile details, scores, beatmaps             |
+| `b.ppy.sh`         | song audio previews                                           |
+| `github.com`       | app updates and patch notes                                   |
+| `api.github.com`   | publishing your profile to GitHub Pages, when connected       |
+| `googleapis.com`   | backups to your Google Drive, when connected                  |
 
 ## Play tracking flow for completed plays
 
@@ -112,7 +115,7 @@ App watches for a new `.osr` replay file:
 
 ```
   lazer:  %APPDATA%/osu/files/**        ─┐
-  stable: <osu!>/Data/r/*.osr           ─┴─→ new file detected (recursive fs.watch)
+  stable: <osu!>/Data/r/*.osr           ─┴─→ new file detected (file watcher)
                                                      │
                             first bytes look like a replay?
                                                      ▼
@@ -127,7 +130,7 @@ App watches for a new `.osr` replay file:
 
 Stable's `Songs` folder is watched to detect beatmaps downloaded while the app is running
 
-## Incomplete plays (fail, quit, retry) - *lazer, osu!stable and neomod*
+## Incomplete plays (fail, quit, retry) - *lazer, osu!stable, neki and neomod*
 
 App reads from lazer's session log to track incomplete plays:
 
@@ -157,9 +160,8 @@ neomod keeps its fails, quits and retries as replays (grade F) once its hidden `
 
 ## Limitations
 
-- Require manual updates:
-  - pp reworks
-  - Global rank (estimate based on curve from data.ppy.sh). Refresh it with `node scripts/build-rank-table.mjs osu --dump YYYY_MM_DD`.
+- pp reworks arrive as app updates: install them when offered, or turn on **Auto-update**
+- Global rank is an estimate, from a curve built on data.ppy.sh's player samples (updated automatically)
 - Country rank not supported (small sample size)
 - Incomplete plays (fail, quit, retry) not supported in McOsu, in neomod only with its `save_failed_scores` on, and in osu!stable only while the app is running, on Windows.
 

@@ -882,7 +882,7 @@ even after you reconnect, which is why the app reads local files.
 | `osu.ppy.sh` | Look up, imports, score links, a new favourite's details, downloading a beatmap a score needs, and, with your own account linked, where your plays placed (at launch and after a play) | it says so, or Recent waits for the next try |
 | GitHub | the update check, patch notes and the update download; with **Host on GitHub Pages** connected, publishing your page | no update notice; the page isn't published and it says why |
 | Google | with **Back up to Google Drive** connected, signing in and uploading backups | no backup, and it says why |
-| `data.ppy.sh` | the rank curves, only when `npm run rank:refresh` is run by hand | the included curves keep working |
+| `data.ppy.sh` | the rank curves, at most once a day while **Update global rank estimates** is on | the curves it has keep working |
 
 **Every request the app makes to osu! waits its turn, one a second at most**, which is what osu!
 asks of anything reading it. A big import, such as thousands of favourites or hundreds of beatmaps
@@ -894,9 +894,9 @@ as on osu!'s own site.
 
 - **Only osu!standard has been checked against known-correct pp.** taiko, catch and mania use the
   same osu! code and should be right, but nothing verifies them yet.
-- **Global rank is an estimate, and ages.** It comes from a pp-to-rank curve built from a data.ppy.sh
-  sample, so it drifts as the playerbase grows. See
-  [maintaining.md](maintaining.md#refreshing-the-rank-curves).
+- **Global rank is an estimate.** It comes from a pp-to-rank curve built from data.ppy.sh's monthly
+  player samples, which the app downloads itself while **Settings → System → Update global rank
+  estimates** is on. See [maintaining.md](maintaining.md#refreshing-the-rank-curves).
 - **A newly ranked map counts as unranked for a while.** Ranked status comes from osu!lazer's list of
   beatmaps, which lazer downloads about once a month. Once a newer list has the map, its plays are
   updated when the app next starts.
