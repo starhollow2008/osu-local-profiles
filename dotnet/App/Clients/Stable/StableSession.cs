@@ -10,10 +10,18 @@ internal sealed record StableAttempt(string Md5, int Mode, int Mods, string Play
     public string? KnownPlayer => string.IsNullOrWhiteSpace(Player) || Player.Trim().Equals("Guest", StringComparison.OrdinalIgnoreCase) ? null : Player.Trim();
 }
 
-/// <summary>What a frame told: a beatmap's ranked status, and attempts that ended without a pass.</summary>
-internal sealed record StableEvents(IReadOnlyList<(string Md5, int RankedStatus)> Statuses, IReadOnlyList<StableAttempt> Unfinished)
+/// <summary>
+/// An osu! (standard) play that passed, with the slider breaks counted while it was played. Its
+/// replay is tracked as any other; these are its numbers as the replay records them, to find it by.
+/// </summary>
+internal sealed record StablePass(string Md5, int Mods, string Player, long Score, int MaxCombo, int Great, int Ok, int Meh, int Miss, int SliderBreaks);
+
+/// <summary>What a frame told: a beatmap's ranked status, attempts that ended without a pass, and passes.</summary>
+internal sealed record StableEvents(IReadOnlyList<(string Md5, int RankedStatus)> Statuses, IReadOnlyList<StableAttempt> Unfinished, IReadOnlyList<StablePass>? Passes = null)
 {
     public static readonly StableEvents None = new([], []);
+
+    public IReadOnlyList<StablePass> Passed => Passes ?? [];
 }
 
 /// <summary>
@@ -25,6 +33,8 @@ internal sealed record StableEvents(IReadOnlyList<(string Md5, int RankedStatus)
 /// moving, or the judgements starting again), or failed in solo play, which ends at the fail screen.</item>
 /// <item>A multiplayer fail plays on to the results, and stable writes it no replay, so an attempt whose
 /// health ran out without No Fail counts as unfinished wherever it ended.</item>
+/// <item>An osu! (standard) play that reached the results, with its slider breaks: each time the combo
+/// fell without a new miss, as tosu counts them. Two in one look (a tenth of a second) count once.</item>
 /// </list>
 /// Watched replays are never attempts, nor is one with nothing judged yet.
 /// </summary>
@@ -39,6 +49,7 @@ internal sealed class StableSession
         public double StartedAt { get; } = startedAt;
         public StablePlay Last { get; set; } = play;
         public bool Failed { get; set; }
+        public int SliderBreaks { get; set; }
     }
 
     private Attempt? current;
@@ -49,6 +60,7 @@ internal sealed class StableSession
     {
         var statuses = new List<(string, int)>();
         var unfinished = new List<StableAttempt>();
+        var passes = new List<StablePass>();
 
         if (frame.Beatmap is { } beatmap && StableReader.WebStatus(beatmap.RankedStatus) is not null
             && lastStatus != (beatmap.Md5, beatmap.RankedStatus))
@@ -68,17 +80,32 @@ internal sealed class StableSession
             {
                 End(unfinished, now, passed: false);
             }
-            current ??= new Attempt(md5, play, frame.Retries, now);
+            if (current is null)
+            {
+                current = new Attempt(md5, play, frame.Retries, now);
+            }
+            else if (play.Combo < current.Last.Combo && play.Miss == current.Last.Miss)
+            {
+                current.SliderBreaks++;
+            }
             current.Last = play;
             if (play.Judged > 0 && play.Health <= 0 && (play.Mods & NoFail) == 0) current.Failed = true;
         }
         else if (current is not null)
         {
             var atResults = frame.Screen is StableScreen.Results or StableScreen.MultiResults;
-            End(unfinished, now, passed: atResults && !current.Failed);
+            var passed = atResults && !current.Failed;
+            if (passed && current.Last is { Mode: 0 } last)
+            {
+                passes.Add(new StablePass(current.Md5, last.Mods, last.Player, last.Score, last.MaxCombo,
+                    last.Great, last.Ok, last.Meh, last.Miss, current.SliderBreaks));
+            }
+            End(unfinished, now, passed);
         }
 
-        return statuses.Count == 0 && unfinished.Count == 0 ? StableEvents.None : new StableEvents(statuses, unfinished);
+        return statuses.Count == 0 && unfinished.Count == 0 && passes.Count == 0
+            ? StableEvents.None
+            : new StableEvents(statuses, unfinished, passes);
     }
 
     /// <summary>osu! closed, or reading stopped: an attempt in progress ends unfinished.</summary>

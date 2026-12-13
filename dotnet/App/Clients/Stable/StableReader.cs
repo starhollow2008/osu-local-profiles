@@ -22,7 +22,8 @@ internal sealed record StablePlay(
     int Katu,
     int MaxCombo,
     long Score,
-    double Health)
+    double Health,
+    int Combo = 0)
 {
     /// <summary>How many objects have been judged: none yet is a play that never really started.</summary>
     public int Judged => Great + Ok + Meh + Miss + Geki + Katu;
@@ -106,7 +107,9 @@ internal sealed class StableReader(IProcessMemory memory, IReadOnlyDictionary<st
             Katu: memory.UShort(score + 0x90),
             MaxCombo: memory.UShort(score + 0x68),
             Score: memory.Int(score + 0x78),
-            Health: memory.Double(healthBar + 0x1c));
+            Health: memory.Double(healthBar + 0x1c),
+            // The combo now, beside the best: a drop with no new miss is a slider break (tosu's rule).
+            Combo: memory.UShort(score + 0x94));
     }
 
     /// <summary>One moment of osu!stable: the screen, the beatmap, and the play while one is on.</summary>

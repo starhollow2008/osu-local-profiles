@@ -227,16 +227,24 @@ internal static class DevCommands
         var session = new Clients.Stable.StableSession();
         string? last = null;
         var until = DateTime.UtcNow.AddSeconds(seconds);
+        Clients.Stable.StablePlay? before = null;
         while (DateTime.UtcNow < until && reader.Alive)
         {
             var frame = reader.Frame();
-            var text = JsonText.Stringify(frame);
-            if (text != last) Console.WriteLine(text);
+            // A play's numbers change every read: printed whole only when the rest of the frame does.
+            var text = JsonText.Stringify(frame with { Play = null });
+            if (text != last) Console.WriteLine(JsonText.Stringify(frame));
             last = text;
+            if (frame.Play is { } play && before is { } was && play.Combo < was.Combo)
+            {
+                Console.WriteLine($"  combo {was.Combo} -> {play.Combo}, {(play.Miss == was.Miss ? "slider break" : "miss")}");
+            }
+            before = frame.Play;
             var events = session.Observe(frame, Js.Now());
             foreach (var (md5, status) in events.Statuses) Console.WriteLine($"  status {md5}: stable {status}, osu! {Clients.Stable.StableReader.WebStatus(status)}");
             foreach (var attempt in events.Unfinished) Console.WriteLine($"  unfinished {JsonText.Stringify(attempt)}");
-            Thread.Sleep(250);
+            foreach (var pass in events.Passed) Console.WriteLine($"  passed {JsonText.Stringify(pass)}");
+            Thread.Sleep(frame.Screen == Clients.Stable.StableScreen.Play ? 100 : 250);
         }
         return 0;
     }

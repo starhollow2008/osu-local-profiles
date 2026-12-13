@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using OsuLocalProfiles.Clients;
 using OsuLocalProfiles.Clients.Stable;
+using OsuLocalProfiles.Replays;
 using OsuLocalProfiles.Settings;
 using OsuLocalProfiles.Tracker;
 
@@ -97,6 +98,7 @@ public sealed class StableMemoryTests : IDisposable
         m.String(0x12600, "Tangy");
         m.Int(0x12300 + 0x64, 0);
         m.UShort(0x12300 + 0x68, 321);
+        m.UShort(0x12300 + 0x94, 120);
         m.Int(0x12300 + 0x78, 1_234_567);
         m.UShort(0x12300 + 0x8a, 300);
         m.UShort(0x12300 + 0x88, 20);
@@ -135,7 +137,7 @@ public sealed class StableMemoryTests : IDisposable
         Assert.Equal(new StableBeatmap(Md5, 4, 123, 45), frame.Beatmap);
         Assert.Equal(2, frame.Retries);
         Assert.False(frame.WatchingReplay);
-        Assert.Equal(new StablePlay("Tangy", 0, 1 << 3 | 1 << 6, 300, 20, 3, 4, 50, 10, 321, 1_234_567, 150), frame.Play);
+        Assert.Equal(new StablePlay("Tangy", 0, 1 << 3 | 1 << 6, 300, 20, 3, 4, 50, 10, 321, 1_234_567, 150, Combo: 120), frame.Play);
         Assert.Equal(387, frame.Play!.Judged);
 
         // Off the play screen, no play is read.
@@ -197,6 +199,102 @@ public sealed class StableMemoryTests : IDisposable
         Assert.Single(Unfinished(At(StableScreen.Play, Play(40)), At(StableScreen.Play, Play(60, health: 0)), At(StableScreen.Play, Play(400, health: 0)), At(StableScreen.MultiResults)));
         // With No Fail, health at nothing is not a fail.
         Assert.Empty(Unfinished(At(StableScreen.Play, Play(40, health: 0, mods: 1)), At(StableScreen.Results)));
+    }
+
+    /// <summary>A moment of a play: so many judged, the combo now, the misses so far, in osu! or another mode.</summary>
+    private static StablePlay Moment(int judged, int combo, int miss = 0, int mode = 0, double health = 150) =>
+        new("Tangy", mode, 0, judged - miss, 0, 0, miss, 0, 0, Math.Max(combo, 60), judged * 300, health, combo);
+
+    /// <summary>The passes a run of frames reports.</summary>
+    private static List<StablePass> Passes(params StableFrame[] frames)
+    {
+        var session = new StableSession();
+        var found = new List<StablePass>();
+        for (var i = 0; i < frames.Length; i++) found.AddRange(session.Observe(frames[i], 1000 * (i + 1)).Passed);
+        return found;
+    }
+
+    [Fact]
+    public void A_slider_break_is_the_combo_falling_with_no_new_miss()
+    {
+        var pass = Assert.Single(Passes(
+            At(StableScreen.Play, Moment(10, 10)),
+            At(StableScreen.Play, Moment(60, 60)),
+            // The combo falls and the misses don't move: a slider break.
+            At(StableScreen.Play, Moment(61, 0)),
+            At(StableScreen.Play, Moment(90, 29)),
+            // It falls with a new miss: a miss, not a slider break.
+            At(StableScreen.Play, Moment(91, 0, miss: 1)),
+            At(StableScreen.Play, Moment(100, 9, miss: 1)),
+            At(StableScreen.Play, Moment(101, 0, miss: 1)),
+            At(StableScreen.Results)));
+        Assert.Equal(2, pass.SliderBreaks);
+        // The play's numbers as its replay records them, to find it by.
+        Assert.Equal((Md5, 100, 1, 60, 101 * 300L), (pass.Md5, pass.Great, pass.Miss, pass.MaxCombo, pass.Score));
+    }
+
+    [Fact]
+    public void Only_an_osu_play_that_passes_reports_its_slider_breaks()
+    {
+        // A retry starts the count again: the attempt that passes is the one reported.
+        var retried = Assert.Single(Passes(
+            At(StableScreen.Play, Moment(50, 50), 1),
+            At(StableScreen.Play, Moment(51, 0), 1),
+            At(StableScreen.Play, Moment(5, 5), 2),
+            At(StableScreen.Play, Moment(80, 80), 2),
+            At(StableScreen.Results)));
+        Assert.Equal(0, retried.SliderBreaks);
+        // A quit, a fail, and taiko, catch and mania report none.
+        Assert.Empty(Passes(At(StableScreen.Play, Moment(50, 50)), At(StableScreen.Play, Moment(51, 0)), At(StableScreen.SongSelect)));
+        Assert.Empty(Passes(At(StableScreen.Play, Moment(50, 50)), At(StableScreen.Play, Moment(60, 0, health: 0)), At(StableScreen.Results)));
+        Assert.Empty(Passes(At(StableScreen.Play, Moment(50, 50, mode: 1)), At(StableScreen.Play, Moment(51, 0, mode: 1)), At(StableScreen.Results)));
+    }
+
+    private static ReplayScore Replay(StablePass p, string client = "stable", int mode = 0) =>
+        new(client, mode, 20240101, p.Md5, "Tangy", null, p.Great, p.Ok, p.Meh, 0, 0, p.Miss, (int)p.Score, p.MaxCombo, false, 0,
+            1_800_000_000_000, null, null, null, null);
+
+    [Fact]
+    public void Slider_breaks_counted_before_the_replay_wait_for_it_and_go_to_that_score_only()
+    {
+        var log = new SliderBreakLog();
+        var pass = new StablePass(Md5, 0, "Tangy", 987_654, 400, 380, 12, 1, 2, SliderBreaks: 3);
+        Assert.False(log.Record(h.Db, h.ProfileId, pass, 1000));
+
+        // Another play's replay, or lazer's or another mode's, never takes them.
+        Assert.Null(log.Take(Replay(pass with { Score = 1 })));
+        Assert.Null(log.Take(Replay(pass, client: "lazer")));
+        Assert.Null(log.Take(Replay(pass, mode: 1)));
+        Assert.Equal(3, log.Take(Replay(pass)));
+        // Taken once.
+        Assert.Null(log.Take(Replay(pass)));
+
+        // One that waited past the hour is gone by the next pass.
+        log.Record(h.Db, h.ProfileId, pass, 1000);
+        log.Record(h.Db, h.ProfileId, pass with { Score = 5 }, 1000 + SliderBreakLog.Wait.TotalMilliseconds + 1);
+        Assert.Null(log.Take(Replay(pass)));
+    }
+
+    [Fact]
+    public void Slider_breaks_counted_after_the_replay_is_tracked_are_written_to_its_score()
+    {
+        var pass = new StablePass(Md5, 0, "Tangy", 987_654, 400, 380, 12, 1, 2, SliderBreaks: 3);
+        h.Db.Run("""
+            INSERT INTO scores
+              (profile_id, dedupe_key, mode, beatmap_md5, client, mods_json, mods_label,
+               count300, count100, count50, count_geki, count_katu, count_miss,
+               accuracy, max_combo, total_score, passed, grade, played_at)
+             VALUES (?, 'k', 0, ?, 'stable', '[]', 'None', 380, 12, 1, 0, 0, 2, 0.97, 400, 987654, 1, 'A', 0)
+            """, h.ProfileId, Md5.ToUpperInvariant());
+
+        // A different play on the same beatmap is left alone, and kept for its own replay.
+        var log = new SliderBreakLog();
+        Assert.False(log.Record(h.Db, h.ProfileId, pass with { Miss = 3 }, 1000));
+        Assert.True(log.Record(h.Db, h.ProfileId, pass, 1000));
+        Assert.Equal(3L, h.Db.Scalar("SELECT slider_breaks FROM scores WHERE dedupe_key = 'k'"));
+        // Written once: a second reading of the same numbers doesn't change it.
+        Assert.False(log.Record(h.Db, h.ProfileId, pass with { SliderBreaks = 9 }, 2000));
+        Assert.Equal(3L, h.Db.Scalar("SELECT slider_breaks FROM scores WHERE dedupe_key = 'k'"));
     }
 
     [Fact]

@@ -22,7 +22,8 @@ internal sealed record IngestContext(
     PlayerIdentity? Identity = null,
     string? Declines = null,
     double? ArrivedAt = null,
-    NekiPlays? Neki = null);
+    NekiPlays? Neki = null,
+    SliderBreakLog? SliderBreaks = null);
 
 /// <summary>A play just tracked, as the console and the page announce it.</summary>
 internal sealed record IngestedScore(
@@ -246,6 +247,8 @@ internal static class Ingest
             // A replay this app built, for a score from its osu! link or entered by hand.
             new("origin", score.Built?.Origin),
         ];
+        // Slider breaks counted live, left out when there are none so a replaced row keeps its own.
+        if (ctx.SliderBreaks?.Take(score) is { } breaks) row.Add(new("slider_breaks", breaks));
         var columns = row.Select(c => c.Key).ToList();
         var values = row.Select(c => c.Value).ToArray();
 

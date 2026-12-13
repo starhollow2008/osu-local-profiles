@@ -20,15 +20,20 @@ internal static class StableReading
 
 /// <summary>
 /// Reads osu!stable while it runs, as overlay tools do (<see cref="StableReader"/>): each beatmap's
-/// ranked status as it is selected or played, and the attempts stable keeps no replay of.
-/// A few times a second, on its own thread; what it finds goes to the tracker's one queue.
+/// ranked status as it is selected or played, the attempts stable keeps no replay of, and the
+/// slider breaks of a play that passed. A few times a second, ten while a play is on, on its own
+/// thread; what it finds goes to the tracker's one queue.
 /// </summary>
 internal sealed class StableWatcher(
     Func<bool> enabled,
     Action<IReadOnlyList<(string Md5, int RankedStatus)>> onStatuses,
-    Action<IReadOnlyList<StableAttempt>> onUnfinished)
+    Action<IReadOnlyList<StableAttempt>> onUnfinished,
+    Action<IReadOnlyList<StablePass>>? onPassed = null)
 {
     private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>During a play: a slider break is the combo falling between two looks, so they come often.</summary>
+    private static readonly TimeSpan Playing = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan LookAgain = TimeSpan.FromSeconds(3);
 
     /// <summary>A process looked at this often without the patterns turning up is a version the reader doesn't know.</summary>
@@ -91,9 +96,10 @@ internal sealed class StableWatcher(
                     State = StableReading.Waiting;
                     continue;
                 }
-                var events = session.Observe(reader.Frame(), Js.Now());
+                var frame = reader.Frame();
+                var events = session.Observe(frame, Js.Now());
                 Dispatch(events, []);
-                await Task.Delay(Frame, stop.Token);
+                await Task.Delay(frame.Screen == StableScreen.Play ? Playing : Frame, stop.Token);
             }
         }
         catch (OperationCanceledException)
@@ -112,6 +118,7 @@ internal sealed class StableWatcher(
         if (events.Statuses.Count > 0) onStatuses(events.Statuses);
         var unfinished = events.Unfinished.Concat(closed).ToList();
         if (unfinished.Count > 0) onUnfinished(unfinished);
+        if (events.Passed.Count > 0) onPassed?.Invoke(events.Passed);
     }
 
     /// <summary>

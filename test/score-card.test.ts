@@ -89,6 +89,15 @@ test("the card lists osu!'s judgements, and a bonus row only when the map could 
   );
 });
 
+test("osu!stable's slider breaks show beside the misses only where they were counted", () => {
+  const card = scoreCard({ ...detail, client: 'stable', sliderBreaks: 3 }, owner);
+  const judgements = card.slice(card.indexOf('score-stats__group-row', card.indexOf('score-stats__group-row') + 1));
+  assert.match(judgements, /slider break<\/div>\s*<div class="score-stats__stat-row">3</);
+  // None counted (a replay doesn't record them), or none to count: no figure, rather than a 0.
+  assert.ok(!scoreCard({ ...detail, sliderBreaks: null }, owner).includes('slider break'));
+  assert.ok(scoreCard({ ...detail, client: 'stable', sliderBreaks: 0 }, owner).includes('slider break'));
+});
+
 test('the dial fills only as far as the grade the score was given', () => {
   const cutoffs = rankCutoffs(0, false);
   assert.deepEqual(cutoffs, [0, 0.7, 0.8, 0.9, 0.95, 0.99, 1]);

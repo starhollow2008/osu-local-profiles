@@ -68,6 +68,8 @@ internal sealed class ScoreDetail(Play play)
     /// from: for the pp calculator. Null for any other score.
     /// </summary>
     public double? StableScore { get; init; }
+    /// <summary>osu!stable's slider breaks, counted while the app read the game (Tracker/SliderBreaks.cs). Null where it didn't.</summary>
+    public long? SliderBreaks { get; init; }
 }
 
 /// <summary>One score's views: its page and its replay (src/scores.ts, the reading half).</summary>
@@ -185,7 +187,7 @@ internal static partial class Scores
         var row = db.FirstRow("""
             SELECT mode, client, statistics_json, max_statistics_json, beatmap_max_combo, replay_path,
                    count300, count100, count50, count_geki, count_katu, count_miss,
-                   pp_parts, pp_nomod_parts, pp_version, total_score
+                   pp_parts, pp_nomod_parts, pp_version, total_score, slider_breaks
               FROM scores WHERE id = ?
             """, id)!;
 
@@ -216,6 +218,7 @@ internal static partial class Scores
             PpBreakdown = ParseBreakdown(parts),
             PpVersion = row["pp_version"],
             StableScore = client == "stable" && row.Num("mode") == 0 && row.Num("total_score") is > 0 and var total ? total : null,
+            SliderBreaks = row.Num("slider_breaks") is { } breaks ? (long)breaks : null,
         };
     }
 

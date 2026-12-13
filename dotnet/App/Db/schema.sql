@@ -111,6 +111,9 @@ CREATE TABLE IF NOT EXISTS scores (
   -- which imported_at marks instead.
   origin          TEXT,
   replay_path     TEXT,
+  -- osu!stable's slider breaks, counted while the app read the game as it was played
+  -- (Tracker/SliderBreaks.cs). NULL on any score it didn't: a replay doesn't record them.
+  slider_breaks   INTEGER,
   -- Removed from the profile by the user. A hide rather than a DELETE: the replay is still
   -- on disk, so a deleted row would be re-ingested and dedupe would no longer suppress it.
   hidden_at       INTEGER,

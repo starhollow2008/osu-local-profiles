@@ -531,6 +531,7 @@
   "judgement.ok": "correct",
   "judgement.perfect": "parfait",
   "judgement.sliderEnd": "fin de slider",
+  "judgement.sliderBreak": "slider cassé",
   "judgement.sliderTick": "tick de slider",
   "judgement.smallDroplet": "petite goutte",
   "judgement.spinnerBonus": "bonus de spinner",

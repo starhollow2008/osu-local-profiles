@@ -52,6 +52,8 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
 
     private readonly object gate = new();
     private readonly NekiPlays neki = new(installs);
+    // osu!stable's slider breaks, counted live, waiting for their replays (Tracker/SliderBreaks.cs).
+    private readonly SliderBreakLog sliderBreaks = new();
     private Task queue = Task.CompletedTask;
     private ReplayWatcher? watcher;
     private LogWatcher? logWatcher;
@@ -271,7 +273,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         // osu!stable's ranked status and the attempts it keeps no replay of, read from the game itself.
         if (installs.Any(i => i.Kind == "stable"))
         {
-            stableWatcher = new StableWatcher(() => StableMemoryEnabled(), HandleStableStatuses, HandleStableUnfinished);
+            stableWatcher = new StableWatcher(() => StableMemoryEnabled(), HandleStableStatuses, HandleStableUnfinished, HandleStablePasses);
             stableWatcher.Start();
         }
 
@@ -966,6 +968,19 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
     }
 
     /// <summary>
+    /// osu!stable's passes, with the slider breaks counted while they were played: written to the score
+    /// if its replay is tracked already, or kept for it (<see cref="SliderBreakLog"/>).
+    /// </summary>
+    private void HandleStablePasses(IReadOnlyList<Clients.Stable.StablePass> passes)
+    {
+        Queue(() =>
+        {
+            foreach (var pass in passes) sliderBreaks.Record(db, profile, pass, Js.Now());
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
     /// osu!stable's fails, quits and retries. A play under a name that isn't one of the profile's is
     /// someone else's (spectating), and is left out; an unknown identity fails towards yours.
     /// </summary>
@@ -1005,7 +1020,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         Queue(async () =>
         {
             var result = await Ingest.ReplayFile(file, new IngestContext(db, resolver, profile, LiveCutoff, calculator, CurrentFilter(),
-                Players.Resolve(db, profile, installs), "live", arrivedAt, neki));
+                Players.Resolve(db, profile, installs), "live", arrivedAt, neki, sliderBreaks));
             if (result.Status == "added")
             {
                 Interlocked.Increment(ref added);

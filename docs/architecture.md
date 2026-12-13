@@ -239,6 +239,16 @@ patterns don't match, said in Settings -> Tracking until osu! starts again. Atte
 is someone else's). Windows only: Linux's `/proc/<pid>/mem` needs ptrace rights a normal user lacks.
 `readStableMemory` in config.json turns it off; on by default.
 
+**Slider breaks are counted as the play happens**, since no replay records them. While a play is on,
+the watcher reads ten times a second, and a combo that fell with no new miss is a slider break
+(tosu's rule; two within one read count once). An osu! play that reaches the results is reported
+(`StablePass`) with its numbers as its replay records them (MD5, score, max combo, 300/100/50/miss).
+`Tracker/SliderBreaks.cs` joins the two whichever comes first: written straight to the score if its
+replay is tracked already, otherwise kept an hour for `Ingest` to take. `scores.slider_breaks` is
+NULL on any score that wasn't read live, which the page shows as no figure rather than 0. lazer has no
+slider breaks to read: it records each missed slider tick, which its score already shows as
+"slider tick" out of the map's total.
+
 ## Whose replay is it?
 
 **osu! keeps the replays you watch in the same folders as the ones you set.** Stable caches a

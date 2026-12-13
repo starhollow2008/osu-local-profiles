@@ -109,6 +109,9 @@ reads, and the line under it says whether it's reading now.
 - **Plays you quit, failed or retried are counted while the app is running**, failed multiplayer plays
   included, read from the game as they happen. Stable writes no replay or log for them, so ones from
   before the app was running, or with reading turned off, can't be counted.
+- **Slider breaks are counted while you play**, and **View Details** shows them beside the misses.
+  A replay doesn't record them, so plays from before the app was running, or with reading turned
+  off, show none. lazer scores show **slider tick** hits out of the map's total instead, as osu! does.
 - **Each beatmap's ranked status is read from the game** when you select or play it, so its plays
   follow your *Include pp for unranked beatmaps* settings. With osu!stable and no osu!lazer, a beatmap
   you haven't selected since then still counts toward pp, as stable's files don't say whether it's

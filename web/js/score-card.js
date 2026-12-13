@@ -329,9 +329,13 @@ function stats(score, calculator) {
     ${stat(t('score.maxCombo'), `<span class="${perfect(score.perfectCombo === true).trim()}">${fmt(score.maxCombo)}x</span>`)}
     ${stat(t('score.pp'), ppValue(score))}
   </div>`;
+  // osu!stable's slider breaks, beside the misses, where the app counted them as the play happened.
+  const breaks = Number.isInteger(score.sliderBreaks)
+    ? stat(t('judgement.sliderBreak'), fmt(score.sliderBreaks), ' score-stats__stat-row--hit-miss')
+    : '';
   const judgements = `<div class="score-stats__group-row">${basic
     .map((s) => stat(s.label, fmt(s.value), ` score-stats__stat-row--hit-${s.attribute}`))
-    .join('')}</div>`;
+    .join('')}${breaks}</div>`;
   const more = extra.length
     ? `<div class="score-stats__group-row">${extra
         .map((s) =>

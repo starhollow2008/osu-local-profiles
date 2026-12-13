@@ -351,6 +351,9 @@ internal sealed partial class Database : IDisposable
         // beatmap is cached, or at startup for one played in mania (Calc/ManiaKeys.cs).
         ("beatmaps", "playmode", "INTEGER"),
         ("beatmaps", "mania_keys", "INTEGER"),
+        // Added with slider breaks, counted while osu!stable was read (Tracker/SliderBreaks.cs). NULL
+        // on every score that wasn't: it isn't in the replay, so older scores never get one.
+        ("scores", "slider_breaks", "INTEGER"),
     ];
 
     /// <summary>Tables earlier versions created and nothing reads (see RETIRED_TABLES).</summary>
