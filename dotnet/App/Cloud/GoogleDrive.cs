@@ -27,6 +27,10 @@ internal sealed class GoogleDrive(HttpClient http, string dataDir, Func<(string 
 
     public const string FolderName = "osu! local profiles backups";
 
+    /// <summary>A backup's name in Drive: Back up everything's, with the time, since a day can have several.</summary>
+    public static string FileName(DateTime local) =>
+        $"osu-local-profiles-backup-{Backup.LocalDay(local)}-{local.Hour:00}{local.Minute:00}.zip";
+
     /// <summary>How long after a backup another is due at quit.</summary>
     public static readonly TimeSpan Daily = TimeSpan.FromHours(24);
 

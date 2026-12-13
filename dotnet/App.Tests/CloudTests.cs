@@ -60,10 +60,10 @@ public sealed class CloudTests : IDisposable
             ("GET", "/repos/Player/osu-profile") => (HttpStatusCode.NotFound, new { message = "Not Found" }, null),
             ("POST", "/user/repos") => (HttpStatusCode.Created, new { default_branch = "main" }, null),
             ("GET", "/repos/Player/osu-profile/git/ref/heads/gh-pages") => (HttpStatusCode.NotFound, null, null),
-            ("GET", "/repos/Player/osu-profile/git/ref/heads/main") => Ok(new { @object = new { sha = "tip" } }),
+            ("POST", "/repos/Player/osu-profile/git/blobs") => (HttpStatusCode.Created, new { sha = "page" }, null),
+            ("POST", "/repos/Player/osu-profile/git/trees") => (HttpStatusCode.Created, new { sha = "files" }, null),
+            ("POST", "/repos/Player/osu-profile/git/commits") => (HttpStatusCode.Created, new { sha = "first" }, null),
             ("POST", "/repos/Player/osu-profile/git/refs") => (HttpStatusCode.Created, new { }, null),
-            ("GET", "/repos/Player/osu-profile/contents/index.html") => (HttpStatusCode.NotFound, null, null),
-            ("PUT", "/repos/Player/osu-profile/contents/index.html") => (HttpStatusCode.Created, new { }, null),
             // Refused without the repo scope: the gh-pages branch turns Pages on by itself.
             ("POST", "/repos/Player/osu-profile/pages") => (HttpStatusCode.NotFound, new { message = "Not Found" }, null),
             var other => throw new InvalidOperationException($"unexpected {other}"),
@@ -75,19 +75,44 @@ public sealed class CloudTests : IDisposable
         Assert.Equal("https://player.github.io/osu-profile/", url);
         var made = JsonDocument.Parse(handler.Asked.Single(a => a.Url.EndsWith("/user/repos", StringComparison.Ordinal)).Body).RootElement;
         Assert.Contains(GitHubPages.Marker, made.GetProperty("description").GetString(), StringComparison.Ordinal);
+        // One commit, so one Pages build: the page, and .nojekyll to serve it as it is.
+        Assert.DoesNotContain(handler.Asked, a => a.Method == HttpMethod.Put);
+        var blob = JsonDocument.Parse(handler.Asked.Single(a => a.Url.EndsWith("/git/blobs", StringComparison.Ordinal)).Body).RootElement;
+        Assert.Equal("<!DOCTYPE html><p>hi</p>", Encoding.UTF8.GetString(Convert.FromBase64String(blob.GetProperty("content").GetString()!)));
+        var tree = JsonDocument.Parse(handler.Asked.Single(a => a.Url.EndsWith("/git/trees", StringComparison.Ordinal)).Body).RootElement;
+        Assert.Equal(["index.html", ".nojekyll"], tree.GetProperty("tree").EnumerateArray().Select(f => f.GetProperty("path").GetString()));
+        Assert.Equal("page", tree.GetProperty("tree")[0].GetProperty("sha").GetString());
+        var commit = JsonDocument.Parse(handler.Asked.Single(a => a.Url.EndsWith("/git/commits", StringComparison.Ordinal)).Body).RootElement;
+        Assert.Equal("files", commit.GetProperty("tree").GetString());
+        Assert.Equal(0, commit.GetProperty("parents").GetArrayLength());
         var branch = JsonDocument.Parse(handler.Asked.Single(a => a.Url.EndsWith("/git/refs", StringComparison.Ordinal)).Body).RootElement;
         Assert.Equal("refs/heads/gh-pages", branch.GetProperty("ref").GetString());
-        Assert.Equal("tip", branch.GetProperty("sha").GetString());
-        var put = JsonDocument.Parse(handler.Asked.Single(a => a.Method == HttpMethod.Put).Body).RootElement;
-        Assert.Equal("gh-pages", put.GetProperty("branch").GetString());
-        Assert.Equal("<!DOCTYPE html><p>hi</p>", Encoding.UTF8.GetString(Convert.FromBase64String(put.GetProperty("content").GetString()!)));
-        // A new file has no sha, and GitHub reads "sha": null as one.
-        Assert.False(put.TryGetProperty("sha", out _));
+        Assert.Equal("first", branch.GetProperty("sha").GetString());
         var kept = pages.Account!;
         Assert.Equal("osu-profile", kept.Repo);
         Assert.Equal(url, kept.PageUrl);
         Assert.NotNull(kept.PublishedAt);
         Assert.Null(pages.State().Error);
+    }
+
+    [Fact]
+    public async Task A_new_page_file_is_written_without_a_sha()
+    {
+        SignInToGitHub(repo: "osu-profile");
+        var handler = new FakeHandler((request, _) => (request.Method.Method, request.RequestUri!.AbsolutePath) switch
+        {
+            ("GET", "/repos/Player/osu-profile") => Ok(new { default_branch = "main" }),
+            ("GET", "/repos/Player/osu-profile/git/ref/heads/gh-pages") => Ok(new { @object = new { sha = "page" } }),
+            ("GET", "/repos/Player/osu-profile/contents/index.html") => (HttpStatusCode.NotFound, null, null),
+            ("PUT", "/repos/Player/osu-profile/contents/index.html") => (HttpStatusCode.Created, new { }, null),
+            ("POST", "/repos/Player/osu-profile/pages") => (HttpStatusCode.Conflict, null, null),
+            var other => throw new InvalidOperationException($"unexpected {other}"),
+        });
+
+        await new GitHubPages(new HttpClient(handler), dir).Publish("<p></p>");
+
+        // GitHub reads "sha": null as a sha.
+        Assert.False(JsonDocument.Parse(handler.Asked.Single(a => a.Method == HttpMethod.Put).Body).RootElement.TryGetProperty("sha", out _));
     }
 
     [Fact]
@@ -221,6 +246,10 @@ public sealed class CloudTests : IDisposable
         Assert.True(drive.Unfinished);
         Assert.Contains("Connect again", drive.Account!.LastError, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void A_backup_in_Drive_is_named_by_its_day_and_time() =>
+        Assert.Equal("osu-local-profiles-backup-2026-12-05-0907.zip", GoogleDrive.FileName(new DateTime(2026, 12, 5, 9, 7, 30)));
 
     [Fact]
     public void A_backup_is_due_at_quit_once_a_day()

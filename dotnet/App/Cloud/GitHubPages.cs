@@ -197,7 +197,6 @@ internal sealed class GitHubPages(HttpClient http, string dataDir)
         var owner = account.Login;
         var pageUrl = $"https://{owner.ToLowerInvariant()}.github.io/{repo}/";
 
-        string main;
         var (status, existing) = await Call(account, HttpMethod.Get, $"/repos/{owner}/{repo}");
         if (status == 404)
         {
@@ -212,7 +211,6 @@ internal sealed class GitHubPages(HttpClient http, string dataDir)
                 has_wiki = false,
             });
             if (made != 201) throw Refused("create the repository", created);
-            main = Str(created, "default_branch") ?? "main";
         }
         else if (status == 200)
         {
@@ -220,45 +218,22 @@ internal sealed class GitHubPages(HttpClient http, string dataDir)
             {
                 throw new InvalidOperationException($"You already have a repository called {repo} that this app didn't make, so it was left alone.");
             }
-            main = Str(existing, "default_branch") ?? "main";
         }
         else
         {
             throw Refused("read the repository", existing);
         }
 
-        // The page lives on its own branch, made from the default one the first time.
         const string branch = Branch;
+        var content = Convert.ToBase64String(Encoding.UTF8.GetBytes(html));
         var (hasBranch, _) = await Call(account, HttpMethod.Get, $"/repos/{owner}/{repo}/git/ref/heads/{branch}");
         if (hasBranch == 404)
         {
-            var (hasMain, tip) = await Call(account, HttpMethod.Get, $"/repos/{owner}/{repo}/git/ref/heads/{Uri.EscapeDataString(main)}");
-            var sha = hasMain == 200 && tip.TryGetProperty("object", out var target) ? Str(target, "sha") : null;
-            if (sha is null) throw Refused("read the repository", tip);
-            var (madeBranch, answer) = await Call(account, HttpMethod.Post, $"/repos/{owner}/{repo}/git/refs", new { @ref = $"refs/heads/{branch}", sha });
-            if (madeBranch is not (201 or 422)) throw Refused("make the page's branch", answer);
+            await FirstCommit(account, owner, repo, content);
         }
-
-        // The page itself, replacing the last one. A repository made a moment ago can answer 409 once.
-        var content = Convert.ToBase64String(Encoding.UTF8.GetBytes(html));
-        for (var attempt = 0; ; attempt++)
+        else
         {
-            var (found, current) = await Call(account, HttpMethod.Get, $"/repos/{owner}/{repo}/contents/index.html?ref={Uri.EscapeDataString(branch)}");
-            var sha = found == 200 ? Str(current, "sha") : null;
-            var (written, answer) = await Call(account, HttpMethod.Put, $"/repos/{owner}/{repo}/contents/index.html", new
-            {
-                message = "Update my osu! profile",
-                content,
-                branch,
-                sha,
-            });
-            if (written is 200 or 201) break;
-            if (written == 409 && attempt < 3)
-            {
-                await Task.Delay(TimeSpan.FromSeconds(2));
-                continue;
-            }
-            throw Refused("write the page", answer);
+            await Replace(account, owner, repo, content);
         }
 
         /*
@@ -270,6 +245,66 @@ internal sealed class GitHubPages(HttpClient http, string dataDir)
         var url = turnedOn == 201 && Str(pages, "html_url") is { Length: > 0 } served ? served : pageUrl;
         if (Account is { } now) CloudFile.Write(AccountFile, now with { Repo = repo, PublishedAt = Js.Now(), PageUrl = url });
         return url;
+    }
+
+    /*
+     * The first publish makes the page's branch in one commit, the page and a .nojekyll that has
+     * GitHub serve it as it is: one push, so one Pages build. Made from the default branch and then
+     * written to, the two pushes start two builds at once, and GitHub emails the one that fails.
+     */
+    private async Task FirstCommit(GitHubAccount account, string owner, string repo, string content)
+    {
+        // A repository made a moment ago can answer 409 for a moment.
+        var (blobMade, blob) = (0, default(JsonElement));
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            if (attempt > 0) await Task.Delay(TimeSpan.FromSeconds(2));
+            (blobMade, blob) = await Call(account, HttpMethod.Post, $"/repos/{owner}/{repo}/git/blobs", new { content, encoding = "base64" });
+            if (blobMade != 409) break;
+        }
+        if (blobMade != 201 || Str(blob, "sha") is not { } page) throw Refused("take the page", blob);
+        var (treeMade, tree) = await Call(account, HttpMethod.Post, $"/repos/{owner}/{repo}/git/trees", new
+        {
+            tree = new object[]
+            {
+                new { path = "index.html", mode = "100644", type = "blob", sha = page },
+                new { path = ".nojekyll", mode = "100644", type = "blob", content = "" },
+            },
+        });
+        if (treeMade != 201 || Str(tree, "sha") is not { } files) throw Refused("take the page", tree);
+        var (commitMade, commit) = await Call(account, HttpMethod.Post, $"/repos/{owner}/{repo}/git/commits", new
+        {
+            message = "Publish my osu! profile",
+            tree = files,
+            parents = Array.Empty<string>(),
+        });
+        if (commitMade != 201 || Str(commit, "sha") is not { } sha) throw Refused("take the page", commit);
+        var (refMade, made) = await Call(account, HttpMethod.Post, $"/repos/{owner}/{repo}/git/refs", new { @ref = $"refs/heads/{Branch}", sha });
+        if (refMade != 201) throw Refused("make the page's branch", made);
+    }
+
+    /// <summary>The page replaced, by its sha. A repository made a moment ago can answer 409 once.</summary>
+    private async Task Replace(GitHubAccount account, string owner, string repo, string content)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var (found, current) = await Call(account, HttpMethod.Get, $"/repos/{owner}/{repo}/contents/index.html?ref={Branch}");
+            var sha = found == 200 ? Str(current, "sha") : null;
+            var (written, answer) = await Call(account, HttpMethod.Put, $"/repos/{owner}/{repo}/contents/index.html", new
+            {
+                message = "Update my osu! profile",
+                content,
+                branch = Branch,
+                sha,
+            });
+            if (written is 200 or 201) return;
+            if (written == 409 && attempt < 3)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2));
+                continue;
+            }
+            throw Refused("write the page", answer);
+        }
     }
 
     private static InvalidOperationException Refused(string what, JsonElement answer) =>

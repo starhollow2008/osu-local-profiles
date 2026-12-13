@@ -3088,7 +3088,13 @@ html.sticky-section-tabs {
   gap: 8px;
 }
 
-/* GitHub Pages and Google Drive: who is connected, and how the last publish or backup went. */
+/* GitHub Pages and Google Drive: one button above the other, so the text beside keeps its width. */
+.share-option__buttons--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* Who is connected, and how the last publish or backup went. */
 .cloud-status {
   margin-top: 4px;
   overflow-wrap: anywhere;

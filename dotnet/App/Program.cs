@@ -234,7 +234,7 @@ var github = new OsuLocalProfiles.Cloud.GitHubPages(cloudHttp, paths.DataDir);
 var drive = new OsuLocalProfiles.Cloud.GoogleDrive(cloudHttp, paths.DataDir, () =>
 {
     var at = DateTimeOffset.Now;
-    return (Backup.FileName(at.LocalDateTime), Backup.Create(db, paths.DataDir, at));
+    return (OsuLocalProfiles.Cloud.GoogleDrive.FileName(at.LocalDateTime), Backup.Create(db, paths.DataDir, at));
 });
 
 var resolver = new OsuLocalProfiles.Clients.BeatmapResolver(db, installs);

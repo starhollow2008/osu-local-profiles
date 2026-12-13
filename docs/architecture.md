@@ -1372,8 +1372,9 @@ screen links to is `privacy.html` on the `gh-pages` branch.
 
 **GitHub Pages** (`GitHubPages`) asks for `public_repo` through the device flow and publishes to one
 repository, `osu-profile`. A repository of that name the app didn't make (no `Marker` in its
-description) is never written to. The page goes on a `gh-pages` branch, made from the default one,
-because that turns Pages on by itself: GitHub's Pages API wants the `repo` scope, private
+description) is never written to. The page goes on a `gh-pages` branch, made the first time as one
+commit of the page and a `.nojekyll` (two pushes start two builds at once, and GitHub emails the one
+that fails), because that branch turns Pages on by itself: GitHub's Pages API wants the `repo` scope, private
 repositories and all, so the app only asks it as well and takes no for an answer. `index.html` is the Save as a web page copy: from the page for
 Publish, and for auto-update (a minute after the last new score, `PagesAutoUpdate`) built by the page
 itself in the headless browser Share's image uses (`Screenshot.ShareCopy`, `window.buildShareCopy`
