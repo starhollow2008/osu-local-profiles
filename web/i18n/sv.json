@@ -1182,5 +1182,13 @@
   "stableReading.unrecognised": "Den här versionen av osu!stable kan inte läsas än.",
   "stableReading.unsupported": "Bara på Windows än så länge.",
   "stableNote.reading": "<b>Spelar du på osu!stable?</b> Resultat registreras först när du lämnar resultatskärmen och går tillbaka till låtvalet.",
-  "setting.statusFromStable": "Med bara osu!stable räknas en beatmap tills du väljer den i osu!stable."
+  "setting.statusFromStable": "Med bara osu!stable räknas en beatmap tills du väljer den i osu!stable.",
+  "imageCrop.apply": "Besk?r och ladda upp",
+  "imageCrop.cancel": "Avbryt",
+  "imageCrop.crop": "Besk?r",
+  "imageCrop.cropExisting": "Besk?r aktuell bild",
+  "imageCrop.drag": "Dra f?r att placera. Anv?nd reglaget f?r att zooma.",
+  "imageCrop.title": "Besk?r bild",
+  "imageCrop.zoom": "Zoom",
+  "imageCrop.animated": "Animerade bilder laddas upp of?r?ndrade f?r att bevara animeringen."
 }

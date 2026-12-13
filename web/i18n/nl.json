@@ -1182,5 +1182,13 @@
   "stableReading.unrecognised": "Deze versie van osu!stable kan nog niet worden uitgelezen.",
   "stableReading.unsupported": "Voorlopig alleen op Windows.",
   "stableNote.reading": "<b>Speel je op osu!stable?</b> Scores worden pas vastgelegd nadat je het resultatenscherm verlaat en teruggaat naar de nummerselectie.",
-  "setting.statusFromStable": "Met alleen osu!stable telt een beatmap mee totdat je hem in osu!stable selecteert."
+  "setting.statusFromStable": "Met alleen osu!stable telt een beatmap mee totdat je hem in osu!stable selecteert.",
+  "imageCrop.apply": "Bijsnijden en uploaden",
+  "imageCrop.cancel": "Annuleren",
+  "imageCrop.crop": "Bijsnijden",
+  "imageCrop.cropExisting": "Huidige afbeelding bijsnijden",
+  "imageCrop.drag": "Versleep om te positioneren. Gebruik de schuifregelaar om te zoomen.",
+  "imageCrop.title": "Afbeelding bijsnijden",
+  "imageCrop.zoom": "Zoom",
+  "imageCrop.animated": "Geanimeerde afbeeldingen worden ongewijzigd ge?pload om de animatie te behouden."
 }

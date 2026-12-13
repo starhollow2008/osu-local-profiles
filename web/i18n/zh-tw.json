@@ -1182,5 +1182,13 @@
   "stableReading.unrecognised": "目前還無法讀取這個版本的 osu!stable。",
   "stableReading.unsupported": "目前僅支援 Windows。",
   "stableNote.reading": "<b>在 osu!stable 上遊玩嗎？</b>成績只有在你離開結算畫面、回到選歌介面後才會記錄。",
-  "setting.statusFromStable": "只有 osu!stable 時，圖譜在你於 osu!stable 中選擇它之前都會計入。"
+  "setting.statusFromStable": "只有 osu!stable 時，圖譜在你於 osu!stable 中選擇它之前都會計入。",
+  "imageCrop.apply": "?????",
+  "imageCrop.cancel": "??",
+  "imageCrop.crop": "??",
+  "imageCrop.cropExisting": "??????",
+  "imageCrop.drag": "???????????????",
+  "imageCrop.title": "????",
+  "imageCrop.zoom": "??",
+  "imageCrop.animated": "????????????????????"
 }

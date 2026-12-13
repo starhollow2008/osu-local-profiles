@@ -145,6 +145,10 @@
   gap: 10px;
 }
 
+.profile-cover-change-popup .profile-hue__buttons {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 /* Where osu-web says colours are for supporters: here, what Save or an upload did. */
 .profile-edit-popup .profile-hint {
   margin: 0;
@@ -1742,7 +1746,7 @@
   justify-content: center;
   flex-direction: column;
   box-sizing: border-box;
-  padding: 10px var(--gutter);
+  padding: 10px 60px 10px var(--gutter);
   font-size: var(--fs-normal);
   background-color: hsl(var(--hsl-b4));
 }
@@ -1755,6 +1759,7 @@
 @media (min-width: 900px) {
   .profile-links {
     --gutter: 40px;
+    padding-right: 90px;
   }
 }
 
@@ -3992,6 +3997,7 @@ html.sticky-section-tabs {
 
 .identity-image__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
 }
@@ -4011,6 +4017,55 @@ html.sticky-section-tabs {
   opacity: 0.4;
   cursor: default;
 }
+
+/* A crop is chosen before an image is written to the profile, for both square avatars and banners. */
+.image-crop-backdrop { z-index: 220; }
+.image-crop {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 18px;
+  border-radius: var(--radius-base);
+  background: hsl(var(--hsl-b5));
+  box-shadow: var(--box-shadow);
+}
+.image-crop > .title { margin: 0 0 6px; }
+.image-crop__frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-base);
+  background: hsl(var(--hsl-b6));
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.image-crop__frame--cover { aspect-ratio: 4 / 1; }
+.image-crop__frame:active { cursor: grabbing; }
+.image-crop__frame img {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  user-select: none;
+}
+.image-crop__zoom {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.image-crop__zoom input { width: 100%; accent-color: hsl(var(--hsl-h1)); }
+.image-crop__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.image-crop__actions button {
+  padding: 7px 13px;
+  border-radius: var(--radius-base);
+  background: hsl(var(--hsl-b3));
+}
+.image-crop__actions button.primary { background: hsl(var(--hsl-h2)); color: #fff; font-weight: 700; }
+.image-crop__actions button:disabled { opacity: 0.5; cursor: wait; }
 
 .identity-link {
   display: flex;

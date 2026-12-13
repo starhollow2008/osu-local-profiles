@@ -140,6 +140,7 @@
           <h2 class="title title--profile-edit-popup" data-i18n="profileHue.banner">Banner</h2>
           <div class="profile-hue__buttons">
             <button type="button" class="btn-osu-big btn-osu-big--rounded" id="coverPopupUpload" data-i18n="profileHue.upload">Upload…</button>
+            <button type="button" class="btn-osu-big btn-osu-big--rounded" id="coverPopupCrop" data-i18n="imageCrop.cropExisting">Crop current</button>
             <button type="button" class="btn-osu-big btn-osu-big--rounded" id="coverPopupRemove" data-i18n="profileHue.remove">Remove</button>
           </div>
         </div>
@@ -787,6 +788,22 @@
 <!-- Outside every dialog: the picker is opened from script, and is never seen. -->
 <input type="file" id="identityFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
 
+<div class="backdrop image-crop-backdrop" id="imageCropModal" hidden>
+  <section class="image-crop" role="dialog" aria-modal="true" aria-labelledby="imageCropTitle">
+    <h2 class="title" id="imageCropTitle" data-i18n="imageCrop.title">Crop image</h2>
+    <p class="setting__hint" data-i18n="imageCrop.drag">Drag to position. Use the slider to zoom.</p>
+    <div class="image-crop__frame" id="imageCropFrame"><img id="imageCropSource" alt=""></div>
+    <label class="image-crop__zoom" for="imageCropZoom">
+      <span data-i18n="imageCrop.zoom">Zoom</span>
+      <input id="imageCropZoom" type="range" min="1" max="3" step="0.01" value="1">
+    </label>
+    <div class="image-crop__actions">
+      <button type="button" id="imageCropCancel" data-i18n="imageCrop.cancel">Cancel</button>
+      <button type="button" class="primary" id="imageCropApply" data-i18n="imageCrop.apply">Crop and upload</button>
+    </div>
+  </section>
+</div>
+
 <!--
   The one-time welcome on a brand-new install (dotnet/App/ProfileWrites.cs). It shows Import from osu! out of
   Profiles, moved in while the welcome is open and back when it closes, so there is one set of
@@ -955,6 +972,7 @@
                 <div class="identity-image__preview identity-image__preview--avatar" id="identityAvatar"></div>
                 <div class="identity-image__actions">
                   <button type="button" data-upload="avatar" data-i18n="profileEdit.upload">Upload&hellip;</button>
+                  <button type="button" data-crop="avatar" data-i18n="imageCrop.crop">Crop</button>
                   <button type="button" data-clear="avatar" data-i18n="profileEdit.remove">Remove</button>
                 </div>
               </div>
@@ -963,6 +981,7 @@
                 <div class="identity-image__preview identity-image__preview--cover" id="identityCover"></div>
                 <div class="identity-image__actions">
                   <button type="button" data-upload="cover" data-i18n="profileEdit.upload">Upload&hellip;</button>
+                  <button type="button" data-crop="cover" data-i18n="imageCrop.crop">Crop</button>
                   <button type="button" data-clear="cover" data-i18n="profileEdit.remove">Remove</button>
                 </div>
               </div>
@@ -1783,7 +1802,7 @@
 
 <!-- Options -> Profiles: switch, create and delete profiles. Identity editing remains in Settings -> Profile. -->
 <div class="backdrop" id="profilesModal" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profilesTitle" bis_skin_checked="1">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profilesTitle">
     <h3 id="profilesTitle" data-i18n="profilesTitle">Profiles</h3>
     <p data-i18n="profilesModal.eachProfileIsASeparate">Plays are only recorded to the current profile.</p>
     <div class="profile-list" id="profileList"></div>

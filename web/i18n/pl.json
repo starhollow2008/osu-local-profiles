@@ -1194,5 +1194,13 @@
   "stableReading.unrecognised": "Tej wersji osu!stable nie da się jeszcze odczytać.",
   "stableReading.unsupported": "Na razie tylko w systemie Windows.",
   "stableNote.reading": "<b>Grasz na osu!stable?</b> Wyniki są zapisywane dopiero po wyjściu z ekranu wyników i powrocie do wyboru utworu.",
-  "setting.statusFromStable": "Przy samym osu!stable beatmapa się liczy, dopóki nie wybierzesz jej w osu!stable."
+  "setting.statusFromStable": "Przy samym osu!stable beatmapa się liczy, dopóki nie wybierzesz jej w osu!stable.",
+  "imageCrop.apply": "Przytnij i prze?lij",
+  "imageCrop.cancel": "Anuluj",
+  "imageCrop.crop": "Przytnij",
+  "imageCrop.cropExisting": "Przytnij obecny obraz",
+  "imageCrop.drag": "Przeci?gnij, aby ustawi?. U?yj suwaka, aby powi?kszy?.",
+  "imageCrop.title": "Przytnij obraz",
+  "imageCrop.zoom": "Powi?kszenie",
+  "imageCrop.animated": "Animowane obrazy s? przesy?ane bez zmian, aby zachowa? animacj?."
 }

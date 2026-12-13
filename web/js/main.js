@@ -559,6 +559,7 @@ $('coverPopupUpload').onclick = () => {
   $('identityFile').value = '';
   $('identityFile').click();
 };
+$('coverPopupCrop').onclick = () => void cropExistingImage('cover');
 $('coverPopupRemove').onclick = async () => {
   try {
     await identityAction({ action: 'clear-image', kind: 'cover' });
@@ -1691,6 +1692,7 @@ document.addEventListener('click', () => setMenuOpen(false));
 $('optionsMenu').onclick = (e) => e.stopPropagation();
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (!$('imageCropModal').hidden) return closeImageCrop();
   // The Scores view's Filters, Export or Custom sort first, as any menu.
   if (scoreListPopoverOpen()) return closeScoreListPopovers();
   if (profileEditOpen()) return closeProfileEdit();
@@ -2907,6 +2909,13 @@ $('aboutSave').onclick = async () => {
 let identitySuggestions = { sessions: [], linked: null };
 /** Which image an "Upload..." press is choosing a file for. */
 let uploadKind = null;
+let cropSourceFile = null;
+let cropSourceUrl = null;
+let cropImageSize = { width: 0, height: 0 };
+let cropScale = 1;
+let cropLeft = 0;
+let cropTop = 0;
+let cropPointer = null;
 /** The profile Edit profile was last filled from, so switching profiles fills it again. */
 let editing = { id: null, name: null };
 
@@ -2924,7 +2933,9 @@ function renderIdentityPreviews() {
   for (const kind of ['avatar', 'cover']) {
     const has = kind === 'avatar' ? profile?.hasAvatar : profile?.hasCover;
     $('profileEdit').querySelector(`[data-clear="${kind}"]`).disabled = !has;
+    $('profileEdit').querySelector(`[data-crop="${kind}"]`).disabled = !has;
   }
+  $('coverPopupCrop').disabled = !profile?.hasCover;
 }
 
 /** The osu! account this profile is linked to, if any. */
@@ -3077,6 +3088,12 @@ $('profileEdit').addEventListener('click', async (e) => {
     return;
   }
 
+  const crop = e.target.closest('[data-crop]');
+  if (crop) {
+    await cropExistingImage(crop.dataset.crop);
+    return;
+  }
+
   const clear = e.target.closest('[data-clear]');
   if (clear) {
     try {
@@ -3113,6 +3130,172 @@ $('identityFile').onchange = async () => {
   const kind = uploadKind;
   if (!file || !kind) return;
 
+  try {
+    if (await isAnimatedImage(file)) {
+      identityHint(t('imageCrop.animated'));
+      await uploadIdentityImage(file, kind);
+      return;
+    }
+    await openImageCrop(file, kind);
+  } catch (err) {
+    identityHint(err.message, true);
+  }
+};
+
+/** Canvas cropping keeps a still frame only; animated sources are uploaded without alteration. */
+async function isAnimatedImage(file) {
+  const type = file.type.toLowerCase();
+  if (type === 'image/gif' || /\.gif$/i.test(file.name)) return true;
+  if (!['image/png', 'image/webp'].includes(type)) return false;
+  const bytes = await file.slice(0, Math.min(file.size, 1024 * 1024)).arrayBuffer();
+  const header = new TextDecoder().decode(bytes);
+  return type === 'image/png' ? header.includes('acTL') : header.includes('ANIM') || header.includes('ANMF');
+}
+
+/** Opens a square avatar or 4:1 banner cropper before the image is sent to the server. */
+async function openImageCrop(file, kind) {
+  if (!['avatar', 'cover'].includes(kind)) throw new Error('Unknown image type');
+  if (await isAnimatedImage(file)) throw new Error(t('imageCrop.animated'));
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  image.src = url;
+  try {
+    await image.decode();
+  } catch {
+    URL.revokeObjectURL(url);
+    throw new Error(t('common.uploadFailed'));
+  }
+  const frame = $('imageCropFrame');
+  frame.classList.toggle('image-crop__frame--cover', kind === 'cover');
+  $('imageCropTitle').textContent = kind === 'cover' ? t('profileEdit.banner') : t('profileEdit.picture');
+  const source = $('imageCropSource');
+  source.src = url;
+  try {
+    await source.decode();
+  } catch {
+    source.removeAttribute('src');
+    URL.revokeObjectURL(url);
+    throw new Error(t('common.uploadFailed'));
+  }
+  cropSourceFile = file;
+  cropSourceUrl = url;
+  cropImageSize = { width: image.naturalWidth, height: image.naturalHeight };
+  source.draggable = false;
+  $('imageCropZoom').value = '1';
+  $('imageCropApply').disabled = false;
+  $('imageCropModal').hidden = false;
+  const base = Math.max(frame.clientWidth / image.naturalWidth, frame.clientHeight / image.naturalHeight);
+  cropLeft = (frame.clientWidth - image.naturalWidth * base) / 2;
+  cropTop = (frame.clientHeight - image.naturalHeight * base) / 2;
+  cropPointer = null;
+  layoutImageCrop();
+  $('imageCropCancel').focus();
+}
+
+/** Re-open a saved picture in the cropper, including images copied by osu! import. */
+async function cropExistingImage(kind) {
+  const url = kind === 'avatar' ? profile?.avatarUrl : profile?.coverUrl;
+  if (!url) return;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(t('common.uploadFailed'));
+    const blob = await response.blob();
+    const extension = blob.type === 'image/png' ? 'png' : blob.type === 'image/jpeg' ? 'jpg' : blob.type === 'image/gif' ? 'gif' : 'webp';
+    uploadKind = kind;
+    await openImageCrop(new File([blob], `profile-${kind}.${extension}`, { type: blob.type || 'image/webp' }), kind);
+  } catch (err) {
+    identityHint(err.message, true);
+  }
+}
+
+function layoutImageCrop() {
+  const frame = $('imageCropFrame');
+  const source = $('imageCropSource');
+  if (!cropImageSize.width || !frame.clientWidth || !frame.clientHeight) return;
+  const zoom = Number($('imageCropZoom').value) || 1;
+  const base = Math.max(frame.clientWidth / cropImageSize.width, frame.clientHeight / cropImageSize.height);
+  const width = cropImageSize.width * base * zoom;
+  const height = cropImageSize.height * base * zoom;
+  cropLeft = Math.min(0, Math.max(frame.clientWidth - width, cropLeft));
+  cropTop = Math.min(0, Math.max(frame.clientHeight - height, cropTop));
+  source.style.width = `${width}px`;
+  source.style.height = `${height}px`;
+  source.style.left = `${cropLeft}px`;
+  source.style.top = `${cropTop}px`;
+  cropScale = base * zoom;
+}
+
+function closeImageCrop() {
+  $('imageCropModal').hidden = true;
+  $('imageCropSource').removeAttribute('src');
+  if (cropSourceUrl) URL.revokeObjectURL(cropSourceUrl);
+  cropSourceUrl = null;
+  cropSourceFile = null;
+  cropImageSize = { width: 0, height: 0 };
+  cropPointer = null;
+}
+
+$('imageCropCancel').onclick = closeImageCrop;
+closeOnBackdrop($('imageCropModal'), closeImageCrop);
+$('imageCropZoom').oninput = () => {
+  const frame = $('imageCropFrame');
+  const oldScale = cropScale;
+  const base = Math.max(frame.clientWidth / cropImageSize.width, frame.clientHeight / cropImageSize.height);
+  const nextScale = base * Number($('imageCropZoom').value);
+  const ratio = nextScale / oldScale;
+  cropLeft = frame.clientWidth / 2 - (frame.clientWidth / 2 - cropLeft) * ratio;
+  cropTop = frame.clientHeight / 2 - (frame.clientHeight / 2 - cropTop) * ratio;
+  layoutImageCrop();
+};
+
+$('imageCropFrame').addEventListener('pointerdown', (event) => {
+  if (!cropSourceFile) return;
+  cropPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  $('imageCropFrame').setPointerCapture(event.pointerId);
+});
+$('imageCropFrame').addEventListener('pointermove', (event) => {
+  if (!cropPointer || cropPointer.id !== event.pointerId) return;
+  cropLeft += event.clientX - cropPointer.x;
+  cropTop += event.clientY - cropPointer.y;
+  cropPointer.x = event.clientX;
+  cropPointer.y = event.clientY;
+  layoutImageCrop();
+});
+$('imageCropFrame').addEventListener('pointerup', () => { cropPointer = null; });
+$('imageCropFrame').addEventListener('pointercancel', () => { cropPointer = null; });
+window.addEventListener('resize', layoutImageCrop);
+
+$('imageCropApply').onclick = async () => {
+  if (!cropSourceFile || !cropImageSize.width) return;
+  const button = $('imageCropApply');
+  button.disabled = true;
+  try {
+    const frame = $('imageCropFrame');
+    const cover = uploadKind === 'cover';
+    const outputWidth = cover ? 1600 : 512;
+    const outputHeight = cover ? 400 : 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = outputWidth;
+    canvas.height = outputHeight;
+    const context = canvas.getContext('2d');
+    const sourceX = -cropLeft / cropScale;
+    const sourceY = -cropTop / cropScale;
+    const sourceWidth = frame.clientWidth / cropScale;
+    const sourceHeight = frame.clientHeight / cropScale;
+    context.drawImage($('imageCropSource'), sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, outputWidth, outputHeight);
+    const blob = await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error(t('common.uploadFailed'))), 'image/webp', 0.92));
+    const name = `${cropSourceFile.name.replace(/\.[^.]+$/, '')}-cropped.webp`;
+    const cropped = new File([blob], name, { type: 'image/webp' });
+    closeImageCrop();
+    await uploadIdentityImage(cropped, uploadKind);
+  } catch (err) {
+    button.disabled = false;
+    identityHint(err.message, true);
+  }
+};
+
+async function uploadIdentityImage(file, kind) {
+
   // Said in Profiles and in the cover's popup, whichever it was chosen from.
   const say = (message, isError) => {
     identityHint(message, isError);
@@ -3130,7 +3313,7 @@ $('identityFile').onchange = async () => {
   } catch (err) {
     say(err.message, true);
   }
-};
+}
 
 /* --- importing from an osu! account ------------------------------------ */
 

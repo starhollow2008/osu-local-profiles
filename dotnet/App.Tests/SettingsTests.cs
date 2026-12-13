@@ -50,8 +50,9 @@ public class SettingsTests
         var second = Profiles.Create(h.Db, "Other");
         Assert.Empty(SettingsStore.Get(h.Db, second.Id).ProfileLinks);
 
-        var cleared = SettingsStore.Update(h.Db, h.ProfileId, Patch(("profileLinks", new { location = "" })));
-        Assert.DoesNotContain("location", cleared.ProfileLinks.Keys);
+        var cleared = SettingsStore.Update(h.Db, h.ProfileId, Patch(("profileLinks", new { location = "", joinDate = "" })));
+        Assert.Equal("", cleared.ProfileLinks["location"]);
+        Assert.Equal("", cleared.ProfileLinks["joinDate"]);
     }
 
     [Fact]

@@ -163,13 +163,18 @@ internal static partial class SettingsStore
                     var value = Js.Get(obj, key);
                     if (key == "joinDate")
                     {
-                        if (Js.IsString(value, out var date)
-                            && DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
-                            links[key] = date;
+                        if (Js.IsString(value, out var date))
+                        {
+                            // An empty value explicitly hides an imported join date.
+                            if (date == "" || DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                                links[key] = date;
+                        }
                         continue;
                     }
                     var cleaned = CleanText(value, key == "interests" ? 240 : 120);
-                    if (cleaned.Length > 0) links[key] = cleaned;
+                    // Keep empty strings as overrides: otherwise clearing an imported field makes
+                    // the original osu! value reappear on the next render.
+                    links[key] = cleaned;
                 }
             }
             s.ProfileLinks = links;

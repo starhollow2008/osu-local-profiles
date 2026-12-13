@@ -1182,5 +1182,13 @@
   "stableReading.unrecognised": "Questa versione di osu!stable non si può ancora leggere.",
   "stableReading.unsupported": "Per ora solo su Windows.",
   "stableNote.reading": "<b>Giochi su osu!stable?</b> I punteggi vengono registrati solo dopo che esci dalla schermata dei risultati e torni alla selezione dei brani.",
-  "setting.statusFromStable": "Con solo osu!stable, una beatmap conta finché non la selezioni in osu!stable."
+  "setting.statusFromStable": "Con solo osu!stable, una beatmap conta finché non la selezioni in osu!stable.",
+  "imageCrop.apply": "Ritaglia e carica",
+  "imageCrop.cancel": "Annulla",
+  "imageCrop.crop": "Ritaglia",
+  "imageCrop.cropExisting": "Ritaglia attuale",
+  "imageCrop.drag": "Trascina per posizionare. Usa il cursore per ingrandire.",
+  "imageCrop.title": "Ritaglia immagine",
+  "imageCrop.zoom": "Zoom",
+  "imageCrop.animated": "Le immagini animate vengono caricate senza modifiche per preservare l?animazione."
 }

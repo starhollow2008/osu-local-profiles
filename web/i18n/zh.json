@@ -1182,5 +1182,13 @@
   "stableReading.unrecognised": "目前还无法读取这个版本的 osu!stable。",
   "stableReading.unsupported": "目前仅支持 Windows。",
   "stableNote.reading": "<b>在 osu!stable 上游玩吗？</b>成绩只有在你离开结算画面、回到选歌界面后才会记录。",
-  "setting.statusFromStable": "只有 osu!stable 时，谱面在你于 osu!stable 中选择它之前都会计入。"
+  "setting.statusFromStable": "只有 osu!stable 时，谱面在你于 osu!stable 中选择它之前都会计入。",
+  "imageCrop.apply": "?????",
+  "imageCrop.cancel": "??",
+  "imageCrop.crop": "??",
+  "imageCrop.cropExisting": "??????",
+  "imageCrop.drag": "???????????????",
+  "imageCrop.title": "????",
+  "imageCrop.zoom": "??",
+  "imageCrop.animated": "???????????????????"
 }
