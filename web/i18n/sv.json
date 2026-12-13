@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "Återuppta spårningen",
   "rankings.performance": "Prestation",
   "rankings.rank": "Placering",
-  "rankings.showScores": "Visa resultat för {name}"
+  "rankings.showScores": "Visa resultat för {name}",
+  "rankings.noCountry": "Inget land angivet"
 }

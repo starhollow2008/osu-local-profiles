@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "繼續記錄",
   "rankings.performance": "表現",
   "rankings.rank": "排名",
-  "rankings.showScores": "查看 {name} 的成績"
+  "rankings.showScores": "查看 {name} 的成績",
+  "rankings.noCountry": "未設定國家"
 }

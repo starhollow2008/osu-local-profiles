@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "Jatka seurantaa",
   "rankings.performance": "Suoritus",
   "rankings.rank": "Sijoitus",
-  "rankings.showScores": "Näytä profiilin {name} tulokset"
+  "rankings.showScores": "Näytä profiilin {name} tulokset",
+  "rankings.noCountry": "Maata ei ole asetettu"
 }

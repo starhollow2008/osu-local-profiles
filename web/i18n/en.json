@@ -1171,5 +1171,6 @@
   "menu.resumeTracking": "Resume tracking",
   "rankings.performance": "Performance",
   "rankings.rank": "Rank",
-  "rankings.showScores": "Show {name}'s scores"
+  "rankings.showScores": "Show {name}'s scores",
+  "rankings.noCountry": "No country set"
 }

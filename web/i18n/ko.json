@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "기록 다시 시작",
   "rankings.performance": "퍼포먼스",
   "rankings.rank": "순위",
-  "rankings.showScores": "{name}의 점수 보기"
+  "rankings.showScores": "{name}의 점수 보기",
+  "rankings.noCountry": "국가가 설정되지 않음"
 }

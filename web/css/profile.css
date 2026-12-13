@@ -343,6 +343,28 @@
   display: block;
 }
 
+/*
+ * No country set: a flag's shape with a question mark, where a flag would be. osu-web draws
+ * nothing, and osu!'s own unknown flag is osu-resources' (CC-BY-NC), so this one is ours.
+ */
+.flag-unknown {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  background-color: hsl(var(--hsl-b6));
+  color: hsl(var(--hsl-f1));
+  border-radius: 3px;
+}
+
+.flag-unknown::before {
+  content: "?";
+  font-size: 0.6em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.flag-country.flag-unknown::after { content: none; }
+
 .flag-country::after {
   position: absolute;
   inset: 0;

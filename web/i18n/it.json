@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "Riprendi il monitoraggio",
   "rankings.performance": "Prestazioni",
   "rankings.rank": "Posizione",
-  "rankings.showScores": "Mostra i punteggi di {name}"
+  "rankings.showScores": "Mostra i punteggi di {name}",
+  "rankings.noCountry": "Nessun paese impostato"
 }

@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "Reprendre le suivi",
   "rankings.performance": "Performance",
   "rankings.rank": "Rang",
-  "rankings.showScores": "Voir les scores de {name}"
+  "rankings.showScores": "Voir les scores de {name}",
+  "rankings.noCountry": "Aucun pays défini"
 }

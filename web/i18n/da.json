@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "Følg igen",
   "rankings.performance": "Præstation",
   "rankings.rank": "Placering",
-  "rankings.showScores": "Vis resultater for {name}"
+  "rankings.showScores": "Vis resultater for {name}",
+  "rankings.noCountry": "Intet land valgt"
 }

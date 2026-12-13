@@ -294,7 +294,9 @@ export function rowsHtml(plays, looks = {}, picked = null, { multi = false } = {
  */
 export function profileIdentity(profile, layout) {
   const country = String(profile.country ?? '').toLowerCase();
-  const flag = /^[a-z]{2}$/.test(country) ? `<img class="leaderboard-table__flag" src="${escapeHtml(assetUrl(`/flags/${country}.svg`))}" alt="${escapeHtml(country.toUpperCase())}">` : '';
+  const flag = /^[a-z]{2}$/.test(country)
+    ? `<img class="leaderboard-table__flag" src="${escapeHtml(assetUrl(`/flags/${country}.svg`))}" alt="${escapeHtml(country.toUpperCase())}">`
+    : `<span class="leaderboard-table__flag flag-unknown" role="img" aria-label="${escapeHtml(t('rankings.noCountry'))}" title="${escapeHtml(t('rankings.noCountry'))}"></span>`;
   const avatar = layout !== 'table'
     ? profile.avatarUrl
       ? `<img class="leaderboard-table__avatar" src="${escapeHtml(assetUrl(profile.avatarUrl))}" alt="">`
@@ -387,7 +389,8 @@ function rankingMain(profile) {
   const flag = /^[a-z]{2}$/.test(country)
     ? `<span class="ranking-page-table-main__flag"><span class="flag-country" role="img" aria-label="${escapeHtml(country.toUpperCase())}"
         style="background-image: url('${escapeHtml(assetUrl(`/flags/${country}.svg`))}')"></span></span>`
-    : '';
+    : `<span class="ranking-page-table-main__flag"><span class="flag-country flag-unknown" role="img" aria-label="${escapeHtml(t('rankings.noCountry'))}"
+        title="${escapeHtml(t('rankings.noCountry'))}"></span></span>`;
   const avatar = profile.avatarUrl
     ? `<span class="ranking-page-table-main__avatar" style="background-image: url('${escapeHtml(assetUrl(profile.avatarUrl))}')"></span>`
     : `<span class="ranking-page-table-main__avatar">${guestAvatar(profile.name ?? '')}</span>`;

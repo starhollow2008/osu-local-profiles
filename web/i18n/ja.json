@@ -1154,5 +1154,6 @@
   "menu.resumeTracking": "記録を再開",
   "rankings.performance": "パフォーマンス",
   "rankings.rank": "順位",
-  "rankings.showScores": "{name} のスコアを表示"
+  "rankings.showScores": "{name} のスコアを表示",
+  "rankings.noCountry": "国が設定されていません"
 }
