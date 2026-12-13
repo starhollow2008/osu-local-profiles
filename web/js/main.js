@@ -1214,7 +1214,7 @@ async function loadState() {
   filterNarrowing = Boolean(s.filterNarrowing);
   playsFiltered = s.playsFiltered ?? 0;
   playsRefused = s.playsRefused ?? 0;
-  $('optInfo').textContent = $('trackingInfo').textContent =
+  $('trackingInfo').textContent =
     plural(
       s.scoresThisSession,
       () => t('menu.watchingOne', session),

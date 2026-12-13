@@ -3064,12 +3064,6 @@ html.sticky-section-tabs {
   text-transform: uppercase;
 }
 
-.menu .note {
-  padding: 6px 11px 8px;
-  color: hsl(var(--hsl-f1));
-  font-size: var(--fs-normal);
-}
-
 /* ======================================================================== */
 /* Sharing                                                                  */
 /* ======================================================================== */
