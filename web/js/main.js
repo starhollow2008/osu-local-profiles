@@ -501,7 +501,7 @@ function openProfileEdit() {
   $('profileEditPopup').hidden = false;
   $('coverEdit').setAttribute('aria-expanded', 'true');
   renderProfileHue();
-  if (profile?.hasCover) void cropExistingImage('cover');
+  renderIdentityPreviews();
 }
 
 function closeProfileEdit() {
@@ -1293,7 +1293,7 @@ function renderProfileLinks(user, linkedUserId = 0) {
       const tagline = profile?.tagline
         ? `<div class="profile-links__tagline profile-info__tagline">${escapeHtml(profile.tagline)}</div>`
         : '';
-      root.innerHTML = `<div class="profile-links__row profile-links__row--0">${tagline}<div class="profile-links__item"><span>${escapeHtml(t('profileLinks.notCached'))}</span><button class="profile-links__refresh" id="profileLinksRefresh" type="button">${escapeHtml(t('profileLinks.refresh'))}</button></div></div>`;
+      root.innerHTML = `<div class="profile-links__row profile-links__row--0"><div class="profile-links__item"><span>${escapeHtml(t('profileLinks.notCached'))}</span><button class="profile-links__refresh" id="profileLinksRefresh" type="button">${escapeHtml(t('profileLinks.refresh'))}</button></div>${tagline}</div>`;
       root.hidden = false;
       $('profileLinksRefresh').onclick = async () => {
         const button = $('profileLinksRefresh');
@@ -1374,7 +1374,7 @@ function renderProfileLinks(user, linkedUserId = 0) {
     ? `<div class="profile-links__edit"><button class="btn-circle btn-circle--page-toggle" id="profileLinksEdit" type="button" title="${escapeHtml(t('profileLinks.edit'))}" aria-label="${escapeHtml(t('profileLinks.edit'))}">${FA_PENCIL}</button></div>`
     : '';
   if (tagline) {
-    if (rows.length) rows[0].unshift(tagline);
+    if (rows.length) rows[0].push(tagline);
     else rows.push([tagline]);
   }
   root.innerHTML = `${rows.map((row, index) => `<div class="profile-links__row profile-links__row--${index}">${row.join('')}</div>`).join('')}${edit}`;
@@ -2953,6 +2953,17 @@ function renderIdentityPreviews() {
     : guestAvatar(profile?.name ?? '');
   $('identityCover').style.backgroundImage = profile?.coverUrl ? `url('${profile.coverUrl}')` : 'none';
   $('identityCover').classList.toggle('identity-image__preview--empty', !profile?.coverUrl);
+  const coverMenuPreview = $('profileCoverMenuPreview');
+  if (coverMenuPreview) {
+    coverMenuPreview.hidden = !profile?.coverUrl;
+    if (profile?.coverUrl) coverMenuPreview.src = profile.coverUrl;
+    else coverMenuPreview.removeAttribute('src');
+  }
+  const coverRemove = $('coverPopupRemove');
+  if (coverRemove) {
+    coverRemove.hidden = !profile?.hasCover;
+    coverRemove.disabled = !profile?.hasCover;
+  }
 
   for (const kind of ['avatar', 'cover']) {
     const has = kind === 'avatar' ? profile?.hasAvatar : profile?.hasCover;
@@ -3210,7 +3221,8 @@ async function openImageCrop(file, kind) {
   const cropModal = $('imageCropModal');
   if (kind === 'cover' && profileEditOpen()) {
     const coverEditor = $('profileEditPopup').querySelector('.profile-cover-change-popup');
-    coverEditor.append(cropModal, coverEditor.querySelector('.profile-cover-actions'));
+    $('imageCropUploadSlot')?.append($('coverPopupUpload'));
+    coverEditor.append(cropModal);
     cropModal.classList.add('image-crop-backdrop--inline');
   } else {
     document.body.append(cropModal);
@@ -3262,8 +3274,10 @@ function layoutImageCrop() {
 function closeImageCrop() {
   $('imageCropModal').hidden = true;
   if ($('imageCropModal').classList.contains('image-crop-backdrop--inline')) {
+    $('profileCoverActions')?.append($('coverPopupUpload'));
     const coverEditor = $('profileEditPopup').querySelector('.profile-cover-change-popup');
-    coverEditor.insertBefore($('imageCropModal'), coverEditor.querySelector('.profile-cover-actions'));
+    coverEditor.append($('imageCropModal'));
+    $('imageCropModal').classList.remove('image-crop-backdrop--inline');
   } else {
     document.body.append($('imageCropModal'));
   }

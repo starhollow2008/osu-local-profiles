@@ -60,11 +60,10 @@ function cropper() {
       contains(name: string) { return name === 'image-crop-backdrop--inline' && inlineCrop; },
     },
   });
-  const coverActions = makeElement('profileCoverActions');
+  const coverActions = { append() {} };
   const coverEditor = {
     append() { inlineCrop = true; },
     querySelector(selector: string) { return selector === '.profile-cover-actions' ? coverActions : null; },
-    insertBefore() { inlineCrop = false; },
   };
   makeElement('profileEditPopup', { hidden: false, querySelector: () => coverEditor });
   const apply = makeElement('imageCropApply');

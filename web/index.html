@@ -138,10 +138,11 @@
       <div class="profile-edit-popup" id="profileEditPopup" hidden>
         <div class="profile-cover-change-popup">
           <h2 class="title title--profile-edit-popup" data-i18n="profileHue.banner">Banner</h2>
-          <div class="profile-hue__buttons profile-cover-actions">
+          <div class="profile-hue__buttons profile-cover-actions" id="profileCoverActions">
             <button type="button" class="btn-osu-big btn-osu-big--rounded" id="coverPopupUpload" data-i18n="profileHue.upload">Upload…</button>
-            <button type="button" class="btn-osu-big btn-osu-big--rounded" id="coverPopupRemove" data-i18n="profileHue.remove">Remove</button>
           </div>
+          <img class="profile-cover-menu-preview" id="profileCoverMenuPreview" alt="" hidden>
+          <button type="button" class="profile-cover-remove" id="coverPopupRemove" data-i18n="profileHue.remove" hidden>Remove</button>
         </div>
         <div class="profile-hue">
           <h2 class="title title--profile-edit-popup" id="hueTitle" data-i18n="profileHue.colour">Colour</h2>
@@ -791,12 +792,13 @@
   <section class="image-crop" role="dialog" aria-modal="true" aria-labelledby="imageCropTitle">
     <h2 class="title" id="imageCropTitle" data-i18n="imageCrop.title">Crop image</h2>
     <p class="setting__hint" data-i18n="imageCrop.drag">Drag to position. Use the slider to zoom.</p>
+    <div class="image-crop__upload-slot" id="imageCropUploadSlot"></div>
     <div class="image-crop__frame" id="imageCropFrame"><img id="imageCropSource" alt=""></div>
     <label class="image-crop__zoom" for="imageCropZoom">
       <span data-i18n="imageCrop.zoom">Zoom</span>
       <input id="imageCropZoom" type="range" min="1" max="3" step="0.01" value="1.25">
     </label>
-    <div class="image-crop__actions">
+    <div class="image-crop__actions" id="imageCropActions">
       <button type="button" id="imageCropCancel" data-i18n="imageCrop.cancel">Cancel</button>
       <button type="button" class="primary" id="imageCropApply" data-i18n="imageCrop.apply">Crop and upload</button>
     </div>

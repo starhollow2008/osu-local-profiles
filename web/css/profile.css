@@ -147,9 +147,27 @@
   gap: 10px;
 }
 
-.profile-cover-change-popup .profile-cover-actions {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.profile-cover-change-popup .profile-cover-actions { grid-template-columns: minmax(0, 1fr); }
+.profile-cover-menu-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 1;
+  object-fit: cover;
+  border-radius: var(--radius-base);
+  background: hsl(var(--hsl-b5));
 }
+.profile-cover-menu-preview[hidden] { display: none; }
+.profile-cover-remove {
+  width: 100%;
+  padding: 7px 13px;
+  border: 0;
+  border-radius: var(--radius-base);
+  background: hsl(0, 72%, 42%);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.profile-cover-remove:hover:not(:disabled) { background: hsl(0, 72%, 34%); }
 
 /* Where osu-web says colours are for supporters: here, what Save or an upload did. */
 .profile-edit-popup .profile-hint {
@@ -1782,9 +1800,13 @@
 }
 
 .profile-links__tagline {
+  display: flex;
+  align-items: center;
   margin: 2px 5px;
   color: hsl(var(--hsl-l1));
-  font-size: var(--fs-normal-2);
+  font-size: var(--fs-normal);
+  line-height: 18px;
+  font-weight: 700;
 }
 
 .profile-links__icon svg {
@@ -4083,6 +4105,12 @@ html.sticky-section-tabs {
   margin-top: 14px;
 }
 .image-crop__zoom input { width: 100%; accent-color: hsl(var(--hsl-h1)); }
+.image-crop-backdrop--inline .image-crop__upload-slot { width: 100%; margin-bottom: 10px; }
+.image-crop-backdrop--inline .image-crop__upload-slot > #coverPopupUpload {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
 .image-crop__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .image-crop-backdrop--inline .image-crop__actions { justify-content: flex-start; margin-top: 10px; }
 .image-crop__actions button {
@@ -4091,6 +4119,7 @@ html.sticky-section-tabs {
   background: hsl(var(--hsl-b3));
 }
 .image-crop__actions button.primary { background: hsl(var(--hsl-h2)); color: #fff; font-weight: 700; }
+.image-crop__actions button.danger-square:hover { background: hsl(0, 72%, 34%); }
 .image-crop__actions button:disabled { opacity: 0.5; cursor: wait; }
 
 .identity-link {
