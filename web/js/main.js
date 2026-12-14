@@ -3181,12 +3181,14 @@ async function openImageCrop(file, kind) {
   cropSourceUrl = url;
   cropImageSize = { width: image.naturalWidth, height: image.naturalHeight };
   source.draggable = false;
-  $('imageCropZoom').value = '1';
+  // Start slightly zoomed in so even an image already close to 4:1 can be repositioned.
+  $('imageCropZoom').value = '1.25';
   $('imageCropApply').disabled = false;
   $('imageCropModal').hidden = false;
   const base = Math.max(frame.clientWidth / image.naturalWidth, frame.clientHeight / image.naturalHeight);
-  cropLeft = (frame.clientWidth - image.naturalWidth * base) / 2;
-  cropTop = (frame.clientHeight - image.naturalHeight * base) / 2;
+  const initialScale = base * Number($('imageCropZoom').value);
+  cropLeft = (frame.clientWidth - image.naturalWidth * initialScale) / 2;
+  cropTop = (frame.clientHeight - image.naturalHeight * initialScale) / 2;
   cropPointer = null;
   layoutImageCrop();
   $('imageCropCancel').focus();
@@ -3249,7 +3251,8 @@ $('imageCropZoom').oninput = () => {
 };
 
 $('imageCropFrame').addEventListener('pointerdown', (event) => {
-  if (!cropSourceFile) return;
+  if (!cropSourceFile || event.button !== 0) return;
+  event.preventDefault();
   cropPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
   $('imageCropFrame').setPointerCapture(event.pointerId);
 });
@@ -3262,6 +3265,7 @@ $('imageCropFrame').addEventListener('pointermove', (event) => {
   layoutImageCrop();
 });
 $('imageCropFrame').addEventListener('pointerup', () => { cropPointer = null; });
+$('imageCropFrame').addEventListener('lostpointercapture', () => { cropPointer = null; });
 $('imageCropFrame').addEventListener('pointercancel', () => { cropPointer = null; });
 window.addEventListener('resize', layoutImageCrop);
 
