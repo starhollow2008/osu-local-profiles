@@ -83,6 +83,23 @@ internal static partial class Server
 
     private static readonly string[] ModeLabels = ["osu!", "osu!taiko", "osu!catch", "osu!mania"];
 
+    private static object LinkedProfile(OsuWebUser user) => new
+    {
+        user.Id,
+        user.IsOnline,
+        user.JoinDate,
+        user.LastVisit,
+        user.Playstyle,
+        user.PostCount,
+        user.CommentsCount,
+        user.Location,
+        user.Interests,
+        user.Occupation,
+        user.Twitter,
+        user.Discord,
+        user.Website,
+    };
+
     private static string Plural(double n, string one) => $"{Js.NumberToString(n)} {one}{(n == 1 ? "" : "s")}";
 
     /// <summary>One request, on an explicit press, showing what was found before using it.</summary>
@@ -109,7 +126,7 @@ internal static partial class Server
         var db = opts.Db;
         var fallbacks = opts.Config.SettingsFallbacks();
         var user = await opts.Osu.LookupUser(Str(body, "query"));
-        Settings.SettingsStore.Update(db, id, JsonText.From(new { linkedUserId = user.Id, linkedUsername = user.Username }), fallbacks);
+        Settings.SettingsStore.Update(db, id, JsonText.From(new { linkedUserId = user.Id, linkedUsername = user.Username, linkedProfile = LinkedProfile(user) }), fallbacks);
 
         // Best effort: a linked account with an unreachable image is still linked.
         var failures = new List<string>();
@@ -130,6 +147,19 @@ internal static partial class Server
         // Just linked: where this profile's plays placed, if the account is the player's own.
         if (opts.RankEvents is { } rank) _ = rank.CatchUp();
         await Json(context, IdentityAnswer(opts, id, new { ok = true, user, failures, settings = Settings.SettingsStore.Get(db, id, fallbacks) }));
+    }
+
+    /// <summary>Refresh the cached public profile details for an account already linked to this profile.</summary>
+    private static async Task IdentityRefreshProfile(HttpContext context, ServerOptions opts, long id)
+    {
+        var db = opts.Db;
+        var fallbacks = opts.Config.SettingsFallbacks();
+        var current = Settings.SettingsStore.Get(db, id, fallbacks);
+        if (current.LinkedUserId <= 0) throw new InvalidOperationException("link an osu! account first");
+        var user = await opts.Osu.LookupUser(Js.NumberToString(current.LinkedUserId));
+        Settings.SettingsStore.Update(db, id, JsonText.From(new { linkedUsername = user.Username, linkedProfile = LinkedProfile(user) }), fallbacks);
+        opts.Events.Broadcast("identity", new { linked = user.Id });
+        await Json(context, IdentityAnswer(opts, id, new { ok = true, user, settings = Settings.SettingsStore.Get(db, id, fallbacks) }));
     }
 
     /// <summary>
@@ -171,6 +201,7 @@ internal static partial class Server
         {
             ["linkedUserId"] = user.Id,
             ["linkedUsername"] = user.Username,
+            ["linkedProfile"] = LinkedProfile(user),
             // A stable replay carries no user id, so a play set before a rename would look like a stranger's.
             ["linkedPreviousNames"] = user.PreviousUsernames,
             // The list has now actually been asked for, which is what makes it safe to act on.
@@ -213,6 +244,21 @@ internal static partial class Server
             {
                 failures.Add("colour: that account uses osu!'s default");
             }
+        }
+        if (Want("profileLinks", true))
+        {
+            // These are public profile fields, stored as local overrides for this profile.
+            patch["profileLinks"] = new Dictionary<string, string?>
+            {
+                ["joinDate"] = user.JoinDate is { Length: >= 10 } joinDate ? joinDate[..10] : user.JoinDate,
+                ["location"] = user.Location,
+                ["interests"] = user.Interests,
+                ["occupation"] = user.Occupation,
+                ["twitter"] = user.Twitter,
+                ["discord"] = user.Discord,
+                ["website"] = user.Website,
+            };
+            done.Add("profile links");
         }
         Settings.SettingsStore.Update(db, id, JsonText.From(patch), fallbacks);
 

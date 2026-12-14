@@ -90,7 +90,19 @@ internal sealed record OsuWebUser(
     double? ProfileHue,
     string? PageRaw,
     List<string> PreviousUsernames,
-    List<EarnedMedal> Medals);
+    List<EarnedMedal> Medals,
+    bool IsOnline = false,
+    string? JoinDate = null,
+    string? LastVisit = null,
+    List<string>? Playstyle = null,
+    int? PostCount = null,
+    int? CommentsCount = null,
+    string? Location = null,
+    string? Interests = null,
+    string? Occupation = null,
+    string? Twitter = null,
+    string? Discord = null,
+    string? Website = null);
 
 internal sealed record BeatmapsetDifficulty(double Id, string Mode, double Stars, string Version);
 
@@ -371,7 +383,21 @@ internal sealed partial class OsuWeb
             Js.Get(user, "previous_usernames") is { ValueKind: JsonValueKind.Array } previous
                 ? [.. previous.EnumerateArray().Select(n => Str(n)).Where(n => !string.IsNullOrEmpty(n)).Select(n => n!)]
                 : [],
-            EarnedMedals(payload));
+            EarnedMedals(payload),
+            Js.Get(user, "is_online") is { ValueKind: JsonValueKind.True },
+            Str(Js.Get(user, "join_date")),
+            Str(Js.Get(user, "last_visit")),
+            Js.Get(user, "playstyle") is { ValueKind: JsonValueKind.Array } playstyle
+                ? [.. playstyle.EnumerateArray().Select(n => Str(n)).Where(n => !string.IsNullOrEmpty(n)).Select(n => n!)]
+                : [],
+            (int?)Num(Js.Get(user, "post_count")),
+            (int?)Num(Js.Get(user, "comments_count")),
+            Str(Js.Get(user, "location")),
+            Str(Js.Get(user, "interests")),
+            Str(Js.Get(user, "occupation")),
+            Str(Js.Get(user, "twitter")),
+            Str(Js.Get(user, "discord")),
+            Str(Js.Get(user, "website")));
     }
 
     /// <summary>Look up one osu! account, on an explicit press. Throws with a message worth showing.</summary>

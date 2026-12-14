@@ -122,6 +122,7 @@ internal static class StateApi
         return new
         {
             settings,
+            linkedProfile = settings.LinkedProfile,
             app = new
             {
                 version,
@@ -189,7 +190,7 @@ internal static class StateApi
             declinedPlays = Count(db, "SELECT COUNT(*) AS n FROM declined_plays WHERE profile_id = ?", profileId),
             unsubmittedAttempts = Stats.UnsubmittedAttemptCount(db, profileId),
             sharing = new { canScreenshot = Browsers.Find() is not null },
-            defaultMode = Stats.MostRecentMode(db, profileId),
+            defaultMode = settings.ProfileDefaultMode ?? Stats.MostRecentMode(db, profileId),
             modesWithPlays = Stats.ModesWithPlays(db, profileId, Eligibility.Of(settings, opts.StatusKnown)),
             // A brand-new install's one-time offer to import from an osu! account.
             welcome = db.Exists("SELECT 1 AS hit FROM kv WHERE key = ?", "welcomePending"),

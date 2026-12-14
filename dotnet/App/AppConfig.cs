@@ -98,6 +98,11 @@ internal sealed class AppConfig
         ["lowerGrades"] = JsonText.From("hover"),
         // The profile's section links kept at the top of the window as it scrolls (#57).
         ["stickySectionTabs"] = JsonText.From(false),
+        // Where Options -> Profiles opens; the compact card is the default.
+        ["profileBehavior"] = JsonText.From("card"),
+        ["ppCalcBehavior"] = JsonText.From("card"),
+        ["backfillBehavior"] = JsonText.From("card"),
+        ["filterBehavior"] = JsonText.From("card"),
         // How many decimals pp is shown with (issue #42): whole numbers, as osu! shows it, up to MaxPpDecimals.
         ["ppDecimals"] = JsonText.From(0),
         // A score row's beatmap background (issue #45): how dark, in percent, and how blurred, in pixels.
@@ -314,6 +319,10 @@ internal sealed class AppConfig
         ["showCountryRank"] = this["showCountryRank"] is not { ValueKind: JsonValueKind.False },
         ["showOnlineStats"] = this["showOnlineStats"] is { ValueKind: JsonValueKind.True },
         ["stickySectionTabs"] = this["stickySectionTabs"] is { ValueKind: JsonValueKind.True },
+        ["profileBehavior"] = Js.IsString(this["profileBehavior"], out var profileBehavior) && profileBehavior == "settings" ? "settings" : "card",
+        ["ppCalcBehavior"] = Js.IsString(this["ppCalcBehavior"], out var ppCalcBehavior) && ppCalcBehavior == "settings" ? "settings" : "card",
+        ["backfillBehavior"] = Js.IsString(this["backfillBehavior"], out var backfillBehavior) && backfillBehavior == "settings" ? "settings" : "card",
+        ["filterBehavior"] = Js.IsString(this["filterBehavior"], out var filterBehavior) && filterBehavior == "settings" ? "settings" : "card",
         ["lowerGrades"] = Js.IsString(this["lowerGrades"], out var lower) && lower is "off" or "always" ? lower : "hover",
         // A hand-edited value that is not a whole number from 0 to MaxPpDecimals is the default.
         ["ppDecimals"] = PpDecimals(this["ppDecimals"]) ?? 0,
