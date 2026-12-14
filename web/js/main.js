@@ -1293,7 +1293,7 @@ function renderProfileLinks(user, linkedUserId = 0) {
       const tagline = profile?.tagline
         ? `<div class="profile-links__tagline profile-info__tagline">${escapeHtml(profile.tagline)}</div>`
         : '';
-      root.innerHTML = `${tagline}<div class="profile-links__row"><div class="profile-links__item"><span>${escapeHtml(t('profileLinks.notCached'))}</span><button class="profile-links__refresh" id="profileLinksRefresh" type="button">${escapeHtml(t('profileLinks.refresh'))}</button></div></div>`;
+      root.innerHTML = `<div class="profile-links__row profile-links__row--0">${tagline}<div class="profile-links__item"><span>${escapeHtml(t('profileLinks.notCached'))}</span><button class="profile-links__refresh" id="profileLinksRefresh" type="button">${escapeHtml(t('profileLinks.refresh'))}</button></div></div>`;
       root.hidden = false;
       $('profileLinksRefresh').onclick = async () => {
         const button = $('profileLinksRefresh');
@@ -1373,7 +1373,11 @@ function renderProfileLinks(user, linkedUserId = 0) {
   const edit = !isStatic
     ? `<div class="profile-links__edit"><button class="btn-circle btn-circle--page-toggle" id="profileLinksEdit" type="button" title="${escapeHtml(t('profileLinks.edit'))}" aria-label="${escapeHtml(t('profileLinks.edit'))}">${FA_PENCIL}</button></div>`
     : '';
-  root.innerHTML = `${tagline}${rows.map((row, index) => `<div class="profile-links__row profile-links__row--${index}">${row.join('')}</div>`).join('')}${edit}`;
+  if (tagline) {
+    if (rows.length) rows[0].unshift(tagline);
+    else rows.push([tagline]);
+  }
+  root.innerHTML = `${rows.map((row, index) => `<div class="profile-links__row profile-links__row--${index}">${row.join('')}</div>`).join('')}${edit}`;
   root.hidden = isStatic && !tagline && rows.length === 0;
   $('profileLinksEdit')?.addEventListener('click', () => openSettings('profile', { section: 'profileEdit' }));
 }

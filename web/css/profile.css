@@ -1782,7 +1782,7 @@
 }
 
 .profile-links__tagline {
-  margin: 0 0 5px;
+  margin: 2px 5px;
   color: hsl(var(--hsl-l1));
   font-size: var(--fs-normal-2);
 }
