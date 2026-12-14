@@ -114,6 +114,8 @@
   right: 100%;
   width: 400px;
   max-width: calc(100vw - 50px);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
   display: grid;
   gap: 10px;
   padding: 10px;
@@ -145,8 +147,8 @@
   gap: 10px;
 }
 
-.profile-cover-change-popup .profile-hue__buttons {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.profile-cover-change-popup .profile-cover-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 /* Where osu-web says colours are for supporters: here, what Save or an upload did. */
@@ -4020,6 +4022,29 @@ html.sticky-section-tabs {
 
 /* A crop is chosen before an image is written to the profile, for both square avatars and banners. */
 .image-crop-backdrop { z-index: 220; }
+.backdrop.image-crop-backdrop--inline {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  display: block;
+  place-items: stretch;
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+.image-crop-backdrop--inline .image-crop {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.image-crop-backdrop--inline .image-crop > .title,
+.image-crop-backdrop--inline .image-crop > .setting__hint { display: none; }
+.image-crop-backdrop--inline .image-crop__frame--cover { aspect-ratio: 4 / 1; }
 .image-crop {
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
@@ -4059,6 +4084,7 @@ html.sticky-section-tabs {
 }
 .image-crop__zoom input { width: 100%; accent-color: hsl(var(--hsl-h1)); }
 .image-crop__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.image-crop-backdrop--inline .image-crop__actions { justify-content: flex-start; margin-top: 10px; }
 .image-crop__actions button {
   padding: 7px 13px;
   border-radius: var(--radius-base);
@@ -4504,6 +4530,25 @@ html.sticky-section-tabs {
   background-color: hsl(var(--hsl-b5));
   border-radius: var(--radius-base);
   padding: 8px 10px;
+  transition: background-color 120ms ease;
+}
+
+.profile-row:not(.profile-row--active) {
+  cursor: pointer;
+}
+
+.profile-row:not(.profile-row--active):hover {
+  background-color: var(--profile-row-hover-gray, hsl(0deg 0% 15.11%));
+  box-shadow: inset 3px 0 0 hsl(var(--hsl-h1));
+}
+
+.profile-row:not(.profile-row--active):active {
+  background-color: var(--profile-row-active-gray, hsl(0deg 0% 10%));
+}
+
+.profile-row:not(.profile-row--active):focus-visible {
+  outline: 2px solid hsl(var(--hsl-h1));
+  outline-offset: 2px;
 }
 
 .profile-row--active {

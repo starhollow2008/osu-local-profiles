@@ -448,17 +448,36 @@ function applyProfileHue(hue) {
 const defaultHue = () =>
   Number(getComputedStyle(document.documentElement).getPropertyValue('--base-hue-default')) || 333;
 
+/** A neutral dim gray whose lightness follows the selected hue's perceived brightness. */
+function profileRowHoverGray(hue) {
+  const chroma = ((hue % 360) + 360) % 360 / 60;
+  const x = 1 - Math.abs((chroma % 2) - 1);
+  const sector = Math.floor(chroma);
+  const [r, g, b] = [
+    [1, x, 0], [x, 1, 0], [0, 1, x],
+    [0, x, 1], [x, 0, 1], [1, 0, x],
+  ][sector] ?? [1, 0, 0];
+  const linear = (channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  const luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  const lightness = 10 + luminance * 14;
+  document.documentElement.style.setProperty('--profile-row-hover-gray', `hsl(0deg 0% ${lightness.toFixed(2)}%)`);
+  document.documentElement.style.setProperty('--profile-row-active-gray', `hsl(0deg 0% ${Math.max(7, lightness - 5).toFixed(2)}%)`);
+}
+
 /** The page in the saved colour, or in the one being picked while the popup is open. */
 function renderProfileHue() {
   if (profileEditOpen() && profile?.id !== hueProfileId) {
+    if ($('imageCropModal').classList.contains('image-crop-backdrop--inline')) closeImageCrop();
     $('profileEditPopup').hidden = true;
     $('coverEdit').setAttribute('aria-expanded', 'false');
   }
   if (!profileEditOpen()) {
+    profileRowHoverGray(savedHue() ?? defaultHue());
     applyProfileHue(savedHue());
     return;
   }
   const hue = selectedHue ?? defaultHue();
+  profileRowHoverGray(hue);
   const handle = $('hueHandle');
   handle.style.setProperty('--hue', String(hue));
   handle.style.left = `${((hue - HUE_MIN) / (HUE_MAX - HUE_MIN)) * 100}%`;
@@ -482,10 +501,12 @@ function openProfileEdit() {
   $('profileEditPopup').hidden = false;
   $('coverEdit').setAttribute('aria-expanded', 'true');
   renderProfileHue();
+  if (profile?.hasCover) void cropExistingImage('cover');
 }
 
 function closeProfileEdit() {
   if (!profileEditOpen()) return;
+  if ($('imageCropModal').classList.contains('image-crop-backdrop--inline')) closeImageCrop();
   $('profileEditPopup').hidden = true;
   $('coverEdit').setAttribute('aria-expanded', 'false');
   renderProfileHue();
@@ -559,7 +580,6 @@ $('coverPopupUpload').onclick = () => {
   $('identityFile').value = '';
   $('identityFile').click();
 };
-$('coverPopupCrop').onclick = () => void cropExistingImage('cover');
 $('coverPopupRemove').onclick = async () => {
   try {
     await identityAction({ action: 'clear-image', kind: 'cover' });
@@ -2935,7 +2955,6 @@ function renderIdentityPreviews() {
     $('profileEdit').querySelector(`[data-clear="${kind}"]`).disabled = !has;
     $('profileEdit').querySelector(`[data-crop="${kind}"]`).disabled = !has;
   }
-  $('coverPopupCrop').disabled = !profile?.hasCover;
 }
 
 /** The osu! account this profile is linked to, if any. */
@@ -3184,7 +3203,16 @@ async function openImageCrop(file, kind) {
   // Start slightly zoomed in so even an image already close to 4:1 can be repositioned.
   $('imageCropZoom').value = '1.25';
   $('imageCropApply').disabled = false;
-  $('imageCropModal').hidden = false;
+  const cropModal = $('imageCropModal');
+  if (kind === 'cover' && profileEditOpen()) {
+    const coverEditor = $('profileEditPopup').querySelector('.profile-cover-change-popup');
+    coverEditor.append(cropModal, coverEditor.querySelector('.profile-cover-actions'));
+    cropModal.classList.add('image-crop-backdrop--inline');
+  } else {
+    document.body.append(cropModal);
+    cropModal.classList.remove('image-crop-backdrop--inline');
+  }
+  cropModal.hidden = false;
   const base = Math.max(frame.clientWidth / image.naturalWidth, frame.clientHeight / image.naturalHeight);
   const initialScale = base * Number($('imageCropZoom').value);
   cropLeft = (frame.clientWidth - image.naturalWidth * initialScale) / 2;
@@ -3229,6 +3257,12 @@ function layoutImageCrop() {
 
 function closeImageCrop() {
   $('imageCropModal').hidden = true;
+  if ($('imageCropModal').classList.contains('image-crop-backdrop--inline')) {
+    const coverEditor = $('profileEditPopup').querySelector('.profile-cover-change-popup');
+    coverEditor.insertBefore($('imageCropModal'), coverEditor.querySelector('.profile-cover-actions'));
+  } else {
+    document.body.append($('imageCropModal'));
+  }
   $('imageCropSource').removeAttribute('src');
   if (cropSourceUrl) URL.revokeObjectURL(cropSourceUrl);
   cropSourceUrl = null;
@@ -5335,7 +5369,7 @@ function renderProfiles() {
       // The only profile cannot be deleted: the app must always have somewhere to write.
       const canDelete = profiles.length > 1;
       const deleteLabel = canDelete ? t('profiles.delete') : t('profiles.onlyProfile');
-      return `<div class="profile-row${p.active ? ' profile-row--active' : ''}">
+      return `<div class="profile-row${p.active ? ' profile-row--active' : ''}" data-profile-row="${p.id}"${p.active ? ' aria-current="true"' : ` aria-label="${escapeHtml(t('profiles.switchTo'))}: ${escapeHtml(p.name)}" tabindex="0"`}>
         ${profileMoveButtons(p, index)}
         <div class="profile-row__name">
           ${escapeHtml(p.name)}
@@ -5349,13 +5383,6 @@ function renderProfiles() {
                   title="${escapeHtml(deleteLabel)}"${canDelete ? '' : ' disabled'}>
             <svg viewBox="0 0 448 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M432 32H312l-9.4-18.7A24 24 0 0 0 281.1 0H166.8a23.72 23.72 0 0 0-21.4 13.3L136 32H16A16 16 0 0 0 0 48v32a16 16 0 0 0 16 16h416a16 16 0 0 0 16-16V48a16 16 0 0 0-16-16zM53.2 467a48 48 0 0 0 47.9 45h245.8a48 48 0 0 0 47.9-45L416 128H32z"/></svg>
           </button>
-          ${
-            p.active
-              ? ''
-              : `<button type="button" data-act="switch" data-id="${p.id}">${escapeHtml(
-                  t('profiles.switchTo'),
-                )}</button>`
-          }
         </div>
       </div>`;
     })
@@ -5400,13 +5427,16 @@ $('profilesEdit').onclick = () => {
 closeOnBackdrop($('profilesModal'), () => { $('profilesModal').hidden = true; });
 async function handleProfileListClick(e, list) {
   const button = e.target.closest('[data-act]');
-  if (!button) return;
-  const id = Number(button.dataset.id);
+  const row = e.target.closest('[data-profile-row]');
+  if (!button && !row) return;
+  if (button && !['move', 'delete'].includes(button.dataset.act)) return;
+  if (button && button.disabled) return;
+  const id = Number(button?.dataset.id ?? row.dataset.profileRow);
   const profile = profiles.find((p) => p.id === id);
   if (!profile) return;
 
   try {
-    if (button.dataset.act === 'move') {
+    if (button?.dataset.act === 'move') {
       const by = Number(button.dataset.by);
       await profileAction({ action: 'move', id, by });
       // The list is drawn again: focus stays on the arrow just used, or its pair at an end.
@@ -5415,7 +5445,7 @@ async function handleProfileListClick(e, list) {
       return;
     }
 
-    if (button.dataset.act === 'switch') {
+    if (!button && !profile.active) {
       await profileAction({ action: 'switch', id });
       toast(t('profiles.nowTracking', { name: profile.name }));
       await Promise.all([loadState(), loadProfile()]);
@@ -5424,7 +5454,7 @@ async function handleProfileListClick(e, list) {
       return;
     }
 
-    if (button.dataset.act === 'delete') {
+    if (button?.dataset.act === 'delete') {
       const doomed = { name: profile.name, n: profile.scoreCount };
       const warning =
         profile.scoreCount > 0
@@ -5449,8 +5479,18 @@ async function handleProfileListClick(e, list) {
   }
 }
 
+function handleProfileListKeydown(e, list) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const row = e.target.closest('[data-profile-row]');
+  if (!row || e.target !== row) return;
+  e.preventDefault();
+  row.click();
+}
+
 $('profileList').onclick = (e) => void handleProfileListClick(e, $('profileList'));
 $('settingsProfileList').onclick = (e) => void handleProfileListClick(e, $('settingsProfileList'));
+$('profileList').onkeydown = (e) => handleProfileListKeydown(e, $('profileList'));
+$('settingsProfileList').onkeydown = (e) => handleProfileListKeydown(e, $('settingsProfileList'));
 
 /*
  * Create asks how the new profile starts (#51): fresh, or as a copy of a profile, the one in use

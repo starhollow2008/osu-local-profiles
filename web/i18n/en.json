@@ -475,7 +475,6 @@
   "imageCrop.apply": "Crop and upload",
   "imageCrop.cancel": "Cancel",
   "imageCrop.crop": "Crop",
-  "imageCrop.cropExisting": "Crop current",
   "imageCrop.drag": "Drag to position. Use the slider to zoom.",
   "imageCrop.title": "Crop image",
   "imageCrop.zoom": "Zoom",
