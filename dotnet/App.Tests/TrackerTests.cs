@@ -211,6 +211,43 @@ public sealed class TrackerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_live_replay_is_recorded_once_in_every_selected_profile()
+    {
+        var stable = Path.Combine(h.Folder, "osu!");
+        var replays = Path.Combine(stable, "Data", "r");
+        Directory.CreateDirectory(replays);
+        var first = h.ProfileId;
+        var second = Profiles.Create(h.Db, "Second").Id;
+        Profiles.SetTrackingIds(h.Db, [first, second]);
+        var install = new OsuInstall("stable", stable, replays, [], null);
+        var tracker = Tracker([install]);
+        var heard = new List<long>();
+        var completed = new TaskCompletionSource<long[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        tracker.Score += score =>
+        {
+            lock (heard)
+            {
+                heard.Add(score.ProfileId);
+                if (heard.Count == 2) completed.TrySetResult([.. heard]);
+            }
+        };
+        tracker.Start();
+        try
+        {
+            File.WriteAllBytes(Path.Combine(replays, "shared.osr"), ReplayBytes("Tangy", Js.Now()));
+            var profileIds = await Within(completed.Task);
+            Assert.Equal(new[] { first, second }, profileIds.Order().ToArray());
+        }
+        finally
+        {
+            tracker.Stop();
+        }
+
+        Assert.Equal(1L, h.Db.Scalar("SELECT COUNT(*) FROM scores WHERE profile_id = ?", first));
+        Assert.Equal(1L, h.Db.Scalar("SELECT COUNT(*) FROM scores WHERE profile_id = ?", second));
+    }
+
+    [Fact]
     public async Task A_play_appended_to_lazers_live_log_is_picked_up_but_not_what_was_there_before()
     {
         var logs = Path.Combine(h.Folder, "logs");

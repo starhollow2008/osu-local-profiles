@@ -3,7 +3,7 @@ using OsuLocalProfiles.Db;
 namespace OsuLocalProfiles;
 
 /// <summary>One tracked playstyle, as <c>/api/state</c> lists it.</summary>
-internal sealed record Profile(long Id, string Name, long CreatedAt, long TrackingSince, long ScoreCount, bool Active);
+internal sealed record Profile(long Id, string Name, long CreatedAt, long TrackingSince, long ScoreCount, bool Active, bool Tracking);
 
 /// <summary>A refusal the page shows as it is, such as a name already taken.</summary>
 internal sealed class UserError(string message) : Exception(message);
@@ -15,6 +15,7 @@ internal sealed class UserError(string message) : Exception(message);
 internal static class Profiles
 {
     private const string ActiveKey = "activeProfileId";
+    private const string TrackingKey = "trackingProfileIds";
 
     /// <summary>
     /// The player's order: the profiles they have placed, then the rest in the order they were made,
@@ -25,6 +26,7 @@ internal static class Profiles
     public static List<Profile> List(Database db)
     {
         var active = ActiveId(db);
+        var tracking = TrackingIds(db, active).ToHashSet();
         return db.All($"""
             SELECT p.id, p.name, p.created_at, p.tracking_since,
                    ((SELECT COUNT(*) FROM scores s WHERE s.profile_id = p.id)
@@ -34,7 +36,46 @@ internal static class Profiles
              ORDER BY {Order}
             """, r => new Profile(
             r.Long("id"), r.Text("name"), r.Long("created_at"), r.Long("tracking_since"), r.Long("score_count"),
-            r.Long("id") == active));
+            r.Long("id") == active, tracking.Contains(r.Long("id"))));
+    }
+
+    /// <summary>The profiles receiving live plays. Older databases track only the active profile.</summary>
+    public static List<long> TrackingIds(Database db, long? fallback = null)
+    {
+        var defaultId = fallback ?? ActiveId(db);
+        var stored = db.Get("SELECT value FROM kv WHERE key = ?", r => r.GetString(0), TrackingKey);
+        if (stored is null) return [defaultId];
+
+        var requested = stored.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => long.TryParse(s, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) ? id : 0)
+            .Where(id => id > 0 && db.Exists("SELECT 1 AS hit FROM profiles WHERE id = ?", id))
+            .ToHashSet();
+        if (requested.Count == 0) return [defaultId];
+        return db.All($"SELECT id FROM profiles p ORDER BY {Order}", r => r.Long("id"))
+            .Where(requested.Contains).ToList();
+    }
+
+    /// <summary>Save a non-empty selection of existing profiles, in the player's profile order.</summary>
+    public static List<long> SetTrackingIds(Database db, IEnumerable<double> ids)
+    {
+        var requested = ids.ToList();
+        if (requested.Count == 0) throw new UserError("at least one profile must be selected for tracking");
+        foreach (var id in requested)
+        {
+            if (!double.IsFinite(id) || id != Math.Floor(id) || id <= 0 ||
+                !db.Exists("SELECT 1 AS hit FROM profiles WHERE id = ?", id))
+            {
+                throw new UserError($"no profile with id {Js.NumberToString(id)}");
+            }
+        }
+
+        var selected = requested.Select(id => (long)id).ToHashSet();
+        var ordered = db.All($"SELECT id FROM profiles p ORDER BY {Order}", r => r.Long("id"))
+            .Where(selected.Contains).ToList();
+        var value = string.Join(",", ordered);
+        db.Run("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = ?",
+            TrackingKey, value, value);
+        return ordered;
     }
 
     /// <summary>Create the first profile, named from config.json, only when there are none yet.</summary>
@@ -111,7 +152,7 @@ internal static class Profiles
     {
         RememberGiven(db, LastGiven(db));
         db.Run("DELETE FROM profiles");
-        db.Run("DELETE FROM kv WHERE key = ?", ActiveKey);
+        db.Run("DELETE FROM kv WHERE key IN (?, ?)", ActiveKey, TrackingKey);
     }
 
     /// <summary>
@@ -231,6 +272,8 @@ internal static class Profiles
         });
 
         // ActiveId repairs a dangling selection by falling back to the oldest profile.
-        return (scores, ActiveId(db));
+        var nextActive = ActiveId(db);
+        SetTrackingIds(db, TrackingIds(db, nextActive).Select(id => (double)id));
+        return (scores, nextActive);
     }
 }

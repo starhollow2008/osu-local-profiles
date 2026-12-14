@@ -5405,6 +5405,7 @@ function profileMoveButtons(p, index) {
 }
 
 function renderProfiles() {
+  const trackedCount = profiles.filter((p) => p.tracking).length;
   const html = profiles
     .map((p, index) => {
       const count = { n: fmt(p.scoreCount) };
@@ -5424,6 +5425,12 @@ function renderProfiles() {
             t('profiles.since', { date: since }),
           )}</span></button>`}
         <div class="profile-row__actions">
+          <label class="profile-row__track">
+            <input type="checkbox" data-act="tracking" data-id="${p.id}" ${p.tracking ? 'checked' : ''}${
+              p.tracking && trackedCount === 1 ? ' disabled' : ''
+            } aria-label="${escapeHtml(`${t('profiles.track')} ${p.name}`)}">
+            <span>${escapeHtml(t('profiles.track'))}</span>
+          </label>
           <button type="button" class="danger profile-row__delete" data-act="delete" data-id="${p.id}"
                   aria-label="${escapeHtml(deleteLabel)}"
                   title="${escapeHtml(deleteLabel)}"${canDelete ? '' : ' disabled'}>
@@ -5525,6 +5532,24 @@ async function handleProfileListClick(e, list) {
 
 $('profileList').onclick = (e) => void handleProfileListClick(e, $('profileList'));
 $('settingsProfileList').onclick = (e) => void handleProfileListClick(e, $('settingsProfileList'));
+
+/** A row's Track box: which profiles live plays are recorded into, from either list. */
+async function handleProfileTrackingChange(e, list) {
+  const input = e.target.closest('input[data-act="tracking"]');
+  if (!input) return;
+  const ids = [...list.querySelectorAll('input[data-act="tracking"]:checked')].map((checkbox) =>
+    Number(checkbox.dataset.id),
+  );
+  try {
+    await profileAction({ action: 'tracking', ids });
+    profileHint(' ');
+  } catch (err) {
+    input.checked = !input.checked;
+    profileHint(err.message, true);
+  }
+}
+$('profileList').onchange = (e) => void handleProfileTrackingChange(e, $('profileList'));
+$('settingsProfileList').onchange = (e) => void handleProfileTrackingChange(e, $('settingsProfileList'));
 
 /*
  * Create asks how the new profile starts (#51): fresh, or as a copy of a profile, the one in use
@@ -6574,6 +6599,10 @@ function closeEvents() {
 }
 on('score', (e) => {
   const s = JSON.parse(e.data);
+  if (s.profileId != null && s.profileId !== profile?.id) {
+    loadState();
+    return;
+  }
   // A play can now carry pp without counting toward the profile. Saying which keeps the
   // toast from reading as "+120pp" when the total underneath it has not moved.
   const counted = s.ranked || (settings.includeUnrankedMods && s.mapRanked);
@@ -6601,6 +6630,10 @@ on('score', (e) => {
  */
 on('incomplete', (e) => {
   const play = JSON.parse(e.data);
+  if (play.profileId != null && play.profileId !== profile?.id) {
+    loadState();
+    return;
+  }
   // An attempt osu! could not submit may not count at all, depending on the setting, so the
   // toast says which kind it was rather than reading like a counted play.
   toast(
@@ -6618,6 +6651,10 @@ on('incomplete', (e) => {
  */
 on('filtered', (e) => {
   const play = JSON.parse(e.data);
+  if (play.profileId != null && play.profileId !== profile?.id) {
+    loadState();
+    return;
+  }
   toast(t('live.notTracked', {
     criterion: play.criterion,
     title: original(play.title, play.titleOriginal),
@@ -6631,6 +6668,10 @@ on('filtered', (e) => {
  */
 on('refused', (e) => {
   const play = JSON.parse(e.data);
+  if (play.profileId != null && play.profileId !== profile?.id) {
+    loadState();
+    return;
+  }
   toast(
     play.reason === 'another-player'
       ? t('live.otherPlayer', {
@@ -6699,6 +6740,7 @@ on('profiles', () => {
   loadProfile();
   loadState();
 });
+on('tracking-profiles', () => loadState());
 // Settings only change the header, but a second tab open on the same profile should not
 // be left showing the old country.
 on('indexing', (e) => renderIndexing(JSON.parse(e.data)));

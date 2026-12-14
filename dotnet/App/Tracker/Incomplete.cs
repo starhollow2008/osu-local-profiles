@@ -17,7 +17,7 @@ internal sealed record IncompleteContext(
     string? Declines = null);
 
 /// <summary>An unfinished play just tracked.</summary>
-internal sealed record IngestedIncomplete(long Id, int Mode, string Title, string? TitleOriginal, double PlayedAt, bool Unsubmitted);
+internal sealed record IngestedIncomplete(long Id, int Mode, string Title, string? TitleOriginal, double PlayedAt, bool Unsubmitted, long ProfileId = 0);
 
 /// <summary>
 /// What became of a play from the log, or what it would come to: <c>ready</c> to write (checks only),

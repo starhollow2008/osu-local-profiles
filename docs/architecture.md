@@ -380,11 +380,15 @@ the hundredth play.
 people stop tracking (another playstyle, a warm-up, someone else on the keyboard), and catching up
 at the next launch would overrule that irreversibly.
 
-`Tracker.liveCutoff` is `max(profile.trackingSince, liveSince)`, with `liveSince` set by `start()`.
-All three live paths ingest against it (`handleReplay`, `handleLoggedPlays`,
-`handleUnsubmittedAttempts`), and a play before it is `skipped: 'too-old'`. Toggling tracking off
-and on re-arms it. Each watcher also starts at "now" on its own, but that's two promises in two
-files that an unrelated change could weaken; the cutoff makes the promise once.
+Each selected profile ingests live plays against its own `max(profile.trackingSince, liveSince)`,
+with `liveSince` set by `start()`. `kv.trackingProfileIds` stores that selection; older databases
+default to the active profile. Replays, lazer's unfinished plays and unsubmitted attempts are
+judged separately for each profile's filter and player identity. A switch keeps its old behavior
+of tracking only the newly active profile; checkboxes in Profiles add or remove other targets.
+Imports remain scoped to the active profile. A play before a target's cutoff is
+`skipped: 'too-old'`. Toggling tracking off and on re-arms it. Each watcher also starts at "now"
+on its own, but that's two promises in two files that an unrelated change could weaken; the cutoff
+makes the promise once.
 
 Import scores supplies its own `since` and is unaffected. `TrackerOptions.liveSince` exists
 only for tests; nothing in the app passes it. The startup banner states the rule every launch.

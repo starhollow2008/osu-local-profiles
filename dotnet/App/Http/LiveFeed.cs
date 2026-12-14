@@ -115,7 +115,13 @@ internal sealed class LiveFeed
     /// A replay turned away: who set it and which map for another player's, nothing more for one
     /// that could not be read, as the Node app leaves those keys out.
     /// </summary>
-    public static object RefusedPayload(RefusedPlay play) => play.Reason == "another-player"
-        ? new { reason = play.Reason, player = play.Player, title = play.Title, titleOriginal = play.TitleOriginal, at = play.At }
-        : new { reason = play.Reason, at = play.At };
+    public static object RefusedPayload(RefusedPlay play)
+    {
+        if (play.ProfileId > 0) return play.Reason == "another-player"
+            ? new { reason = play.Reason, player = play.Player, title = play.Title, titleOriginal = play.TitleOriginal, at = play.At, profileId = play.ProfileId }
+            : new { reason = play.Reason, at = play.At, profileId = play.ProfileId };
+        return play.Reason == "another-player"
+            ? new { reason = play.Reason, player = play.Player, title = play.Title, titleOriginal = play.TitleOriginal, at = play.At }
+            : new { reason = play.Reason, at = play.At };
+    }
 }

@@ -23,7 +23,8 @@ internal static class Startup
     {
         tracker.Score += s =>
         {
-            var rules = Eligibility.Of(SettingsStore.Get(db, tracker.ProfileId), tracker.Beatmaps.KnowsStatus);
+            var profileId = s.ProfileId > 0 ? s.ProfileId : tracker.ProfileId;
+            var rules = Eligibility.Of(SettingsStore.Get(db, profileId), tracker.Beatmaps.KnowsStatus);
             var counted = s.Ranked || (rules.IncludeUnrankedMods && s.MapRanked);
             var shownPp = rules.PreferStrippedPp && s.PpNomod is not null ? s.PpNomod : s.Pp;
             var pp = shownPp is null ? (s.MapRanked ? "  --  " : " unrkd") : $"{F(shownPp.Value, 0),4}pp{(counted ? " " : "*")}";
@@ -31,7 +32,7 @@ internal static class Startup
             Console.WriteLine($"  [{Time(s.PlayedAt)}] {pp} {s.Grade,-2} {F(s.Accuracy * 100, 2)}%  {s.ModsLabel,-6}{stars}  {s.Title}");
             if (counted && shownPp is not null)
             {
-                var totals = Stats.Compute(db, tracker.ProfileId, s.Mode, rules);
+                var totals = Stats.Compute(db, profileId, s.Mode, rules);
                 var rank = Ranks.Estimate(totals.TotalPp, s.Mode);
                 Console.WriteLine($"            -> {F(totals.TotalPp, 0)}pp{(rank is null ? "" : $"  #{Grouped(rank.Rank)}")}  {F(totals.Accuracy * 100, 2)}%  lv{totals.Level.Current}");
             }

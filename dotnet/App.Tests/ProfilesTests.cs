@@ -74,6 +74,28 @@ public class ProfilesTests
     }
 
     [Fact]
+    public void Tracking_selection_is_saved_ordered_and_keeps_at_least_one_existing_profile()
+    {
+        using var h = new TempDb();
+        var first = Profiles.ActiveId(h.Db);
+        var second = Profiles.Create(h.Db, "Second").Id;
+        var third = Profiles.Create(h.Db, "Third").Id;
+
+        Assert.Equal([first], Profiles.TrackingIds(h.Db));
+        Assert.Equal([first, third], Profiles.SetTrackingIds(h.Db, [third, first, third]).ToArray());
+        Assert.Equal([first, third], Profiles.TrackingIds(h.Reopen()));
+        Assert.True(Profiles.List(h.Db).Single(p => p.Id == third).Tracking);
+        Assert.False(Profiles.List(h.Db).Single(p => p.Id == second).Tracking);
+
+        Assert.Contains("at least one", Assert.Throws<UserError>(() => Profiles.SetTrackingIds(h.Db, [])).Message);
+        Assert.Contains("no profile with id", Assert.Throws<UserError>(() => Profiles.SetTrackingIds(h.Db, [9999])).Message);
+        Assert.Contains("no profile with id", Assert.Throws<UserError>(() => Profiles.SetTrackingIds(h.Db, [1.5])).Message);
+
+        Profiles.Delete(h.Db, first);
+        Assert.Equal([third], Profiles.TrackingIds(h.Db));
+    }
+
+    [Fact]
     public void Deleting_a_profile_takes_its_scores_and_repairs_the_selection()
     {
         using var h = new TempDb();

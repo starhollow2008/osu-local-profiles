@@ -9,10 +9,10 @@ using OsuLocalProfiles.Settings;
 namespace OsuLocalProfiles.Tracker;
 
 /// <summary>A play the filter turned away, as the page is told of it.</summary>
-internal sealed record FilteredPlay(string Title, string? TitleOriginal, string Criterion, string Kind, double At);
+internal sealed record FilteredPlay(string Title, string? TitleOriginal, string Criterion, string Kind, double At, long ProfileId = 0);
 
 /// <summary>A replay turned away as another player's, or one that could not be read.</summary>
-internal sealed record RefusedPlay(string Reason, double At, string? Player = null, string? Title = null, string? TitleOriginal = null);
+internal sealed record RefusedPlay(string Reason, double At, string? Player = null, string? Title = null, string? TitleOriginal = null, long ProfileId = 0);
 
 /// <summary>The beatmap index as the page shows it: whether it is working, whether to say so, and plays waiting on it.</summary>
 internal sealed record IndexState(bool Active, bool Visible, string Phase, long Scanned, long Total, long Indexed, bool FirstRun, int Waiting, string? Error);
@@ -53,7 +53,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
     private readonly object gate = new();
     private readonly NekiPlays neki = new(installs);
     // osu!stable's slider breaks, counted live, waiting for their replays (Tracker/SliderBreaks.cs).
-    private readonly SliderBreakLog sliderBreaks = new();
+    private readonly Dictionary<long, SliderBreakLog> sliderBreaks = [];
     private Task queue = Task.CompletedTask;
     private ReplayWatcher? watcher;
     private LogWatcher? logWatcher;
@@ -64,6 +64,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
     private bool enabled;
     private double liveFrom;
     private long profile = profileId;
+    private HashSet<long> trackingProfiles = Profiles.TrackingIds(db, profileId).ToHashSet();
     private double since = trackingSince;
     private OfficialCalculator? calculator = official;
     private int added, filtered, refused;
@@ -108,14 +109,19 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
     public int PlaysFiltered => filtered;
     public int PlaysRefused => refused;
     public long ProfileId => profile;
+    public IReadOnlyCollection<long> TrackingProfileIds => trackingProfiles.ToArray();
 
-    private TrackingFilter CurrentFilter() => SettingsStore.Get(db, profile).TrackingFilter;
+    private TrackingFilter CurrentFilter(long? profileId = null) => SettingsStore.Get(db, profileId ?? profile).TrackingFilter;
 
     /// <summary>A new score as the page hears of it: with what it did to the total pp in its ruleset (#62).</summary>
-    private IngestedScore Announced(IngestedScore score)
+    private IngestedScore Announced(IngestedScore score, long profileId)
     {
-        var rules = Eligibility.Of(SettingsStore.Get(db, profile), resolver.KnowsStatus);
-        return score with { ProfilePpChange = PpChange.Total(db, profile, score.Mode, rules) - PpChange.Total(db, profile, score.Mode, rules, without: [score.Id]) };
+        var rules = Eligibility.Of(SettingsStore.Get(db, profileId), resolver.KnowsStatus);
+        return score with
+        {
+            ProfileId = profileId,
+            ProfilePpChange = PpChange.Total(db, profileId, score.Mode, rules) - PpChange.Total(db, profileId, score.Mode, rules, without: [score.Id]),
+        };
     }
 
     public bool FilterNarrowing => TrackingFilter.Narrows(CurrentFilter());
@@ -230,6 +236,23 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         added = filtered = refused = 0;
         return Task.FromResult(0);
     });
+
+    public Task SetTrackingProfiles(IEnumerable<long> ids) => Enqueue(() =>
+    {
+        trackingProfiles = ids.ToHashSet();
+        return Task.FromResult(0);
+    });
+
+    private long[] LiveProfiles() => trackingProfiles.ToArray();
+
+    private double LiveCutoffFor(long profileId) =>
+        Math.Max(Profiles.Get(db, profileId)?.TrackingSince ?? 0, liveFrom);
+
+    private SliderBreakLog SliderBreaksFor(long profileId)
+    {
+        if (!sliderBreaks.TryGetValue(profileId, out var log)) sliderBreaks[profileId] = log = new SliderBreakLog();
+        return log;
+    }
 
     /// <summary>
     /// Start watching: replays (lazer's store and stable's Data/r), lazer's logs, McOsu's scores files,
@@ -521,7 +544,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         if (result.Status == "added" && target == profile)
         {
             Interlocked.Increment(ref added);
-            Score?.Invoke(Announced(result.Score!));
+            Score?.Invoke(Announced(result.Score!, target));
         }
         return result;
     });
@@ -623,7 +646,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
             var played = Incomplete.IngestRecording(recording, new IncompleteContext(db, resolver, target, 0, TrackingFilter.Default()));
             Declined.ForgetById(db, target, id);
             if (played.Status != "added") return new TrackAnywayResult("already");
-            IncompletePlay?.Invoke(played.Play!);
+            IncompletePlay?.Invoke(played.Play! with { ProfileId = target });
             return new TrackAnywayResult("tracked", "incomplete");
         }
 
@@ -633,7 +656,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         Declined.ForgetById(db, target, id);
         if (result.Status != "added") return new TrackAnywayResult("already");
         Interlocked.Increment(ref added);
-        Score?.Invoke(Announced(result.Score!));
+        Score?.Invoke(Announced(result.Score!, target));
         return new TrackAnywayResult("tracked", "score");
     });
 
@@ -652,7 +675,7 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
             {
                 tracked++;
                 Interlocked.Increment(ref added);
-                Score?.Invoke(Announced(result.Score!));
+                Score?.Invoke(Announced(result.Score!, target));
             }
             else if (result.Status == "skipped" && result.Reason is not ("another-player" or "unparseable"))
             {
@@ -905,12 +928,15 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         Arrived();
         Queue(() =>
         {
-            foreach (var play in plays)
+            foreach (var target in LiveProfiles())
             {
-                var result = Incomplete.IngestPlay(play, new IncompleteContext(db, resolver, profile, LiveCutoff, CurrentFilter(), "live"));
-                if (result.Status == "added") IncompletePlay?.Invoke(result.Play!);
-                else if (result.Status == "filtered") ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, "incomplete");
-                else if (result.Reason != "passed") Skip?.Invoke(result.Reason!);
+                foreach (var play in plays)
+                {
+                    var result = Incomplete.IngestPlay(play, new IncompleteContext(db, resolver, target, LiveCutoffFor(target), CurrentFilter(target), "live"));
+                    if (result.Status == "added") IncompletePlay?.Invoke(result.Play! with { ProfileId = target });
+                    else if (result.Status == "filtered") ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, "incomplete", target);
+                    else if (result.Reason != "passed") Skip?.Invoke(result.Reason!);
+                }
             }
             return Task.CompletedTask;
         });
@@ -930,12 +956,15 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         Arrived();
         Queue(() =>
         {
-            foreach (var play in plays)
+            foreach (var target in LiveProfiles())
             {
-                var result = Incomplete.IngestNekiPlay(play, new IncompleteContext(db, resolver, profile, LiveCutoff, CurrentFilter(), "live"));
-                if (result.Status == "added") IncompletePlay?.Invoke(result.Play!);
-                else if (result.Status == "filtered") ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, "incomplete");
-                else Skip?.Invoke(result.Reason!);
+                foreach (var play in plays)
+                {
+                    var result = Incomplete.IngestNekiPlay(play, new IncompleteContext(db, resolver, target, LiveCutoffFor(target), CurrentFilter(target), "live"));
+                    if (result.Status == "added") IncompletePlay?.Invoke(result.Play! with { ProfileId = target });
+                    else if (result.Status == "filtered") ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, "incomplete", target);
+                    else Skip?.Invoke(result.Reason!);
+                }
             }
             return Task.CompletedTask;
         });
@@ -946,12 +975,15 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         Arrived();
         Queue(() =>
         {
-            foreach (var attempt in attempts)
+            foreach (var target in LiveProfiles())
             {
-                var result = Incomplete.IngestAttempt(attempt, new IncompleteContext(db, resolver, profile, LiveCutoff, CurrentFilter(), "live"));
-                if (result.Status == "added") IncompletePlay?.Invoke(result.Play!);
-                else if (result.Status == "filtered") ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, "incomplete");
-                else Skip?.Invoke(result.Reason!);
+                foreach (var attempt in attempts)
+                {
+                    var result = Incomplete.IngestAttempt(attempt, new IncompleteContext(db, resolver, target, LiveCutoffFor(target), CurrentFilter(target), "live"));
+                    if (result.Status == "added") IncompletePlay?.Invoke(result.Play! with { ProfileId = target });
+                    else if (result.Status == "filtered") ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, "incomplete", target);
+                    else Skip?.Invoke(result.Reason!);
+                }
             }
             return Task.CompletedTask;
         });
@@ -975,7 +1007,8 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
     {
         Queue(() =>
         {
-            foreach (var pass in passes) sliderBreaks.Record(db, profile, pass, Js.Now());
+            foreach (var target in LiveProfiles())
+                foreach (var pass in passes) SliderBreaksFor(target).Record(db, target, pass, Js.Now());
             return Task.CompletedTask;
         });
     }
@@ -989,28 +1022,31 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         Arrived();
         Queue(() =>
         {
-            var identity = Players.Resolve(db, profile, installs);
-            foreach (var attempt in attempts)
+            foreach (var target in LiveProfiles())
             {
-                // Nobody signed in ("Guest") says nothing about who played, which counts as yours.
-                if (attempt.KnownPlayer is { } player && identity.Names.Count > 0 && !identity.Names.Contains(Js.ToLower(player)))
+                var identity = Players.Resolve(db, target, installs);
+                foreach (var attempt in attempts)
                 {
-                    Skip?.Invoke("another-player");
-                    continue;
+                    // Nobody signed in ("Guest") says nothing about who played, which counts as yours.
+                    if (attempt.KnownPlayer is { } player && identity.Names.Count > 0 && !identity.Names.Contains(Js.ToLower(player)))
+                    {
+                        Skip?.Invoke("another-player");
+                        continue;
+                    }
+                    var result = Incomplete.IngestStablePlay(attempt, new IncompleteContext(db, resolver, target, LiveCutoffFor(target), CurrentFilter(target), "live"));
+                    if (result.Status == "added") IncompletePlay?.Invoke(result.Play! with { ProfileId = target });
+                    else if (result.Status == "filtered") ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, "incomplete", target);
+                    else Skip?.Invoke(result.Reason!);
                 }
-                var result = Incomplete.IngestStablePlay(attempt, new IncompleteContext(db, resolver, profile, LiveCutoff, CurrentFilter(), "live"));
-                if (result.Status == "added") IncompletePlay?.Invoke(result.Play!);
-                else if (result.Status == "filtered") ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, "incomplete");
-                else Skip?.Invoke(result.Reason!);
             }
             return Task.CompletedTask;
         });
     }
 
-    private void ReportFiltered(string title, string? titleOriginal, string criterion, string kind)
+    private void ReportFiltered(string title, string? titleOriginal, string criterion, string kind, long profileId)
     {
         Interlocked.Increment(ref filtered);
-        Filtered?.Invoke(new FilteredPlay(title, titleOriginal, criterion, kind, Js.Now()));
+        Filtered?.Invoke(new FilteredPlay(title, titleOriginal, criterion, kind, Js.Now(), profileId));
     }
 
     private void HandleReplay(string file)
@@ -1019,34 +1055,37 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         double arrivedAt = Js.Now();
         Queue(async () =>
         {
-            var result = await Ingest.ReplayFile(file, new IngestContext(db, resolver, profile, LiveCutoff, calculator, CurrentFilter(),
-                Players.Resolve(db, profile, installs), "live", arrivedAt, neki, sliderBreaks));
-            if (result.Status == "added")
+            foreach (var target in LiveProfiles())
             {
-                Interlocked.Increment(ref added);
-                Score?.Invoke(Announced(result.Score!));
-            }
-            else if (result.Status == "incomplete")
-            {
-                IncompletePlay?.Invoke(result.Incomplete!);
-            }
-            else if (result.Status == "filtered")
-            {
-                ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, result.Reason == "incomplete" ? "incomplete" : "score");
-            }
-            else if (result.Reason == "another-player")
-            {
-                Interlocked.Increment(ref refused);
-                Refused?.Invoke(new RefusedPlay("another-player", Js.Now(), result.Player, result.Title, result.TitleOriginal));
-            }
-            else if (result.Reason == "unparseable")
-            {
-                Interlocked.Increment(ref refused);
-                Refused?.Invoke(new RefusedPlay("unparseable", Js.Now()));
-            }
-            else
-            {
-                Skip?.Invoke(result.Reason!);
+                var result = await Ingest.ReplayFile(file, new IngestContext(db, resolver, target, LiveCutoffFor(target), calculator, CurrentFilter(target),
+                    Players.Resolve(db, target, installs), "live", arrivedAt, neki, SliderBreaksFor(target)));
+                if (result.Status == "added")
+                {
+                    Interlocked.Increment(ref added);
+                    Score?.Invoke(Announced(result.Score!, target));
+                }
+                else if (result.Status == "incomplete")
+                {
+                    IncompletePlay?.Invoke(result.Incomplete! with { ProfileId = target });
+                }
+                else if (result.Status == "filtered")
+                {
+                    ReportFiltered(result.Title!, result.TitleOriginal, result.Criterion!, result.Reason == "incomplete" ? "incomplete" : "score", target);
+                }
+                else if (result.Reason == "another-player")
+                {
+                    Interlocked.Increment(ref refused);
+                    Refused?.Invoke(new RefusedPlay("another-player", Js.Now(), result.Player, result.Title, result.TitleOriginal, target));
+                }
+                else if (result.Reason == "unparseable")
+                {
+                    Interlocked.Increment(ref refused);
+                    Refused?.Invoke(new RefusedPlay("unparseable", Js.Now(), ProfileId: target));
+                }
+                else
+                {
+                    Skip?.Invoke(result.Reason!);
+                }
             }
         });
     }

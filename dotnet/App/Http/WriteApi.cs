@@ -953,8 +953,7 @@ internal static partial class Server
     private static string NameOf(JsonElement body) => Str(body, "name");
 
     /// <summary>
-    /// Profiles: create (and switch to it at once: recording into the old one would be a trap),
-    /// switch, rename, and delete, confirmed. Only one is live at a time.
+    /// Profiles: create (and switch to it at once), choose live tracking targets, rename, and delete, confirmed.
     /// </summary>
     private static Task PostProfiles(HttpContext context, ServerOptions opts, PlayTracker tracker) => WithBody(context, async body =>
     {
@@ -973,7 +972,9 @@ internal static partial class Server
                     Identity.DeleteFiles(opts.Paths.DataDir, profile.Id);
                     if (copyFrom is { } copied) Identity.CopyFiles(opts.Paths.DataDir, (long)copied, profile.Id);
                     Profiles.SetActive(db, profile.Id);
+                    var trackingIds = Profiles.SetTrackingIds(db, [profile.Id]);
                     await tracker.SwitchProfile(profile.Id, profile.TrackingSince);
+                    await tracker.SetTrackingProfiles(trackingIds);
                     opts.Events.Broadcast("profiles", new { active = profile.Id });
                     Console.WriteLine($"\n  new profile \"{profile.Name}\" -- tracking from now\n");
                     await Json(context, new { ok = true, profile, profiles = Profiles.List(db) });
@@ -984,7 +985,9 @@ internal static partial class Server
                     var id = Num(body, "id");
                     Profiles.SetActive(db, id);
                     var profile = Profiles.Get(db, RowId(id))!;
+                    var trackingIds = Profiles.SetTrackingIds(db, [profile.Id]);
                     await tracker.SwitchProfile(profile.Id, profile.TrackingSince);
+                    await tracker.SetTrackingProfiles(trackingIds);
                     opts.Events.Broadcast("profiles", new { active = profile.Id });
                     // The profile switched to: where its plays placed, and its Daily Challenge and Ranked Play.
                     if (opts.RankEvents is { } rank) _ = rank.CatchUp();
@@ -1009,6 +1012,16 @@ internal static partial class Server
                     await Json(context, new { ok = true, profiles = Profiles.List(db) });
                     return;
                 }
+                case "tracking":
+                {
+                    if (Js.Get(body, "ids") is not { ValueKind: JsonValueKind.Array } ids)
+                        throw new UserError("one or more profiles must be selected for tracking");
+                    var trackingIds = Profiles.SetTrackingIds(db, ids.EnumerateArray().Select(id => Js.ToNumber(id)));
+                    await tracker.SetTrackingProfiles(trackingIds);
+                    opts.Events.Broadcast("tracking-profiles", new { });
+                    await Json(context, new { ok = true, profiles = Profiles.List(db) });
+                    return;
+                }
                 case "delete":
                 {
                     if (!IsTrue(body, "confirm"))
@@ -1022,6 +1035,7 @@ internal static partial class Server
                     Identity.DeleteFiles(opts.Paths.DataDir, RowId(id));
                     var next = Profiles.Get(db, nextActive)!;
                     await tracker.SwitchProfile(next.Id, next.TrackingSince);
+                    await tracker.SetTrackingProfiles(Profiles.TrackingIds(db, next.Id));
                     opts.Events.Broadcast("profiles", new { active = next.Id });
                     Console.WriteLine($"\n  deleted profile \"{name}\" ({deletedScores} score(s))\n");
                     await Json(context, new { ok = true, deletedScores, nextActive, profiles = Profiles.List(db) });

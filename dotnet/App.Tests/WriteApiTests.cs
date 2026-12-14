@@ -499,6 +499,21 @@ public sealed class WriteApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Tracking_can_target_several_profiles_and_switch_still_selects_one()
+    {
+        var (_, created) = await Post("/api/profiles", new { action = "create", name = "Second" });
+        var secondId = created.GetProperty("profile").GetProperty("id").GetInt64();
+        var (_, selected) = await Post("/api/profiles", new { action = "tracking", ids = new[] { data.ProfileId, secondId } });
+
+        Assert.Equal(new[] { data.ProfileId, secondId }, opts.Tracker!.TrackingProfileIds.Order().ToArray());
+        Assert.Equal(2, selected.GetProperty("profiles").EnumerateArray().Count(p => p.GetProperty("tracking").GetBoolean()));
+        Assert.Contains("at least one", Error((await Post("/api/profiles", new { action = "tracking", ids = Array.Empty<long>() })).Body));
+
+        await Post("/api/profiles", new { action = "switch", id = data.ProfileId });
+        Assert.Equal(new[] { data.ProfileId }, opts.Tracker.TrackingProfileIds);
+    }
+
+    [Fact]
     public async Task Favorite_writes_are_local_and_enqueue_missing_metadata()
     {
         Assert.Equal("a beatmapset id is needed", Error((await Post("/api/favorites", new { action = "add", beatmapsetId = 1.5 })).Body));

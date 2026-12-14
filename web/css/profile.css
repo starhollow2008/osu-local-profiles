@@ -4666,8 +4666,22 @@ html.sticky-section-tabs {
 
 .profile-row__actions {
   display: flex;
+  align-items: center;
   gap: 4px;
   flex: none;
+}
+
+.profile-row__track {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: hsl(var(--hsl-f1));
+  font-size: var(--fs-normal);
+  white-space: nowrap;
+}
+
+.profile-row__track input {
+  accent-color: hsl(var(--hsl-h1));
 }
 
 .profile-row__actions button {
