@@ -1219,7 +1219,7 @@
   "imageCrop.cancel": "Annuler",
   "imageCrop.crop": "Recadrer",
   "imageCrop.drag": "Faites glisser pour positionner. Utilisez le curseur pour zoomer.",
-  "imageCrop.title": "Recadrer l?image",
+  "imageCrop.title": "Recadrer l’image",
   "imageCrop.zoom": "Zoom",
-  "imageCrop.animated": "Les images anim?es sont envoy?es sans modification afin de pr?server l?animation."
+  "imageCrop.animated": "Les images animées sont envoyées sans modification afin de préserver leur animation."
 }

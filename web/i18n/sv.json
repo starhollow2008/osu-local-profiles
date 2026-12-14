@@ -1215,11 +1215,11 @@
   "stableReading.unsupported": "Bara på Windows än så länge.",
   "stableNote.reading": "<b>Spelar du på osu!stable?</b> Resultat registreras först när du lämnar resultatskärmen och går tillbaka till låtvalet.",
   "setting.statusFromStable": "Med bara osu!stable räknas en beatmap tills du väljer den i osu!stable.",
-  "imageCrop.apply": "Besk?r och ladda upp",
+  "imageCrop.apply": "Beskär och ladda upp",
   "imageCrop.cancel": "Avbryt",
-  "imageCrop.crop": "Besk?r",
-  "imageCrop.drag": "Dra f?r att placera. Anv?nd reglaget f?r att zooma.",
-  "imageCrop.title": "Besk?r bild",
+  "imageCrop.crop": "Beskär",
+  "imageCrop.drag": "Dra för att placera bilden. Använd skjutreglaget för att zooma.",
+  "imageCrop.title": "Beskär bild",
   "imageCrop.zoom": "Zoom",
-  "imageCrop.animated": "Animerade bilder laddas upp of?r?ndrade f?r att bevara animeringen."
+  "imageCrop.animated": "Animerade bilder laddas upp oförändrade för att bevara animationen."
 }

@@ -1218,8 +1218,8 @@
   "imageCrop.apply": "Recortar y subir",
   "imageCrop.cancel": "Cancelar",
   "imageCrop.crop": "Recortar",
-  "imageCrop.drag": "Arrastra para colocar. Usa el control para ampliar.",
+  "imageCrop.drag": "Arrastra para colocar. Usa el control deslizante para ampliar.",
   "imageCrop.title": "Recortar imagen",
   "imageCrop.zoom": "Zoom",
-  "imageCrop.animated": "Las im?genes animadas se suben sin cambios para conservar la animaci?n."
+  "imageCrop.animated": "Las imágenes animadas se suben sin cambios para conservar la animación."
 }

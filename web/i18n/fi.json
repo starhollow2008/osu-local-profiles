@@ -1218,8 +1218,8 @@
   "imageCrop.apply": "Rajaa ja lataa",
   "imageCrop.cancel": "Peruuta",
   "imageCrop.crop": "Rajaa",
-  "imageCrop.drag": "Ved? kuvaa sijoittaaksesi sen. L?henn? liukus??timell?.",
+  "imageCrop.drag": "Vedä kuva haluamaasi kohtaan. Säädä zoomausta liukusäätimellä.",
   "imageCrop.title": "Rajaa kuva",
   "imageCrop.zoom": "Zoomaus",
-  "imageCrop.animated": "Animoidut kuvat ladataan muuttamattomina animaation s?ilytt?miseksi."
+  "imageCrop.animated": "Animoidut kuvat ladataan sellaisinaan animaation säilyttämiseksi."
 }

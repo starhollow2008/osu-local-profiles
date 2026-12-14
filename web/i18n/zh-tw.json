@@ -1215,11 +1215,11 @@
   "stableReading.unsupported": "目前僅支援 Windows。",
   "stableNote.reading": "<b>在 osu!stable 上遊玩嗎？</b>成績只有在你離開結算畫面、回到選歌介面後才會記錄。",
   "setting.statusFromStable": "只有 osu!stable 時，圖譜在你於 osu!stable 中選擇它之前都會計入。",
-  "imageCrop.apply": "?????",
-  "imageCrop.cancel": "??",
-  "imageCrop.crop": "??",
-  "imageCrop.drag": "???????????????",
-  "imageCrop.title": "????",
-  "imageCrop.zoom": "??",
-  "imageCrop.animated": "????????????????????"
+  "imageCrop.apply": "裁切並上傳",
+  "imageCrop.cancel": "取消",
+  "imageCrop.crop": "裁切",
+  "imageCrop.drag": "拖曳以調整位置。使用滑桿縮放。",
+  "imageCrop.title": "裁切圖片",
+  "imageCrop.zoom": "縮放",
+  "imageCrop.animated": "動畫圖片會以原始檔案直接上傳，以保留動畫效果。"
 }

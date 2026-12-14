@@ -1227,11 +1227,11 @@
   "stableReading.unsupported": "Na razie tylko w systemie Windows.",
   "stableNote.reading": "<b>Grasz na osu!stable?</b> Wyniki są zapisywane dopiero po wyjściu z ekranu wyników i powrocie do wyboru utworu.",
   "setting.statusFromStable": "Przy samym osu!stable beatmapa się liczy, dopóki nie wybierzesz jej w osu!stable.",
-  "imageCrop.apply": "Przytnij i prze?lij",
+  "imageCrop.apply": "Przytnij i prześlij",
   "imageCrop.cancel": "Anuluj",
   "imageCrop.crop": "Przytnij",
-  "imageCrop.drag": "Przeci?gnij, aby ustawi?. U?yj suwaka, aby powi?kszy?.",
+  "imageCrop.drag": "Przeciągnij, aby ustawić położenie. Użyj suwaka, aby powiększyć.",
   "imageCrop.title": "Przytnij obraz",
-  "imageCrop.zoom": "Powi?kszenie",
-  "imageCrop.animated": "Animowane obrazy s? przesy?ane bez zmian, aby zachowa? animacj?."
+  "imageCrop.zoom": "Powiększenie",
+  "imageCrop.animated": "Animowane obrazy są przesyłane bez zmian, aby zachować animację."
 }

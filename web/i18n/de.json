@@ -1218,8 +1218,8 @@
   "imageCrop.apply": "Zuschneiden und hochladen",
   "imageCrop.cancel": "Abbrechen",
   "imageCrop.crop": "Zuschneiden",
-  "imageCrop.drag": "Zum Positionieren ziehen. Mit dem Regler zoomen.",
+  "imageCrop.drag": "Zum Positionieren ziehen. Mit dem Schieberegler kannst du zoomen.",
   "imageCrop.title": "Bild zuschneiden",
   "imageCrop.zoom": "Zoom",
-  "imageCrop.animated": "Animierte Bilder werden unver?ndert hochgeladen, damit die Animation erhalten bleibt."
+  "imageCrop.animated": "Animierte Bilder werden unverändert hochgeladen, damit die Animation erhalten bleibt."
 }

@@ -1218,8 +1218,8 @@
   "imageCrop.apply": "Cortar e enviar",
   "imageCrop.cancel": "Cancelar",
   "imageCrop.crop": "Cortar",
-  "imageCrop.drag": "Arraste para posicionar. Use o controle para ampliar.",
+  "imageCrop.drag": "Arraste para posicionar. Use o controle deslizante para ampliar.",
   "imageCrop.title": "Cortar imagem",
   "imageCrop.zoom": "Zoom",
-  "imageCrop.animated": "Imagens animadas s?o enviadas sem altera??es para preservar a anima??o."
+  "imageCrop.animated": "Imagens animadas são enviadas sem alterações para preservar a animação."
 }

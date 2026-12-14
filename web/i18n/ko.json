@@ -1215,11 +1215,11 @@
   "stableReading.unsupported": "현재는 Windows에서만 됩니다.",
   "stableNote.reading": "<b>osu!stable로 플레이하시나요?</b> 점수는 결과 화면을 나와 곡 선택으로 돌아간 뒤에만 기록됩니다.",
   "setting.statusFromStable": "osu!stable만 있으면 비트맵은 osu!stable에서 선택하기 전까지 집계됩니다.",
-  "imageCrop.apply": "??? ???",
-  "imageCrop.cancel": "??",
-  "imageCrop.crop": "???",
-  "imageCrop.drag": "????? ??? ???? ????? ?????.",
-  "imageCrop.title": "??? ???",
-  "imageCrop.zoom": "??",
-  "imageCrop.animated": "?????? ???? ?? ???? ???? ???? ?? ??????."
+  "imageCrop.apply": "자르고 업로드",
+  "imageCrop.cancel": "취소",
+  "imageCrop.crop": "자르기",
+  "imageCrop.drag": "드래그하여 위치를 조정하세요. 슬라이더로 확대/축소할 수 있습니다.",
+  "imageCrop.title": "이미지 자르기",
+  "imageCrop.zoom": "확대/축소",
+  "imageCrop.animated": "애니메이션 이미지는 애니메이션을 유지하기 위해 원본 그대로 업로드됩니다."
 }
