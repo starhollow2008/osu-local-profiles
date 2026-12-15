@@ -49,6 +49,52 @@ public class OsuWebTests
     }
 
     [Fact]
+    public async Task Outbound_handler_gates_every_redirect_hop_and_leaves_loopback_requests_alone()
+    {
+        var clock = new FakeClock();
+        var asked = new List<(string Url, double At)>();
+        var inner = new StubHandler(request =>
+        {
+            asked.Add((request.RequestUri!.ToString(), clock.Now()));
+            if (request.RequestUri.AbsolutePath == "/redirect")
+            {
+                var redirect = new HttpResponseMessage(HttpStatusCode.Redirect);
+                redirect.Headers.Location = new Uri("/final", UriKind.Relative);
+                return redirect;
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("ok") };
+        });
+        using var client = new HttpClient(new OutboundRequestHandler(inner, new RequestGate(1000, clock.Now, clock.Sleep)));
+
+        Assert.Equal("ok", await client.GetStringAsync("https://example.test/redirect"));
+        Assert.Equal(["https://example.test/redirect", "https://example.test/final"], asked.Select(x => x.Url));
+        Assert.Equal(1000, asked[1].At - asked[0].At);
+
+        var beforeLocal = clock.Now();
+        Assert.Equal("ok", await client.GetStringAsync("http://localhost:7272/api/app"));
+        Assert.Equal(beforeLocal, clock.Now());
+
+        var throttled = new StubHandler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath != "/slow") return new HttpResponseMessage(HttpStatusCode.OK);
+            var limited = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            limited.Headers.TryAddWithoutValidation("Retry-After", "2");
+            return limited;
+        });
+        using var rateClient = new HttpClient(new OutboundRequestHandler(throttled, new RequestGate(1000, clock.Now, clock.Sleep)));
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await rateClient.GetAsync("https://a.example/slow")).StatusCode);
+        var beforeRetry = clock.Now();
+        await rateClient.GetAsync("https://b.example/next");
+        Assert.Equal(2000, clock.Now() - beforeRetry);
+    }
+
+    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(answer(request));
+    }
+
+    [Fact]
     public async Task A_failed_request_does_not_stop_the_ones_after_it_and_a_pause_holds_them_all()
     {
         var clock = new FakeClock();

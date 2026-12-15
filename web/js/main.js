@@ -14,6 +14,7 @@ import {
   fmt,
   fmtPp,
   fmtPpChange,
+  localDateTimeInput,
   MAX_PP_DECIMALS,
   pct,
   playTimeStrings,
@@ -387,8 +388,6 @@ const COVER_KEY = 'coverExpanded';
 /* Font Awesome Free 5.15.4's native chevron directions, used by the cover toggle. */
 const CHEVRON_UP_PATH =
   'M240.971 130.524l194.343 194.343c9.373 9.373 9.373 24.569 0 33.941l-22.667 22.667c-9.357 9.357-24.522 9.375-33.901-.04L224 227.495 69.255 381.516c-9.379 9.335-24.544 9.317-33.901-.04l-22.667-22.667c-9.373-9.373-9.373-24.569 0-33.941L207.03 130.525c9.372-9.373 24.568-9.373 33.941-.001z';
-const CHEVRON_DOWN_PATH =
-  'M207.029 381.476L12.686 187.132c-9.373-9.373-9.373-24.569 0-33.941l22.667-22.667c9.357-9.357 24.522-9.375 33.901-.04L224 284.505l154.745-154.021c9.379-9.335 24.544-9.317 33.901.04l22.667 22.667c9.373 9.373 9.373 24.569 0 33.941L240.971 381.476c-9.372 9.373-24.568 9.373-33.942 0z';
 const CHEVRON_FLIP = 'scale(1,-1) translate(0,-512)';
 
 function renderCoverToggle() {
@@ -403,7 +402,9 @@ function renderCoverToggle() {
   const label = expanded ? hide : show;
   $('coverToggle').title = label;
   $('coverToggle').setAttribute('aria-label', label);
-  $('coverToggle').querySelector('path').setAttribute('d', expanded ? CHEVRON_UP_PATH : CHEVRON_DOWN_PATH);
+  const chevron = $('coverToggle').querySelector('path');
+  chevron.setAttribute('d', CHEVRON_UP_PATH);
+  chevron.setAttribute('transform', expanded ? '' : CHEVRON_FLIP);
 }
 
 
@@ -849,13 +850,15 @@ function renderCountingNote(next) {
   }
 
   note.innerHTML = `<div class="counting-note__text">${escapeHtml(text)}</div>
-    <div class="counting-note__actions">
-      <button type="button" class="counting-note__dismiss" data-dismiss-note>${escapeHtml(
-        t('common.dontShowAgain'),
-      )}</button>
-      <button type="button" class="counting-note__close" data-dismiss-note
-              aria-label="${escapeHtml(t('common.dontShowThisAgain'))}">&times;</button>
-    </div>`;
+    ${noteActions('dismiss-note')}`;
+}
+
+/** The same dismiss/close controls on notes, with an optional text button. */
+function noteActions(attribute, textButton = true, extraAction = '') {
+  const dismiss = `data-${attribute}`;
+  return `<div class="counting-note__actions">${extraAction}${textButton ? `<button type="button" class="counting-note__dismiss" ${dismiss}>${escapeHtml(t('common.dontShowAgain'))}</button>` : ''}
+    <button type="button" class="counting-note__close" ${dismiss} aria-label="${escapeHtml(t('common.dontShowThisAgain'))}">&times;</button>
+  </div>`;
 }
 
 /*
@@ -868,10 +871,7 @@ function renderStarRatingNotice(pending) {
   note.hidden = !pending;
   note.innerHTML = pending
     ? `<div class="counting-note__text">${escapeHtml(t('starRatingNotice.text'))}</div>
-    <div class="counting-note__actions">
-      <button type="button" class="counting-note__close" data-dismiss-note
-              aria-label="${escapeHtml(t('common.dontShowThisAgain'))}">&times;</button>
-    </div>`
+    ${noteActions('dismiss-note', false)}`
     : '';
 }
 
@@ -921,14 +921,7 @@ function renderFavoritesNote(total) {
       Favorite a beatmap from the <b>&middot;&middot;&middot;</b> menu on any play in Recent Plays or
       Scores and it appears here. Already have favorites on osu!? Import them from your account.
     </div>
-    <div class="counting-note__actions">
-      <button type="button" class="counting-note__import" data-import-favorites>Import&hellip;</button>
-      <button type="button" class="counting-note__dismiss" data-dismiss-note>${escapeHtml(
-        t('common.dontShowAgain'),
-      )}</button>
-      <button type="button" class="counting-note__close" data-dismiss-note
-              aria-label="${escapeHtml(t('common.dontShowThisAgain'))}">&times;</button>
-    </div>`;
+    ${noteActions('dismiss-note', true, '<button type="button" class="counting-note__import" data-import-favorites>Import&hellip;</button>')}`;
 }
 
 /* The medals section's note on plays with no maximum combo: its X puts it away for this profile. */
@@ -989,13 +982,7 @@ function renderStableNote() {
       continue;
     }
     note.innerHTML = `<div class="counting-note__text">${paragraphs.join('<br><br>')}</div>
-      <div class="counting-note__actions">
-        <button type="button" class="counting-note__dismiss" data-dismiss-stable>${escapeHtml(
-          t('common.dontShowAgain'),
-        )}</button>
-        <button type="button" class="counting-note__close" data-dismiss-stable
-                aria-label="${escapeHtml(t('common.dontShowThisAgain'))}">&times;</button>
-      </div>`;
+      ${noteActions('dismiss-stable')}`;
   }
 }
 
@@ -5366,8 +5353,8 @@ function profileMoveButtons(p, index) {
   if (profiles.length < 2) return '';
   const arrow = (by, label, first) => `<button type="button" data-act="move" data-by="${by}" data-id="${p.id}"
       title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"${first ? ' disabled' : ''}>
-      <svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="${CHEVRON_DOWN_PATH}"${
-        by < 0 ? ` transform="${CHEVRON_FLIP}"` : ''
+      <svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="${CHEVRON_UP_PATH}"${
+        by > 0 ? ` transform="${CHEVRON_FLIP}"` : ''
       }/></svg></button>`;
   return `<div class="profile-row__move">
     ${arrow(-1, t('profiles.moveUp'), index === 0)}
@@ -5708,12 +5695,6 @@ for (const button of document.querySelectorAll('[data-app-reset]')) {
 
 /* ------------------------------------------------------ import past plays */
 
-/** `datetime-local` wants a local-time ISO string with no zone suffix. */
-function toLocalInput(ms) {
-  const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000);
-  return d.toISOString().slice(0, 16);
-}
-
 /*
  * The range to import, as the server takes it: `since` 0 for the earliest play on this
  * computer, `until` null for now. Either end, ticked, stands open; untouched, its date is used.
@@ -5850,7 +5831,7 @@ $('backfillOpenFilter').onclick = () => {
 function applyPreset(hours) {
   $('backfillFromEarliest').checked = hours === 'all';
   $('backfillToNow').checked = true;
-  if (hours !== 'all') $('backfillSince').value = toLocalInput(Date.now() - hours * 3600_000);
+  if (hours !== 'all') $('backfillSince').value = localDateTimeInput(Date.now() - hours * 3600_000);
   markPreset(hours);
   renderRange();
 }
@@ -5915,7 +5896,7 @@ $('backfillSince').onchange = $('backfillUntil').onchange = () => {
 $('backfillFromEarliest').onchange = () => {
   // Opening From again starts where it was, or at a day ago if it never had a date.
   if (!$('backfillFromEarliest').checked && !$('backfillSince').value) {
-    $('backfillSince').value = toLocalInput(Date.now() - 24 * 3600_000);
+    $('backfillSince').value = localDateTimeInput(Date.now() - 24 * 3600_000);
   }
   renderRange();
   resetBackfillPreview(t('backfill.cutoffChanged'));
@@ -5924,7 +5905,7 @@ $('backfillFromEarliest').onchange = () => {
 $('backfillToNow').onchange = () => {
   // An end is picked starting from now: the one moment certain to be after any From.
   if (!$('backfillToNow').checked && !$('backfillUntil').value) {
-    $('backfillUntil').value = toLocalInput(Date.now());
+    $('backfillUntil').value = localDateTimeInput(Date.now());
   }
   renderRange();
   resetBackfillPreview(t('backfill.cutoffChanged'));
@@ -6711,6 +6692,18 @@ on('app-config', (e) => {
 // Pin, unpin and remove all change what the page should be showing.
 // Another tab favouriting or unfavouriting changes this one's cards and menus.
 on('favorites', () => loadProfile());
+// Metadata enrichment is deliberately asynchronous after local favorite imports. Refresh at a
+// modest cadence while the queue drains, then once more when it becomes idle, so placeholder
+// cards turn into full osu! cards without reloading the page for every individual request.
+let favoriteMetadataRefreshAt = 0;
+on('favorite-metadata', (e) => {
+  const status = JSON.parse(e.data);
+  const now = Date.now();
+  if (status.pending === 0 || now - favoriteMetadataRefreshAt >= 5000) {
+    favoriteMetadataRefreshAt = now;
+    loadProfile();
+  }
+});
 // The linked account's own beatmapsets, asked for again (#64).
 on('beatmapsets', () => loadProfile());
 // Medals copied from osu!: shown, never announced as unlocked -- see forgetAnnouncedMedals.

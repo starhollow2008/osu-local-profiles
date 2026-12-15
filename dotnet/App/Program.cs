@@ -229,7 +229,7 @@ var handedOff = false;
 var launcherQuit = false;
 
 // GitHub Pages and Google Drive, each only once the player connects it (dotnet/App/Cloud/).
-using var cloudHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+using var cloudHttp = OsuLocalProfiles.Clients.OutboundRequestHandler.CreateClient(TimeSpan.FromMinutes(10));
 var github = new OsuLocalProfiles.Cloud.GitHubPages(cloudHttp, paths.DataDir);
 var drive = new OsuLocalProfiles.Cloud.GoogleDrive(cloudHttp, paths.DataDir, () =>
 {
@@ -254,6 +254,7 @@ var ppSources = new PpSource(PpSourceTracker.Of(tracker), paths.DataDir,
     // Said on the page too, not only in the console: pp has stopped, and Settings is the fix.
     startupProblem: ppSource.Length > 0 ? calculatorProblem : null);
 
+var appEvents = new LiveFeed();
 var app = Server.Build(new ServerOptions
 {
     Db = db,
@@ -277,6 +278,7 @@ var app = Server.Build(new ServerOptions
     Installs = installs,
     Machine = OsuLocalProfiles.Clients.DetectEnvironment.Current(),
     Tracker = tracker,
+    Events = appEvents,
     Updater = updater,
     GitHub = github,
     Drive = drive,
@@ -327,6 +329,11 @@ _ = Startup.AfterIndex(db, tracker, roots, gapSince, paths.DataDir);
 tracker.Start();
 
 await app.StartAsync();
+// Metadata enrichment starts only after the local API is serving. Batch imports have already
+// committed their IDs and can return without waiting for any external service.
+Favorites.EnqueueAllMissingDetails(db, config["sharedFavorites"] is not { ValueKind: System.Text.Json.JsonValueKind.False });
+_ = Task.Run(() => new FavoriteMetadataWorker(db, OsuLocalProfiles.Clients.OsuWeb.Shared, appEvents)
+    .Run(app.Lifetime.ApplicationStopping));
 Console.WriteLine($"\n  osu! local profiles {paths.Version() ?? "(unknown version)"}, C# port");
 Console.WriteLine($"  data: {paths.DataDir}");
 Console.WriteLine($"  {url}");
@@ -348,7 +355,7 @@ if (leftovers.Removed.Count > 0)
 using var updateChecks = updater.KeepChecking();
 // Newer rank curves from data.ppy.sh, at most once a day and only when one may be out; nothing
 // while updateRankEstimates is off.
-using var rankHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+using var rankHttp = OsuLocalProfiles.Clients.OutboundRequestHandler.CreateClient(TimeSpan.FromMinutes(2));
 rankHttp.DefaultRequestHeaders.UserAgent.ParseAdd("osu-local-profiles");
 using var rankChecks = new OsuLocalProfiles.Calc.RankRefresh(db,
     () => config["updateRankEstimates"] is not { ValueKind: System.Text.Json.JsonValueKind.False }, rankHttp).KeepChecking();

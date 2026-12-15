@@ -79,6 +79,27 @@ const mb = (bytes) => `${(bytes / 1048576).toFixed(0)}MB`;
 
 console.log(`\n  packaging ${name}\n`);
 
+// `dist/<release>/data` belongs to whoever last ran this portable folder, not the build. Keep it
+// outside the folder while replacing the binaries, then restore it after the clean release zip
+// has been made. Otherwise rebuilding over a folder that was itself launched would erase profiles.
+const existingData = path.join(out, 'data');
+const preservedData = path.join(distRoot, `${name}.data-preserved-${process.pid}`);
+if (fs.existsSync(existingData)) fs.renameSync(existingData, preservedData);
+function restoreExistingData() {
+  if (!fs.existsSync(preservedData)) return;
+  try {
+    const destination = path.join(out, 'data');
+    fs.rmSync(destination, { recursive: true, force: true });
+    fs.mkdirSync(out, { recursive: true });
+    fs.renameSync(preservedData, destination);
+    console.log('  restored the existing portable data/ folder; the zip remains a clean install');
+  } catch (error) {
+    process.stderr.write(`  portable data is safe at ${preservedData}: ${error.message}\n`);
+  }
+}
+// Also restore on a normal build error, not only after a successful archive.
+process.on('exit', restoreExistingData);
+
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
@@ -267,3 +288,6 @@ if (zipFolder(distRoot, name, zip)) {
 } else {
   console.log('\n  could not create the zip -- ship the folder itself, it is complete');
 }
+
+// Keep the portable folder usable in place without ever putting a developer's data in the zip.
+restoreExistingData();

@@ -41,7 +41,7 @@ internal static partial class Server
     }
 
     /// <summary>A JSON body handed to its handler, and whatever the handler throws answered as a 500.</summary>
-    private static async Task WithBody(HttpContext context, Func<JsonElement, Task> handler)
+    private static async Task WithBody(HttpContext context, Func<JsonElement, Task> handler, int errorStatus = 500)
     {
         if (await ReadJsonBody(context) is not { } body) return;
         try
@@ -50,7 +50,7 @@ internal static partial class Server
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            await Json(context, new { error = e.Message }, 500);
+            await Json(context, new { error = e.Message }, errorStatus);
         }
     }
 

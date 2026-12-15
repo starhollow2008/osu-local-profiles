@@ -95,6 +95,19 @@ internal static partial class Watch
         return w;
     }
 
+    /// <summary>Run a watcher callback and report ordinary failures through its error handler.</summary>
+    public static void Try(Action action, Action<Exception>? onError)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            onError?.Invoke(e);
+        }
+    }
+
     public static void Stop(List<FileSystemWatcher> watchers)
     {
         foreach (var w in watchers)
@@ -244,16 +257,12 @@ internal sealed class ReplayWatcher(IReadOnlyList<string> dirs, Action<string> o
     private bool TryWatch(string dir)
     {
         if (!Directory.Exists(dir) && !File.Exists(dir)) return false;
-        try
+        Watch.Try(() =>
         {
             // Resolved for the watch, reported against the folder as configured.
             var w = Watch.Start(dir, true, name => Queue(NodePath.Join(dir, name)), onError);
             lock (gate) watchers.Add(w);
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            onError?.Invoke(e);
-        }
+        }, onError);
         return true;
     }
 
@@ -356,14 +365,7 @@ internal sealed class SongsWatcher(Database db, IReadOnlyList<string> roots, Act
         foreach (var root in roots)
         {
             if (!Directory.Exists(root) && !File.Exists(root)) continue;
-            try
-            {
-                watchers.Add(Watch.Start(root, false, name => Touched(NodePath.Join(root, name)), onError));
-            }
-            catch (Exception e) when (e is not OutOfMemoryException)
-            {
-                onError?.Invoke(e);
-            }
+            Watch.Try(() => watchers.Add(Watch.Start(root, false, name => Touched(NodePath.Join(root, name)), onError)), onError);
         }
     }
 
@@ -474,14 +476,7 @@ internal sealed partial class LogWatcher(IReadOnlyList<string> dirs, Action<List
             if (!Directory.Exists(dir) && !File.Exists(dir)) continue;
             var sessions = LazerLog.ListLogSessions(dir);
             if (sessions.Count > 0) lock (gate) Follow(dir, sessions[^1], Watch.Stat(sessions[^1].Runtime).Size);
-            try
-            {
-                watchers.Add(Watch.Start(dir, false, name => Queue(dir, name), onError));
-            }
-            catch (Exception e) when (e is not OutOfMemoryException)
-            {
-                onError?.Invoke(e);
-            }
+            Watch.Try(() => watchers.Add(Watch.Start(dir, false, name => Queue(dir, name), onError)), onError);
         }
     }
 
@@ -576,15 +571,11 @@ internal sealed partial class LogWatcher(IReadOnlyList<string> dirs, Action<List
             onError?.Invoke(e);
             return;
         }
-        try
+        Watch.Try(() =>
         {
             if (plays.Count > 0) onPlays(plays);
             if (attempts.Count > 0) onAttempts?.Invoke(attempts);
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            onError?.Invoke(e);
-        }
+        }, onError);
     }
 
     /// <summary>lazer opened a new session: follow its log from the top.</summary>
@@ -711,7 +702,7 @@ internal sealed class McosuWatcher(string root, string dir, Action<string> onRep
         {
             if (!running) return;
         }
-        try
+        Watch.Try(() =>
         {
             // The folder rather than the file: McOsu may not have created scores.db yet.
             watchers.Add(Watch.Start(root, false, name =>
@@ -721,11 +712,7 @@ internal sealed class McosuWatcher(string root, string dir, Action<string> onRep
                 lock (gate) watched = known.ContainsKey(lower);
                 if (watched) pending.Schedule(lower, Settle, () => _ = Read(lower));
             }, onError));
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            onError?.Invoke(e);
-        }
+        }, onError);
     }
 
     public void Stop()
@@ -764,14 +751,7 @@ internal sealed class McosuWatcher(string root, string dir, Action<string> onRep
         }
         foreach (var score in fresh)
         {
-            try
-            {
-                onReplay(BuildReplay(dir, score));
-            }
-            catch (Exception e) when (e is not OutOfMemoryException)
-            {
-                onError?.Invoke(e);
-            }
+            Watch.Try(() => onReplay(BuildReplay(dir, score)), onError);
         }
     }
 
@@ -820,17 +800,13 @@ internal sealed class NekiWatcher(OsuInstall neki, NekiPlays files, Action<List<
         var name = Js.ToLower(NodePath.Basename(file));
         // The folder rather than the file, which neki replaces whole. Never made here: it is neki's.
         if (!Directory.Exists(dir)) return;
-        try
+        Watch.Try(() =>
         {
             watchers.Add(Watch.Start(dir, false, changed =>
             {
                 if (Js.ToLower(changed) == name) pending.Schedule(name, Settle, Read);
             }, onError));
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            onError?.Invoke(e);
-        }
+        }, onError);
     }
 
     public void Stop()
@@ -847,14 +823,7 @@ internal sealed class NekiWatcher(OsuInstall neki, NekiPlays files, Action<List<
             if (!running) return;
         }
         // Before anything else: a pass listed here has its replay written next.
-        try
-        {
-            onChanged?.Invoke();
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            onError?.Invoke(e);
-        }
+        if (onChanged is not null) Watch.Try(onChanged, onError);
         var fresh = new List<NekiRecentPlay>();
         lock (gate)
         {
@@ -865,13 +834,6 @@ internal sealed class NekiWatcher(OsuInstall neki, NekiPlays files, Action<List<
             }
         }
         if (fresh.Count == 0) return;
-        try
-        {
-            onPlays([.. fresh.OrderBy(p => p.PlayedAt)]);
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            onError?.Invoke(e);
-        }
+        Watch.Try(() => onPlays([.. fresh.OrderBy(p => p.PlayedAt)]), onError);
     }
 }

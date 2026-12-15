@@ -21,35 +21,40 @@ internal sealed class RequestGate(double intervalMs, Func<double>? now = null, F
     /// <summary>The turns already promised, so each waits for the one before it.</summary>
     private Task queue = Task.CompletedTask;
 
+    public static RequestGate Shared { get; } = new(1000);
+
     /// <summary>Run <paramref name="task"/> once its turn comes. Turns start the interval apart, in the order asked.</summary>
     public Task<T> Run<T>(Func<Task<T>> task)
     {
-        Task turn;
+        Task previous;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate)
         {
-            turn = Turn(queue);
-            queue = turn;
+            previous = queue;
+            queue = release.Task;
         }
-        return After(turn, task);
+        return After(previous, release, task);
     }
 
-    private async Task Turn(Task previous)
+    private async Task<T> After<T>(Task previous, TaskCompletionSource release, Func<Task<T>> task)
     {
-        await previous;
-        // Read again after each wait: a pause can arrive while this turn is already waiting.
-        for (var wait = Next() - now(); wait > 0; wait = Next() - now()) await sleep(wait);
-        lock (gate) next = now() + intervalMs;
+        try
+        {
+            await previous;
+            // Read again after each wait: a pause can arrive while this turn is already waiting.
+            for (var wait = Next() - now(); wait > 0; wait = Next() - now()) await sleep(wait);
+            lock (gate) next = now() + intervalMs;
+            return await task();
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
     }
 
     private double Next()
     {
         lock (gate) return next;
-    }
-
-    private static async Task<T> After<T>(Task turn, Func<Task<T>> task)
-    {
-        await turn;
-        return await task();
     }
 
     /// <summary>Hold every request still to come: osu! asked the app to slow down.</summary>
@@ -208,14 +213,14 @@ internal sealed partial class OsuWeb
 
     public OsuWeb(HttpMessageHandler handler, RequestGate gate)
     {
-        http = new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+        http = new HttpClient(new OutboundRequestHandler(handler, gate)) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         this.gate = gate;
     }
 
     /// <summary>The one the app uses: every request it makes to osu!, one a second at most.</summary>
     public static OsuWeb Shared { get; } = new(
-        new SocketsHttpHandler { AllowAutoRedirect = true, AutomaticDecompression = DecompressionMethods.All },
-        new RequestGate(1000));
+        new SocketsHttpHandler { AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All },
+        RequestGate.Shared);
 
     /// <summary>An answer, read as <c>fetch</c> leaves it: status, headers, and the body once asked for.</summary>
     internal sealed class Answer(HttpResponseMessage response)
@@ -246,14 +251,11 @@ internal sealed partial class OsuWeb
     {
         for (var attempt = 0; ; attempt++)
         {
-            var response = await gate.Run(async () =>
-            {
-                using var cancel = new CancellationTokenSource(Timeout);
-                var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.TryAddWithoutValidation("accept", accept);
-                request.Headers.TryAddWithoutValidation("user-agent", UserAgent);
-                return new Answer(await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token));
-            });
+            using var cancel = new CancellationTokenSource(Timeout);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.TryAddWithoutValidation("accept", accept);
+            request.Headers.TryAddWithoutValidation("user-agent", UserAgent);
+            var response = new Answer(await http.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancel.Token));
             if (response.Status != 429) return response;
             gate.PauseFor(RequestGate.RetryAfterMs(response.Header("retry-after"), Js.Now()));
             if (attempt >= SlowDownRetries) throw new SlowDown();

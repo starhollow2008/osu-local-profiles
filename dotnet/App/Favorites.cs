@@ -53,6 +53,9 @@ internal static class Favorites
         return data is not null && JsonText.TryParse(data, out var details) ? details : null;
     }
 
+    public static bool NeedsMetadata(Database db, double beatmapsetId) =>
+        !db.Exists("SELECT 1 FROM beatmapset_details WHERE beatmapset_id = ? AND json_type(data, '$.video') IS NOT NULL", beatmapsetId);
+
     /// <summary>A beatmapset's card from its cached details, or null when they have gone: a mapper's sets (#64).</summary>
     public static Dictionary<string, object?>? Card(Database db, object? beatmapsetId) =>
         DetailsFor(db, beatmapsetId) is { } details ? FromDetails(details, null) : null;
@@ -201,18 +204,22 @@ internal static class Favorites
 
         // A difficulty whose mode is still unknown takes the set's: sets are almost always one mode.
         var known = difficulties.Select(d => d.Mode).FirstOrDefault(m => m is not null) ?? "osu";
-        var first = cached.FirstOrDefault(c => c["title"] is string { Length: > 0 }) ?? cached.FirstOrDefault();
-        var names = first is null ? null : Metadata.Names(first);
-        var status = first?["status"] is long code ? StatusName.GetValueOrDefault(code) : null;
+        // A cache row can contain whitespace from a malformed or partial .osu file. Treat it as
+        // missing so the card never renders an empty "by" line or a blank mapper label.
+        var titleRow = cached.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Str("title")));
+        var artistRow = cached.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Str("artist")));
+        var mapperRow = cached.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Str("creator")));
+        var names = titleRow is null ? null : Metadata.Names(titleRow);
+        var status = cached.Select(c => c["status"]).OfType<long>().Select(code => StatusName.GetValueOrDefault(code)).FirstOrDefault(s => s is not null);
 
         return new Dictionary<string, object?>
         {
             ["id"] = beatmapsetId,
-            ["title"] = first?["title"] ?? $"beatmapset {ToText(beatmapsetId)}",
-            ["artist"] = first?["artist"] ?? "",
+            ["title"] = titleRow?.Str("title") ?? $"Beatmapset #{ToText(beatmapsetId)}",
+            ["artist"] = artistRow?.Str("artist") ?? "",
             ["titleUnicode"] = names?.TitleUnicode,
             ["artistUnicode"] = names?.ArtistUnicode,
-            ["creator"] = first?["creator"],
+            ["creator"] = mapperRow?.Str("creator"),
             ["userId"] = null,
             ["status"] = status,
             ["nsfw"] = false,
@@ -238,10 +245,95 @@ internal static class Favorites
     public static bool Add(Database db, FavoriteScope scope, double beatmapsetId, double? now = null)
     {
         var at = now ?? Js.Now();
-        return scope.Shared
-            ? db.Run("INSERT OR IGNORE INTO shared_favorite_beatmapsets (beatmapset_id, favorited_at) VALUES (?, ?)", beatmapsetId, at) > 0
-            : db.Run("INSERT OR IGNORE INTO favorite_beatmapsets (profile_id, beatmapset_id, favorited_at) VALUES (?, ?, ?)", scope.ProfileId, beatmapsetId, at) > 0;
+        return db.Serialized(() =>
+        {
+            var added = scope.Shared
+                ? db.Run("INSERT OR IGNORE INTO shared_favorite_beatmapsets (beatmapset_id, favorited_at) VALUES (?, ?)", beatmapsetId, at) > 0
+                : db.Run("INSERT OR IGNORE INTO favorite_beatmapsets (profile_id, beatmapset_id, favorited_at) VALUES (?, ?, ?)", scope.ProfileId, beatmapsetId, at) > 0;
+            if (added && NeedsMetadata(db, beatmapsetId)) QueueMetadata(db, beatmapsetId, at);
+            return added;
+        });
     }
+
+    /// <summary>Import ids from another local library in one transaction, without requiring osu! to be online.</summary>
+    public static int AddMany(Database db, FavoriteScope scope, IReadOnlyList<double> beatmapsetIds, double? now = null)
+    {
+        var at = now ?? Js.Now();
+        var added = 0;
+        db.Transaction(() =>
+        {
+            foreach (var (id, index) in beatmapsetIds.Distinct().Select((id, index) => (id, index)))
+            {
+                if (Add(db, scope, id, at - index)) added++;
+            }
+            QueueMissingDetails(db, scope, at);
+        });
+        return added;
+    }
+
+    /// <summary>Queue every missing detail for this list. Importing IDs never performs network I/O.</summary>
+    public static int EnqueueMissingDetails(Database db, FavoriteScope scope, double? now = null)
+    {
+        var at = now ?? Js.Now();
+        var queued = 0;
+        db.Transaction(() => queued = QueueMissingDetails(db, scope, at));
+        return queued;
+    }
+
+    /// <summary>Catch up every profile after upgrades or favorite-sharing changes.</summary>
+    public static int EnqueueAllMissingDetails(Database db, bool shared, double? now = null)
+    {
+        var at = now ?? Js.Now();
+        List<FavoriteScope> scopes = shared ? [new FavoriteScope(Profiles.ActiveId(db), true)] :
+            Profiles.List(db).Select(profile => new FavoriteScope(profile.Id, false)).ToList();
+        var queued = 0;
+        db.Transaction(() => queued = scopes.Sum(scope => QueueMissingDetails(db, scope, at)));
+        return queued;
+    }
+
+    private static int QueueMissingDetails(Database db, FavoriteScope scope, double at)
+    {
+        var queued = 0;
+        foreach (var id in MissingDetails(db, scope, int.MaxValue)) queued += QueueMetadata(db, id, at);
+        return queued;
+    }
+
+    private static int QueueMetadata(Database db, double id, double at) => db.Run("""
+        INSERT OR IGNORE INTO favorite_metadata_queue (beatmapset_id, next_attempt, state, created_at, updated_at)
+        VALUES (?, ?, 'pending', ?, ?)
+        """, id, at, at, at);
+
+    /// <summary>Claim one due metadata job, marking it in flight before any external request.</summary>
+    public static double? ClaimMetadata(Database db, double? now = null) => db.Serialized<double?>(() =>
+    {
+        var at = now ?? Js.Now();
+        var row = db.FirstRow("SELECT beatmapset_id FROM favorite_metadata_queue WHERE state = 'pending' AND next_attempt <= ? ORDER BY created_at, beatmapset_id LIMIT 1", at);
+        if (row is null) return null;
+        var id = Convert.ToDouble(row["beatmapset_id"]);
+        db.Run("UPDATE favorite_metadata_queue SET state = 'processing', updated_at = ? WHERE beatmapset_id = ? AND state = 'pending'", at, id);
+        return id;
+    });
+
+    public static void CompleteMetadata(Database db, double id) =>
+        db.Run("DELETE FROM favorite_metadata_queue WHERE beatmapset_id = ?", id);
+
+    /// <summary>Transient errors retry with capped exponential backoff; a confirmed 404 is terminal.</summary>
+    public static void RetryMetadata(Database db, double id, string error, bool permanent = false, double? now = null)
+    {
+        var at = now ?? Js.Now();
+        db.Run("""
+            UPDATE favorite_metadata_queue
+               SET attempts = attempts + 1,
+                   next_attempt = ?, state = ?, last_error = ?, updated_at = ?
+             WHERE beatmapset_id = ?
+            """, permanent ? at : at + Math.Min(6 * 60 * 60_000, 30_000 * Math.Pow(2, Math.Min(10,
+                Convert.ToInt32(db.Scalar("SELECT attempts FROM favorite_metadata_queue WHERE beatmapset_id = ?", id) ?? 0)))),
+            permanent ? "failed" : "pending", error, at, id);
+    }
+
+    public static (int Pending, int Failed) MetadataQueueCounts(Database db) => (
+        Convert.ToInt32(db.Scalar("SELECT COUNT(*) FROM favorite_metadata_queue WHERE state IN ('pending','processing')") ?? 0),
+        Convert.ToInt32(db.Scalar("SELECT COUNT(*) FROM favorite_metadata_queue WHERE state = 'failed'") ?? 0));
 
     /// <summary>
     /// Unfavourite a set. From the shared list it goes from every profile's own too, so switching
@@ -295,10 +387,19 @@ internal static class Favorites
     }
 
     /// <summary>What osu.ppy.sh said about a set, kept as <c>JSON.stringify</c> wrote it.</summary>
-    public static void SaveDetails(Database db, BeatmapsetDetails details, double? now = null) => db.Run("""
-        INSERT INTO beatmapset_details (beatmapset_id, data, fetched_at) VALUES (?, ?, ?)
-        ON CONFLICT(beatmapset_id) DO UPDATE SET data = excluded.data, fetched_at = excluded.fetched_at
-        """, details.Id, JsonText.Stringify(details), now ?? Js.Now());
+    public static void SaveDetails(Database db, BeatmapsetDetails details, double? now = null)
+    {
+        db.Run("""
+            INSERT INTO beatmapset_details (beatmapset_id, data, fetched_at) VALUES (?, ?, ?)
+            ON CONFLICT(beatmapset_id) DO UPDATE SET data = excluded.data, fetched_at = excluded.fetched_at
+            """, details.Id, JsonText.Stringify(details), now ?? Js.Now());
+        db.Run("DELETE FROM favorite_metadata_queue WHERE beatmapset_id = ?", details.Id);
+    }
+
+    public static bool IsFavoritedAnywhere(Database db, double beatmapsetId) => db.Exists("""
+        SELECT 1 FROM favorite_beatmapsets WHERE beatmapset_id = ?
+        UNION ALL SELECT 1 FROM shared_favorite_beatmapsets WHERE beatmapset_id = ?
+        """, beatmapsetId, beatmapsetId);
 
     /// <summary>
     /// Favourites osu.ppy.sh has not described yet, most recent first, and ones described before the

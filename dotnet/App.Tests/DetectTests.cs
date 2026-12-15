@@ -6,19 +6,10 @@ namespace OsuLocalProfiles.Tests;
 /// <summary>test/detect.test.ts and test/discover.test.ts: where osu! is, on machines this one is not.</summary>
 public sealed class DetectTests : IDisposable
 {
-    private readonly string tmp = Directory.CreateTempSubdirectory("olp-cs-detect-").FullName;
+    private readonly TempDirectory temp = new("olp-cs-detect-", ignoreIoErrors: true);
+    private string tmp => temp.Root;
 
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(tmp, recursive: true);
-        }
-        catch (IOException)
-        {
-            /* the system's to clear */
-        }
-    }
+    public void Dispose() => temp.Dispose();
 
     private static DetectEnvironment Env(string platform, string home, params (string, string)[] vars) =>
         new(platform, home, vars.ToDictionary(v => v.Item1, v => (string?)v.Item2));
@@ -103,6 +94,16 @@ public sealed class DetectTests : IDisposable
 
         File.WriteAllText(Path.Combine(root, "osu!.player.cfg"), "BeatmapDirectory = D:/gone\n");
         Assert.Equal([songs], Detect.StableInstall(root)!.BeatmapRoots);
+    }
+
+    [Fact]
+    public void Client_config_reads_return_no_path_when_missing_and_normalise_McOsu_paths()
+    {
+        var root = Folder("mcosu");
+        Assert.Null(Detect.CfgOsuFolder(root));
+
+        Touch(Path.Combine(root, "cfg", "osu.cfg"), "osu_folder \"D:\\Games\\osu!\\\"\r\n");
+        Assert.Equal(@"D:\Games\osu!", Detect.CfgOsuFolder(root));
     }
 
     [Fact]

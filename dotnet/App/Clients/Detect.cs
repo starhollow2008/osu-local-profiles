@@ -48,6 +48,19 @@ internal static partial class Detect
         }
     }
 
+    /// <summary>Read a client config that may disappear or be locked while installs are being found.</summary>
+    private static string? ReadText(string file)
+    {
+        try
+        {
+            return Js.ReadFileUtf8(file);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The drive letters this machine has, C: upwards (A: and B: are floppy letters).</summary>
     public static List<string> WindowsDrives()
     {
@@ -151,15 +164,8 @@ internal static partial class Detect
     {
         var output = new List<string>();
         var data = XdgDataHome(e);
-        try
-        {
-            var recorded = Js.Trim(Js.ReadFileUtf8(NodePath.Join(data, "osuconfig", "osupath")));
-            if (recorded.Length > 0) output.Add(recorded);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            /* not installed that way */
-        }
+        if (ReadText(NodePath.Join(data, "osuconfig", "osupath")) is { } recordedText
+            && Js.Trim(recordedText) is { Length: > 0 } recorded) output.Add(recorded);
         try
         {
             var link = new DirectoryInfo(NodePath.Join(data, "wineprefixes", "osu-wineprefix", "dosdevices", "d:"));
@@ -233,15 +239,7 @@ internal static partial class Detect
         var fallback = NodePath.Join(root, "Songs");
         foreach (var entry in ReadDir(root).Where(n => StableConfig().IsMatch(n)))
         {
-            string contents;
-            try
-            {
-                contents = Js.ReadFileUtf8(NodePath.Join(root, entry));
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                continue;
-            }
+            if (ReadText(NodePath.Join(root, entry)) is not { } contents) continue;
             if (NodePath.FirstMatch(contents, BeatmapDirectory()) is not { Length: > 0 } value) continue;
             var resolved = NodePath.IsAbsolute(value) ? value : NodePath.Join(root, value);
             if (Exists(resolved)) return resolved;
@@ -297,15 +295,7 @@ internal static partial class Detect
         {
             if (!Exists(steam)) continue;
             Add(steam);
-            string vdf;
-            try
-            {
-                vdf = Js.ReadFileUtf8(NodePath.Join(steam, "steamapps", "libraryfolders.vdf"));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                continue;
-            }
+            if (ReadText(NodePath.Join(steam, "steamapps", "libraryfolders.vdf")) is not { } vdf) continue;
             foreach (Match m in VdfPath().Matches(vdf)) Add(m.Groups[1].Value.Replace(@"\\", @"\"));
         }
         return output;
@@ -336,15 +326,7 @@ internal static partial class Detect
     /// <summary>The <c>osu_folder</c> in a McOsu or neomod <c>cfg/osu.cfg</c>, as written: null without one.</summary>
     public static string? CfgOsuFolder(string root)
     {
-        string cfg;
-        try
-        {
-            cfg = Js.ReadFileUtf8(NodePath.Join(root, "cfg", "osu.cfg"));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
+        if (ReadText(NodePath.Join(root, "cfg", "osu.cfg")) is not { } cfg) return null;
         // McOsu on Windows writes the folder with a trailing backslash, which elsewhere is a filename character.
         var raw = NodePath.FirstMatch(cfg, OsuFolder());
         if (raw is null) return null;

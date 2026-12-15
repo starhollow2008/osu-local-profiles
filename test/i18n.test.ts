@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { LOCALES, availableLocales, formatMessage, knownLocale, listedLocale, matchLocale } from '../web/js/i18n.js';
+import { LOCALES, availableLocales, formatMessage, installMessages, knownLocale, listedLocale, matchLocale, t, tOwn } from '../web/js/i18n.js';
 import { check, keysFromCs, keysFromJs, localesFromJs, stringsFromHtml } from '../scripts/build-i18n.mjs';
 
 /*
@@ -15,7 +14,7 @@ import { check, keysFromCs, keysFromJs, localesFromJs, stringsFromHtml } from '.
  * nobody here reads. So it is pinned.
  */
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.resolve(import.meta.dirname, '..');
 const i18nDir = path.join(root, 'web', 'i18n');
 
 const localeFile = (code: string): Record<string, string> =>
@@ -215,6 +214,45 @@ test('a translation carries the same placeholders as its English', () => {
         placeholders(source),
         `${file}: "${key}" does not use the same placeholders as English`,
       );
+    }
+  }
+});
+
+test('non-English locales omit strings identical to English', () => {
+  for (const file of fs.readdirSync(i18nDir).filter((f) => f.endsWith('.json') && f !== 'en.json')) {
+    const strings = localeFile(path.basename(file, '.json'));
+    const redundant = Object.entries(strings)
+      .filter(([key, value]) => english[key] === value)
+      .map(([key]) => key);
+    assert.deepEqual(redundant, [], `${file} repeats English entries: ${redundant.join(', ')}`);
+  }
+});
+
+test('missing locale strings fall back to English at runtime', () => {
+  const tOwnKeys = new Set(
+    [...fs.readdirSync(path.join(root, 'web', 'js')).filter((file) => file.endsWith('.js'))]
+      .flatMap((file) => [...fs.readFileSync(path.join(root, 'web', 'js', file), 'utf8').matchAll(/\btOwn\(\s*'([\w.-]+)'/g)])
+      .map((match) => match[1]!),
+  );
+
+  for (const file of fs.readdirSync(i18nDir).filter((f) => f.endsWith('.json') && f !== 'en.json')) {
+    const code = path.basename(file, '.json');
+    const strings = localeFile(code);
+    installMessages(strings, english, code);
+    for (const [key, value] of Object.entries(strings)) {
+      assert.equal(t(key), value, `${file}: runtime did not use its translation for "${key}"`);
+    }
+    for (const [key, value] of Object.entries(english)) {
+      if (key in strings) continue;
+      assert.equal(t(key), value, `${file}: runtime did not fall back for "${key}"`);
+    }
+    for (const key of tOwnKeys) {
+      if (key in strings) {
+        assert.notEqual(strings[key], english[key], `${file}: tOwn("${key}") is an English duplicate`);
+        assert.equal(tOwn(key), strings[key], `${file}: tOwn("${key}") did not use its translation`);
+      } else {
+        assert.equal(tOwn(key), null, `${file}: tOwn("${key}") must not fall back`);
+      }
     }
   }
 });

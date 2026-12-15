@@ -112,6 +112,21 @@ test('video and storyboard icons appear only for the sets that have them', () =>
   assert.ok(!cardWith({ video: null, storyboard: null }).includes('beatmapset-panel__play-icon'));
 });
 
+test('a locally reconstructed favourite does not render empty artist or mapper rows', () => {
+  const html = cardWith({
+    title: 'Beatmapset #14683',
+    artist: '',
+    creator: null,
+    source: 'local',
+  });
+  assert.ok(html.includes('Beatmapset #14683'));
+  assert.ok(!html.includes('beatmapset-panel__info-row--artist'));
+  assert.ok(!html.includes('beatmapset-panel__info-row--mapper'));
+  assert.ok(html.includes('Full beatmapset details will appear if the metadata queue can retrieve this set from osu.ppy.sh'));
+  assert.ok(html.includes('aria-description='));
+  assert.ok(!html.includes(' title="Only locally cached information is available'));
+});
+
 /*
  * The floating player's timestamps, as osu-web writes them: the format follows the clip's
  * length, so a ten-second preview reads 0:07 / 0:10 and the two columns never disagree.

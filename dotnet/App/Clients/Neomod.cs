@@ -360,60 +360,27 @@ internal static class Neomod
     public static HashSet<string> FailedScores(byte[] buf)
     {
         var output = new HashSet<string>(StringComparer.Ordinal);
-        var o = 0;
-        bool Take(int n)
-        {
-            if (n < 0 || o + n > buf.Length) return false;
-            o += n;
-            return true;
-        }
-        bool String(out string s)
-        {
-            s = "";
-            if (o >= buf.Length) return false;
-            if (buf[o++] != 0x0b) return true;
-            int len = 0, shift = 0;
-            while (true)
-            {
-                if (o >= buf.Length || shift > 28) return false;
-                var octet = buf[o++];
-                len |= (octet & 0x7f) << shift;
-                shift += 7;
-                if ((octet & 0x80) == 0) break;
-            }
-            if (len < 0 || o + len > buf.Length) return false;
-            s = System.Text.Encoding.UTF8.GetString(buf, o, len);
-            o += len;
-            return true;
-        }
-
         if (buf.Length < 17 || System.Text.Encoding.ASCII.GetString(buf, 0, 5) != "NEOSC") return output;
-        o = 9; // magic, version
-        var beatmaps = BitConverter.ToUInt32(buf, o);
-        o += 8; // beatmaps, scores
+        var reader = new OsuBinaryReader(buf);
+        if (!reader.Skip(9) || !reader.UInt32(out var beatmaps) || !reader.Skip(4)) return output;
         for (uint m = 0; m < beatmaps; m++)
         {
-            if (!String(out var md5) || o + 4 > buf.Length) return output;
-            var scores = BitConverter.ToUInt32(buf, o);
-            o += 4;
+            if (!reader.String(out var map) || !reader.UInt32(out var scores)) return output;
+            var md5 = map ?? "";
             for (uint s = 0; s < scores; s++)
             {
-                if (o + 8 > buf.Length) return output;
-                var flags = BitConverter.ToUInt64(buf, o);
+                if (!reader.UInt64(out var flags)) return output;
                 // The mods record: fixed fields, then each experimental mod's settings.
                 var modsLength = 8 + 4 * 8
                     + (Has(flags, 2) ? 4 : 0) + (Has(flags, 18) ? 4 : 0) + (Has(flags, 20) ? 4 : 0) + (Has(flags, 19) ? 4 : 0)
                     + (Has(flags, ARWobbleBit) ? 8 : 0) + (Has(flags, WobbleBits) || Has(flags, WobbleBits + 1) ? 12 : 0)
                     + (Has(flags, StrictBits) || Has(flags, StrictBits + 1) ? 4 : 0) + (Has(flags, 27) ? 4 : 0);
-                if (!Take(modsLength) || o + 8 + 8 + 8 + 4 > buf.Length) return output;
-                o += 8 + 8; // score, spinner bonus
-                var unix = BitConverter.ToInt64(buf, o);
-                o += 8 + 4; // timestamp, player id
-                if (!String(out var name) || o + 1 > buf.Length) return output;
-                var grade = buf[o++];
-                if (!String(out _) || !String(out _)) return output; // client, server
+                if (!reader.Skip(modsLength - 8) || !reader.Skip(16) || !reader.Int64(out var unix) || !reader.Skip(4)) return output;
+                if (!reader.String(out var player) || !reader.Byte(out var grade)) return output;
+                var name = player ?? "";
+                if (!reader.String(out _) || !reader.String(out _)) return output; // client, server
                 // Ids, judgements and combo, neomod's own pp, slider breaks and hit errors, object counts.
-                if (!Take(8 + 8 + 2 * 7 + 4 + 4 * 4 + 2 + 4 * 3 + 4 * 3)) return output;
+                if (!reader.Skip(8 + 8 + 2 * 7 + 4 + 4 * 4 + 2 + 4 * 3 + 4 * 3)) return output;
                 if (grade == GradeF) output.Add(FailKey(md5, unix, name));
             }
         }

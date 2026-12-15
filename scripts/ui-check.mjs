@@ -616,15 +616,15 @@ check(
   'every criterion is inert while it is off',
   unlessSet(
     await evaluate(
-      "[...document.querySelectorAll('#filterBody input, #filterBody button')].every((c) => c.disabled)",
+      "[...document.querySelectorAll('#filterBody input, #filterBody button, #filterBody select')].every((c) => c.disabled || c.hasAttribute('data-own'))",
     ),
   ),
   true,
 );
 check(
-  'and the nine criteria are all there',
+  'and all eleven criteria are there',
   await evaluate("document.querySelectorAll('#filterBody .tfilter-section').length"),
-  9,
+  11,
 );
 // Every mod in all four rulesets, less Autoplay, Cinema and ScoreV2, plus this app's own nomod: 67.
 // Then other clients' mods (McOsu's MC, neomod's NEO, Torii's and Ritsu's, whose Miss Challenge
@@ -820,6 +820,16 @@ check(
   'the Beatmaps section has its Favorite Beatmaps heading',
   await evaluate("document.querySelector('#section-beatmaps h3.title').firstChild.textContent.trim()"),
   'Favorite Beatmaps',
+);
+check(
+  'favorite count pill is vertically aligned with its heading',
+  await evaluate(`(() => {
+    const heading = document.querySelector('#section-beatmaps h3.title');
+    const count = document.getElementById('favoriteCount');
+    const hs = getComputedStyle(heading), cs = getComputedStyle(count);
+    return hs.display === 'flex' && hs.alignItems === 'center' && cs.display === 'flex' && cs.alignItems === 'center';
+  })()`),
+  true,
 );
 // osu! opens with three rows of two.
 check(
@@ -1064,7 +1074,7 @@ const toggle = await evaluate(`(async () => {
   const open = () => {
     document.getElementById('optionsBtn').click();
     document.getElementById('optSettings').click();
-    document.querySelector('#settingsNav [data-settings-page="system"]').click();
+    document.querySelector('#settingsNav [data-settings-page="share"]').click();
   };
   const box = () => document.getElementById('openBrowserSetting');
   const flip = (to) => {
@@ -1073,7 +1083,10 @@ const toggle = await evaluate(`(async () => {
   };
   const before = await state();
   open();
-  const inSystem = !!box().closest('.settings-page[data-page="system"]') && box().offsetParent !== null;
+  const system = box().closest('.settings-subsection');
+  const inSystem = !!system?.querySelector('.settings-group') &&
+    system.querySelector('.settings-group').textContent.trim() === 'System' &&
+    !!box().closest('.settings-page[data-page="share"]') && box().offsetParent !== null;
   const shownBefore = box().checked === before;
   flip(!before);
   await wait(1500);
@@ -1087,7 +1100,7 @@ const toggle = await evaluate(`(async () => {
   document.getElementById('settingsClose').click();
   return { inSystem, shownBefore, flipped: after === !before, shownAfter, restored };
 })()`);
-check('it is on Settings -> System', toggle.inSystem, true);
+check('it is on Settings -> Share & export -> System', toggle.inSystem, true);
 check('the box shows the saved setting', toggle.shownBefore, true);
 check('changing it saves the opposite, with no Save', toggle.flipped, true);
 check('and the box follows when the dialog is opened again', toggle.shownAfter, true);
@@ -1099,8 +1112,15 @@ const sharePage = "document.querySelector('#settingsModal [data-page=\"share\"]'
 check('it is a page of Settings', await evaluate(`!${sharePage}.hidden`), true);
 check('it is called Share & export', await evaluate(`${sharePage}.querySelector('.settings-page__title').textContent`), 'Share & export');
 check(
-  'exporting is offered on it, and backing up is not',
-  await evaluate(`${sharePage}.contains(document.getElementById('shareExport')) && !${sharePage}.contains(document.getElementById('shareBackup'))`),
+  'exporting is on Share, and backing up is in its System subsection',
+  await evaluate(`(() => {
+    const page = ${sharePage};
+    const system = page.querySelector('.settings-subsection');
+    return page.contains(document.getElementById('shareExport')) &&
+      system?.querySelector('.settings-group')?.textContent.trim() === 'System' &&
+      system.contains(document.getElementById('shareBackup')) &&
+      system.contains(document.getElementById('shareRestore'));
+  })()`),
   true,
 );
 check(
@@ -1155,14 +1175,16 @@ await evaluate(
 );
 check('Escape closes Settings from it', await shown('settingsModal'), 'none');
 
-console.log('\nbacking up, in Settings -> System');
-await openSettingsAt('system');
+console.log('\nbacking up, in Settings -> Share & export -> System');
+await openSettingsAt('share');
 check(
-  'backing up and restoring are on the System page',
+  'backing up and restoring are in the System subsection',
   await evaluate(`(() => {
-    const page = document.querySelector('#settingsModal [data-page="system"]');
-    return !page.hidden && page.contains(document.getElementById('shareBackup')) &&
-      page.contains(document.getElementById('shareRestore'));
+    const page = document.querySelector('#settingsModal [data-page="share"]');
+    const system = page.querySelector('.settings-subsection');
+    return !page.hidden && system?.querySelector('.settings-group')?.textContent.trim() === 'System' &&
+      system.contains(document.getElementById('shareBackup')) &&
+      system.contains(document.getElementById('shareRestore'));
   })()`),
   true,
 );
@@ -1286,9 +1308,13 @@ check(
   true,
 );
 check(
-  'play time spans two columns',
-  await evaluate("getComputedStyle(document.getElementById('playTime').parentElement).gridColumnEnd"),
-  'span 2',
+  'play time spans the remaining columns unless all grades are shown',
+  await evaluate(`(() => {
+    const allGrades = document.querySelector('.profile-detail-stats__chart-numbers--all-grades');
+    const end = getComputedStyle(document.getElementById('playTime').parentElement).gridColumnEnd;
+    return end === (allGrades ? 'auto' : 'span 2');
+  })()`),
+  true,
 );
 check(
   'the medal figure is a whole number',
@@ -1411,10 +1437,8 @@ check(
     const p = document.querySelector('#coverToggle svg path').getBoundingClientRect();
     return Math.round(p.width) + 'x' + Math.round(p.height);
   })()`),
-  // The outline glyph this replaced drew 12x6 here and rendered as a smudge. The filled one is
-  // 9x6, so the height is nearly the same and only the weight is different -- which is the
-  // point: a chevron this size is carried by the stroke, not the size.
-  '9x6',
+  // Font Awesome's 10.5px-wide viewBox paints a 10x6 chevron at this size.
+  '10x6',
 );
 // The two states are one path and a mirror, not two glyphs that could drift apart.
 check(
@@ -2075,7 +2099,7 @@ check(
  * Options -> pp calculator, on the first beatmap a search for "a" finds: it opens at a perfect
  * full combo, the 300s are whatever the other judgements leave, a miss costs pp, and choosing
  * Double Time takes Half Time off. Before a beatmap it is laid out already, waiting for one; a
- * mod that changes no pp is there but cannot be chosen; the search loads more as it scrolls; an
+ * a mod that changes no pp is not offered; the search loads more as it scrolls; an
  * accuracy typed in becomes judgements; and osu! without Classic has slider ends to miss. A play
  * starts with Classic as the profile's "Classic by default" says, which is saved from there and
  * put back afterwards; osu!stable's score is asked for only with Classic; and the accuracy and
@@ -2107,9 +2131,8 @@ const ppCalc = JSON.parse(
     out.laidOut = !$('ppCalcForm').hidden && $('ppCalcMods').querySelectorAll('[data-mod]').length > 0
       && [...$('ppCalcCounts').querySelectorAll('input')].every((i) => i.disabled) && Boolean($('ppCalcResult').querySelector('.pp-calc__waiting'));
     const sudden = $('ppCalcMods').querySelector('[data-mod="SD"]');
-    sudden?.click();
-    out.inert = Boolean(sudden?.hasAttribute('data-inert')) && !sudden.classList.contains('mod-chip--required')
-      && Boolean(sudden.title) && !$('ppCalcMods').querySelector('[data-mod="NF"]').hasAttribute('data-inert');
+    const noFail = $('ppCalcMods').querySelector('[data-mod="NF"]');
+    out.inert = !sudden && Boolean(noFail) && !noFail.hasAttribute('data-inert');
     $('ppCalcQuery').value = 'a';
     $('ppCalcQuery').dispatchEvent(new Event('input'));
     if (!(await until(() => $('ppCalcResults').querySelector('[data-found]')))) {
@@ -2262,7 +2285,7 @@ check('it is laid out before a beatmap is chosen, waiting for one', ppCalc.laidO
 check('the rulesets are their icons', ppCalc.modeIcons, true);
 check('a beatmap found shows its ruleset and who mapped it', ppCalc.none ? SKIP : ppCalc.rowShows, true);
 check('only the rulesets a beatmap can be played in are offered', ppCalc.none ? SKIP : ppCalc.modesFit, true);
-check('a mod that changes no pp is shown and cannot be chosen', ppCalc.inert, true);
+check('a mod that changes no pp is not offered', ppCalc.inert, true);
 check('the search loads more as it is scrolled', ppCalc.none ? SKIP : ppCalc.more, true);
 check('an accuracy typed in becomes 100s', ppCalc.none || ppCalc.accuracy === undefined ? SKIP : ppCalc.accuracy, true);
 check('osu! without Classic has slider ends to miss', ppCalc.none || ppCalc.lazer === undefined ? SKIP : ppCalc.lazer, true);
@@ -2385,12 +2408,12 @@ check(
   'grid',
 );
 check(
-  'at Profile, with Edit profile in view',
+  'Profile shows its manager and Edit profile section',
   await evaluate(`(() => {
     const active = document.querySelector('#settingsNav .settings-nav__item--active')?.dataset.settingsPage;
-    const m = document.getElementById('settingsPages').getBoundingClientRect();
-    const s = document.getElementById('profileEdit').getBoundingClientRect();
-    return active === 'profile' && s.top >= m.top - 1 && s.top < m.top + m.height / 2;
+    const page = document.querySelector('#settingsPages [data-page="profile"]');
+    return active === 'profile' && Boolean(page?.querySelector('#settingsProfileManager')) &&
+      Boolean(page?.querySelector('#profileEdit'));
   })()`),
   true,
 );
@@ -2421,9 +2444,11 @@ check('the file picker stays out of the layout', await shown('identityFile'), 'n
 check(
   'its parts come in order: Edit profile, Import from osu!, Every profile',
   await evaluate(`(() => {
-    const tops = ['profileEdit', 'importSection', 'sharedSection']
-      .map((id) => document.getElementById(id).getBoundingClientRect().top);
-    return tops.every((top, i) => i === 0 || top > tops[i - 1]);
+    const [edit, imported, shared] = ['profileEdit', 'importSection', 'sharedSection']
+      .map((id) => document.getElementById(id));
+    return Boolean(edit && imported && shared) &&
+      Boolean(edit.compareDocumentPosition(imported) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+      Boolean(imported.compareDocumentPosition(shared) & Node.DOCUMENT_POSITION_FOLLOWING);
   })()`),
   true,
 );
@@ -2535,7 +2560,7 @@ check(
   true,
 );
 check(
-  'the five decorative choices are ticked; the five that write plays, lists or medals are not',
+  'the six decorative choices are ticked; the six that write plays, lists or medals are not',
   await evaluate(`JSON.stringify(Object.fromEntries(
     [...document.querySelectorAll('#importSection [data-import]')].map((b) => [b.dataset.import, b.checked])))`),
   // Favorites, best performances, pinned scores, first places and medals all start off: the first
@@ -2547,7 +2572,9 @@ check(
     country: true,
     aboutMe: true,
     profileHue: true,
+    profileLinks: true,
     favorites: false,
+    mappedBeatmaps: false,
     bestPerformances: false,
     pinnedScores: false,
     firstPlaces: false,
@@ -2596,18 +2623,18 @@ check(
 
 console.log('\nsettings dialog');
 check('settings dialog is hidden on load', await shown('settingsModal'), 'none');
-await openSettingsAt('calculator');
+await openSettingsAt('scores');
 check('settings dialog opens', await shown('settingsModal'), 'grid');
 check('it is called Settings', await evaluate("document.getElementById('settingsTitle').textContent"), 'Settings');
 check(
   'its sidebar has a page per topic',
   await evaluate("JSON.stringify([...document.querySelectorAll('#settingsNav [data-settings-page]')].map((b) => b.dataset.settingsPage))"),
-  JSON.stringify(['profile', 'scores', 'appearance', 'tracking', 'calculator', 'removed', 'declined', 'share', 'system']),
+  JSON.stringify(['profile', 'scores', 'appearance', 'tracking', 'share']),
 );
 check(
   'only the chosen page shows',
   await evaluate("JSON.stringify([...document.querySelectorAll('#settingsPages .settings-page')].filter((p) => !p.hidden).map((p) => p.dataset.page))"),
-  JSON.stringify(['calculator']),
+  JSON.stringify(['scores']),
 );
 check('there is no Save or Cancel: a change applies as it is made', await evaluate("!document.getElementById('settingsSave') && !document.getElementById('settingsCancel')"), true);
 check('options menu closed behind it', await shown('optionsMenu'), 'none');
@@ -2705,7 +2732,7 @@ check(
   await evaluate(`(() => {
     const hint = document.getElementById('set-countUnsubmittedAttempts')
       .closest('.setting').querySelector('.setting__hint').textContent;
-    return hint.includes('so far.') || hint.includes('None have been recorded yet.');
+    return hint.includes('Quits, fails and retries') && hint.includes('osu!lazer');
   })()`),
   true,
 );
@@ -2759,13 +2786,13 @@ check(
 await closeSettingsDialog();
 check('the close button closes the settings dialog', await shown('settingsModal'), 'none');
 
-await openSettingsAt('system');
+await openSettingsAt('share');
 await evaluate(
   "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))",
 );
 check('Escape closes the settings dialog', await shown('settingsModal'), 'none');
 
-await openSettingsAt('system');
+await openSettingsAt('share');
 await evaluate(`(() => {
   const el = document.getElementById('settingsModal');
   el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -2778,7 +2805,7 @@ check('backdrop click closes the settings dialog', await shown('settingsModal'),
  * never delete -- this runs against a real profile, and the second press would be real.
  */
 if (await evaluate('Number(document.getElementById("removedCount")?.textContent || 0) > 0 || true')) {
-  await openSettingsAt('removed');
+  await openSettingsAt('tracking');
   await sleep(700);
   const removed = JSON.parse(await evaluate(`(() => {
     const rows = [...document.querySelectorAll('#removedList .removed-row')];
@@ -2816,7 +2843,7 @@ if (await evaluate('Number(document.getElementById("removedCount")?.textContent 
  */
 console.log('\nplays not tracked');
 {
-  await openSettingsAt('declined');
+  await openSettingsAt('tracking');
   await sleep(900);
   const declined = JSON.parse(await evaluate(`(async () => {
     const state = await (await fetch('/api/state')).json();
@@ -2892,46 +2919,59 @@ console.log('\nplays not tracked');
 
 console.log('\nprofiles dialog');
 check('profiles dialog is hidden on load', await shown('profilesModal'), 'none');
+const profileBehavior = await evaluate("(async () => (await (await fetch('/api/state')).json()).app.config.profileBehavior)()");
 await evaluate("document.getElementById('optionsBtn').click()");
 await evaluate("document.getElementById('optProfiles').click()");
-check('profiles dialog opens', await shown('profilesModal'), 'grid');
+const profilesInSettings = profileBehavior === 'settings';
+check(
+  profilesInSettings ? 'Profiles opens Settings -> Profile' : 'profiles dialog opens',
+  profilesInSettings ? await shown('settingsModal') : await shown('profilesModal'),
+  'grid',
+);
+const profileListSelector = profilesInSettings ? '#settingsProfileList' : '#profileList';
 check(
   'the active profile is listed and marked',
-  await evaluate("document.querySelectorAll('.profile-row--active').length"),
+  await evaluate(`document.querySelectorAll(${JSON.stringify(profileListSelector + ' .profile-row--active')}).length`),
   1,
 );
 // The only profile must not be deletable: the app needs somewhere to write the next score.
 check(
   'Delete is disabled when there is only one profile',
   await evaluate(`(() => {
-    const rows = document.querySelectorAll('.profile-row');
+    const rows = document.querySelectorAll(${JSON.stringify(profileListSelector + ' .profile-row')});
     if (rows.length !== 1) return 'skipped';
-    return document.querySelector('.profile-row [data-act="delete"]').disabled;
+    return document.querySelector(${JSON.stringify(profileListSelector + ' .profile-row [data-act="delete"]')}).disabled;
   })()`),
   true,
 );
 check(
   'the active profile offers no "Switch to"',
   await evaluate(
-    "document.querySelector('.profile-row--active [data-act=\"switch\"]') === null",
+    `document.querySelector(${JSON.stringify(profileListSelector + ' .profile-row--active [data-act="switch"]')}) === null`,
   ),
   true,
 );
-await evaluate("document.getElementById('profilesClose').click()");
-check('Close closes the profiles dialog', await shown('profilesModal'), 'none');
-
-await evaluate("document.getElementById('optionsBtn').click()");
-await evaluate("document.getElementById('optProfiles').click()");
-await evaluate("document.getElementById('profilesEdit').click()");
-check('Edit profile goes to Settings -> Profile', await evaluate("!document.getElementById('settingsModal').hidden && document.getElementById('profilesModal').hidden && document.querySelector('#settingsNav .settings-nav__item--active').dataset.settingsPage"), 'profile');
-await closeSettingsDialog();
-
-await evaluate("document.getElementById('optionsBtn').click()");
-await evaluate("document.getElementById('optProfiles').click()");
-await evaluate(
-  "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))",
-);
-check('Escape closes the profiles dialog', await shown('profilesModal'), 'none');
+if (profilesInSettings) {
+  check(
+    'Edit profile is available on the Profile page',
+    await evaluate("document.querySelector('#settingsNav .settings-nav__item--active')?.dataset.settingsPage === 'profile' && !!document.getElementById('profileEdit')"),
+    true,
+  );
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+  check('Escape closes profile management', await shown('settingsModal'), 'none');
+} else {
+  await evaluate("document.getElementById('profilesClose').click()");
+  check('Close closes the profiles dialog', await shown('profilesModal'), 'none');
+  await evaluate("document.getElementById('optionsBtn').click()");
+  await evaluate("document.getElementById('optProfiles').click()");
+  await evaluate("document.getElementById('profilesEdit').click()");
+  check('Edit profile goes to Settings -> Profile', await evaluate("!document.getElementById('settingsModal').hidden && document.getElementById('profilesModal').hidden && document.querySelector('#settingsNav .settings-nav__item--active').dataset.settingsPage"), 'profile');
+  await closeSettingsDialog();
+  await evaluate("document.getElementById('optionsBtn').click()");
+  await evaluate("document.getElementById('optProfiles').click()");
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+  check('Escape closes the profiles dialog', await shown('profilesModal'), 'none');
+}
 
 /*
  * A profile counting things osu! does not must say so where the total is, not only on the
@@ -3731,19 +3771,21 @@ const literal = (colour) => evaluate(`(() => {
 
 const bg = (sel) =>
   evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(sel)})).backgroundColor`);
+const profileHue = await evaluate("document.documentElement.style.getPropertyValue('--base-hue-override') || '333'");
+const token = (saturation, lightness) => literal(`hsl(${profileHue}, ${saturation}%, ${lightness}%)`);
 
 console.log('\nosu-web colour tokens resolve');
-check('page background is b6', await bg('body'), await literal('hsl(333, 10%, 10%)'));
+check('page background is b6', await bg('body'), await token(10, 10));
 // The name's row is b3, as osu-web's `.profile-info` is (`profile-info.less`). The bar above it
 // is the d family, as `header-v4__row--bar` is.
-check('header is b3', await bg('.profile-info'), await literal('hsl(333, 10%, 25%)'));
-check('the bar above the cover is d4', await bg('.header-v4__row--bar'), await literal('hsl(333, 20%, 20%)'));
-check('section panel is b4', await bg('.page-extra'), await literal('hsl(333, 10%, 20%)'));
-check('stats box is b4', await bg('.profile-stats'), await literal('hsl(333, 10%, 20%)'));
+check('header is b3', await bg('.profile-info'), await token(10, 25));
+check('the bar above the cover is d4', await bg('.header-v4__row--bar'), await token(20, 20));
+check('section panel is b4', await bg('.page-extra'), await token(10, 20));
+check('stats box is b4', await bg('.profile-stats'), await token(10, 20));
 // The graph and stats band is osu-page's b5, one step darker than the header either side of it
 // in the same band, so it reads as its own region with the b4 stats card lighter on top.
-check('stats band is b5', await bg('.profile-detail'), await literal('hsl(333, 10%, 15%)'));
-check('level bar is b3', await bg('.profile-detail-bar'), await literal('hsl(333, 10%, 25%)'));
+check('stats band is b5', await bg('.profile-detail'), await token(10, 15));
+check('level bar is b3', await bg('.profile-detail-bar'), await token(10, 25));
 
 /*
  * The Scores view (roadmap 5.86): the header's second tab, in place of the profile under the same
@@ -3914,9 +3956,9 @@ check(
   true,
 );
 check(
-  'five grade counts',
+  'eight grade counts',
   await evaluate("document.querySelectorAll('#gradeCounts > .profile-rank-count__item').length"),
-  5,
+  8,
 );
 check(
   'stats box filled in',
@@ -3956,14 +3998,14 @@ check(
   'section-beatmaps,section-historical,section-me,section-medals,section-recent,section-recent_plays,section-top_ranks',
 );
 check(
-  'Recent Plays is a section of its own, and the feed is called Milestones',
+  'Recent Plays is a section of its own, and the feed is called Recent',
   await evaluate(`(() => [
     document.querySelector('#section-recent_plays > h2.title')?.firstChild.textContent.trim(),
     !!document.querySelector('#section-recent_plays #recentPlays'),
     !document.querySelector('#section-historical #recentPlays'),
     document.querySelector('#section-recent > h2.title')?.textContent.trim(),
   ].join('|'))()`),
-  'Recent Plays|true|true|Milestones',
+  'Recent Plays|true|true|Recent',
 );
 // McOsu's own mods are one MC badge, whose tooltip says which (roadmap 5.58).
 {

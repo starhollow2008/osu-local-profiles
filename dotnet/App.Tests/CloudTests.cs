@@ -13,19 +13,10 @@ namespace OsuLocalProfiles.Tests;
 /// </summary>
 public sealed class CloudTests : IDisposable
 {
-    private readonly string dir = Directory.CreateTempSubdirectory("olp-cs-cloud-").FullName;
+    private readonly TempDirectory temp = new("olp-cs-cloud-", ignoreIoErrors: true);
+    private string dir => temp.Root;
 
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-        catch (IOException)
-        {
-            /* left for the system */
-        }
-    }
+    public void Dispose() => temp.Dispose();
 
     /// <summary>Answers each request from <c>answer</c> and keeps what was asked, bodies read.</summary>
     private sealed class FakeHandler(Func<HttpRequestMessage, string, (HttpStatusCode Status, object? Body, string? Location)> answer) : HttpMessageHandler

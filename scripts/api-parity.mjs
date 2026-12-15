@@ -25,12 +25,12 @@ import { spawn, spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { entryData, extractZip, readZipEntries } from './zip.mjs';
+import { freePort } from './free-port.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -74,17 +74,6 @@ const publishedApp = valueOf('--app');
 const referenceApp = valueOf('--reference');
 const source = path.resolve(args.find((a, i) => !a.startsWith('--') && !['--app', '--reference'].includes(args[i - 1])) ?? path.join(repo, 'data'));
 const exe = process.platform === 'win32' ? '.exe' : '';
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once('error', reject);
-    server.listen(0, () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
-}
 
 /** Every link made, removed on its own before the work folder is, so a delete never follows one. */
 const links = [];

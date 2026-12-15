@@ -132,56 +132,22 @@ internal static partial class Neki
     public static HashSet<string> ScoreReplayHashes(byte[] buf)
     {
         var output = new HashSet<string>(StringComparer.Ordinal);
-        var o = 0;
-        bool Take(int n)
-        {
-            if (n < 0 || o + n > buf.Length) return false;
-            o += n;
-            return true;
-        }
-        int? Int()
-        {
-            if (o + 4 > buf.Length) return null;
-            var v = BitConverter.ToInt32(buf, o);
-            o += 4;
-            return v;
-        }
-        // osu!'s strings: 0x0b, a ULEB128 length, then UTF-8. 0x00 is no string.
-        bool String(out string? s)
-        {
-            s = null;
-            if (o >= buf.Length) return false;
-            if (buf[o++] != 0x0b) return true;
-            int len = 0, shift = 0;
-            while (true)
-            {
-                if (o >= buf.Length || shift > 28) return false;
-                var octet = buf[o++];
-                len |= (octet & 0x7f) << shift;
-                shift += 7;
-                if ((octet & 0x80) == 0) break;
-            }
-            if (len < 0 || o + len > buf.Length) return false;
-            s = System.Text.Encoding.UTF8.GetString(buf, o, len);
-            o += len;
-            return true;
-        }
-
-        if (Int() is null || Int() is not { } beatmaps) return output;
+        var reader = new OsuBinaryReader(buf);
+        if (!reader.Int32(out _) || !reader.Int32(out var beatmaps)) return output;
         for (var m = 0; m < beatmaps; m++)
         {
-            if (!String(out _) || Int() is not { } scores) return output;
+            if (!reader.String(out _) || !reader.Int32(out var scores)) return output;
             for (var s = 0; s < scores; s++)
             {
-                if (!Take(1) || Int() is not { } version) return output;
-                if (!String(out _) || !String(out _) || !String(out var replay)) return output;
+                if (!reader.Skip(1) || !reader.Int32(out var version)) return output;
+                if (!reader.String(out _) || !reader.String(out _) || !reader.String(out var replay)) return output;
                 // Six counters, the total, the combo and whether it was perfect.
-                if (!Take(2 * 6 + 4 + 2 + 1) || Int() is not { } mods) return output;
+                if (!reader.Skip(2 * 6 + 4 + 2 + 1) || !reader.Int32(out var mods)) return output;
                 // The life bar, the date, a -1, and the online id.
-                if (!String(out _) || !Take(8 + 4 + 8)) return output;
+                if (!reader.String(out _) || !reader.Skip(8 + 4 + 8)) return output;
                 // Target Practice's extra accuracy.
-                if ((mods & (1 << 23)) != 0 && !Take(8)) return output;
-                if (version >= Osr.LazerExtMinVersion && (Int() is not { } block || !Take(block))) return output;
+                if ((mods & (1 << 23)) != 0 && !reader.Skip(8)) return output;
+                if (version >= Osr.LazerExtMinVersion && (!reader.Int32(out var block) || !reader.Skip(block))) return output;
                 if (replay is { Length: > 0 }) output.Add(Js.ToLower(replay));
             }
         }

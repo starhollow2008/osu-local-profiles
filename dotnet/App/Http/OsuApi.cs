@@ -4,22 +4,16 @@ using OsuLocalProfiles.Clients;
 
 namespace OsuLocalProfiles.Http;
 
-/// <summary>
-/// The endpoints that ask osu!'s website, each only because a button was pressed: src/http/server.ts.
-/// </summary>
+/// <summary>The app's external osu! lookups and local favorite data operations: src/http/server.ts.</summary>
 internal static partial class Server
 {
-    /// <summary>How many favourites still missing osu!'s details any favourite action retries.</summary>
-    private const int FavoriteRetries = 3;
-
     /// <summary>The Favorite Beatmaps list requests are about: shared by every profile, or the current one's.</summary>
     private static FavoriteScope FavoritesOf(ServerOptions opts, long profileId) =>
         new(profileId, opts.Config["sharedFavorites"] is { ValueKind: JsonValueKind.True });
 
     /// <summary>
-    /// Favorite Beatmaps: add or remove a set. The favourite is saved first and regardless; adding
-    /// asks osu! for the set's details, and any action retries a few still missing theirs, so an
-    /// offline favourite fills in the next time one is pressed with a connection.
+    /// Favorite Beatmaps: add or remove a set. IDs are always saved locally; missing metadata is
+    /// queued for background enrichment and never fetched as part of this local write.
     /// </summary>
     private static Task PostFavorites(HttpContext context, ServerOptions opts, long profileId) => WithBody(context, async body =>
     {
@@ -39,6 +33,45 @@ internal static partial class Server
             await Json(context, new { ok = true, removed, favorites = Favorites.Ids(db, cleared) });
             return;
         }
+        // A userscript or another local library can transfer a bounded batch. This endpoint is
+        // deliberately local-only: metadata enrichment is durable background work, never part of import.
+        if (action == "import")
+        {
+            if (Js.Get(body, "beatmapsetIds") is not { ValueKind: JsonValueKind.Array } ids || ids.GetArrayLength() is < 1 or > 1000)
+            {
+                await Json(context, new { error = "import needs between 1 and 1000 beatmapset ids" }, 400);
+                return;
+            }
+            var importedIds = new List<double>(ids.GetArrayLength());
+            foreach (var item in ids.EnumerateArray())
+            {
+                var importId = Js.ToNumber(item);
+                if (!IsInteger(importId) || importId <= 0)
+                {
+                    await Json(context, new { error = "every beatmapset id must be a positive integer" }, 400);
+                    return;
+                }
+                importedIds.Add(importId);
+            }
+
+            var importProfileId = profileId;
+            if (Js.Get(body, "profileId") is { ValueKind: not JsonValueKind.Null } askedProfile)
+            {
+                var requestedProfileId = Js.ToNumber(askedProfile);
+                if (!IsInteger(requestedProfileId) || requestedProfileId <= 0 || requestedProfileId > long.MaxValue || Profiles.Get(db, (long)requestedProfileId) is null)
+                {
+                    await Json(context, new { error = "the requested profile does not exist" }, 400);
+                    return;
+                }
+                importProfileId = (long)requestedProfileId;
+            }
+            var importScope = FavoritesOf(opts, importProfileId);
+            var added = Favorites.AddMany(db, importScope, importedIds);
+            opts.Events.Broadcast("favorites", new { action, added });
+            var queue = Favorites.MetadataQueueCounts(db);
+            await Json(context, new { ok = true, added, favorites = Favorites.Ids(db, importScope), metadataPending = queue.Pending, metadataFailed = queue.Failed });
+            return;
+        }
         var id = Num(body, "beatmapsetId");
         if (!IsInteger(id) || id <= 0)
         {
@@ -53,30 +86,15 @@ internal static partial class Server
 
         var scope = FavoritesOf(opts, profileId);
         if (action == "remove") Favorites.Remove(db, scope, id);
-        else Favorites.Add(db, scope, id);
-
-        string? detailsError = null;
-        var wanted = action == "add" && Favorites.DetailsFor(db, id) is null ? new List<double> { id } : [];
-        foreach (var missing in Favorites.MissingDetails(db, scope, FavoriteRetries))
+        else
         {
-            if (!wanted.Contains(missing)) wanted.Add(missing);
-        }
-        foreach (var setId in wanted)
-        {
-            try
-            {
-                Favorites.SaveDetails(db, await opts.Osu.FetchBeatmapset(setId));
-            }
-            catch (Exception e) when (e is not OutOfMemoryException)
-            {
-                if (setId == id) detailsError = e.Message;
-                // Offline is offline for every set, and so is osu! asking to slow down.
-                if (e is SlowDown || e.Message == "could not reach osu.ppy.sh") break;
-            }
+            Favorites.Add(db, scope, id);
+            Favorites.EnqueueMissingDetails(db, scope);
         }
 
         opts.Events.Broadcast("favorites", new { action, beatmapsetId = id });
-        await Json(context, new { ok = true, favorites = Favorites.Ids(db, scope), detailsError });
+        var counts = Favorites.MetadataQueueCounts(db);
+        await Json(context, new { ok = true, favorites = Favorites.Ids(db, scope), metadataPending = counts.Pending, metadataFailed = counts.Failed });
     });
 
     /* ---------------------------------------------------------------- identity */
@@ -475,18 +493,9 @@ internal static partial class Server
     /// <summary>A score's link, checked: whose it is and whether it is here already, before anything is written.</summary>
     private static Task ScoreLinkCheck(HttpContext context, ServerOptions opts, Tracker.PlayTracker tracker, long profileId) => WithBody(context, async body =>
     {
-        LinkPreview preview;
-        try
-        {
-            preview = await ScoreEntry.CheckLink(EntryFor(opts, tracker, profileId), Str(body, "link"));
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            await Json(context, new { error = e.Message }, 400);
-            return;
-        }
+        var preview = await ScoreEntry.CheckLink(EntryFor(opts, tracker, profileId), Str(body, "link"));
         await Json(context, preview);
-    });
+    }, errorStatus: 400);
 
     /// <summary>
     /// A score imported from its link. The replay osu! wrote for it, if this computer still has it,
@@ -494,107 +503,63 @@ internal static partial class Server
     /// </summary>
     private static Task ScoreLink(HttpContext context, ServerOptions opts, Tracker.PlayTracker tracker, long profileId) => WithBody(context, async body =>
     {
-        try
+        var outcome = await ScoreEntry.ImportLink(EntryFor(opts, tracker, profileId), Str(body, "link"));
+        if (outcome?.Score is not { } score)
         {
-            var outcome = await ScoreEntry.ImportLink(EntryFor(opts, tracker, profileId), Str(body, "link"));
-            if (outcome?.Score is not { } score)
-            {
-                await Json(context, EntryAnswer(outcome));
-                return;
-            }
-            var attached = await tracker.AttachLocalReplays(profileId, [score.Id]);
-            if (attached == 0)
-            {
-                await Json(context, new { status = "added", score, replay = false });
-                return;
-            }
-            var pp = opts.Db.FirstRow("SELECT pp FROM scores WHERE id = ?", score.Id)?["pp"];
-            opts.Events.Broadcast("scores", new { action = "import" });
-            await Json(context, new { status = "added", score = score with { Pp = pp is null ? null : Convert.ToDouble(pp) }, replay = true });
+            await Json(context, EntryAnswer(outcome));
+            return;
         }
-        catch (Exception e) when (e is not OutOfMemoryException)
+        var attached = await tracker.AttachLocalReplays(profileId, [score.Id]);
+        if (attached == 0)
         {
-            await Json(context, new { error = e.Message }, 400);
+            await Json(context, new { status = "added", score, replay = false });
+            return;
         }
-    });
+        var pp = opts.Db.FirstRow("SELECT pp FROM scores WHERE id = ?", score.Id)?["pp"];
+        opts.Events.Broadcast("scores", new { action = "import" });
+        await Json(context, new { status = "added", score = score with { Pp = pp is null ? null : Convert.ToDouble(pp) }, replay = true });
+    }, errorStatus: 400);
 
     private static Task BeatmapFind(HttpContext context, ServerOptions opts, Tracker.PlayTracker tracker, long profileId) => WithBody(context, async body =>
     {
-        EntryBeatmap found;
-        try
-        {
-            found = await ScoreEntry.Find(EntryFor(opts, tracker, profileId), Js.IsString(Js.Get(body, "md5"), out var md5) ? md5 : null, Str(body, "link"));
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            await Json(context, new { error = e.Message }, 400);
-            return;
-        }
+        var found = await ScoreEntry.Find(EntryFor(opts, tracker, profileId), Js.IsString(Js.Get(body, "md5"), out var md5) ? md5 : null, Str(body, "link"));
         await Json(context, found);
-    });
+    }, errorStatus: 400);
 
     /// <summary>A score typed in by hand, written under whoever this profile is, as it knows itself.</summary>
     private static Task ManualScore(HttpContext context, ServerOptions opts, Tracker.PlayTracker tracker, long profileId) => WithBody(context, async body =>
     {
-        try
-        {
-            var player = tracker.PlayerIdentity.DisplayName is { Length: > 0 } shown ? shown : Profiles.Get(opts.Db, profileId)?.Name ?? "";
-            await Json(context, EntryAnswer(await ScoreEntry.Enter(EntryFor(opts, tracker, profileId), body, player)));
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            await Json(context, new { error = e.Message }, 400);
-        }
-    });
+        var player = tracker.PlayerIdentity.DisplayName is { Length: > 0 } shown ? shown : Profiles.Get(opts.Db, profileId)?.Name ?? "";
+        await Json(context, EntryAnswer(await ScoreEntry.Enter(EntryFor(opts, tracker, profileId), body, player)));
+    }, errorStatus: 400);
 
     /// <summary>Options -> pp calculator: one play priced, nothing stored.</summary>
     private static Task PpCalculate(HttpContext context, ServerOptions opts, Tracker.PlayTracker tracker, long profileId) => WithBody(context, async body =>
     {
-        try
-        {
-            var play = await PpCalculation.Calculate(EntryFor(opts, tracker, profileId), body);
-            // What it would do to the profile's total in its ruleset (#58), counted as a stored score is.
-            var md5 = Str(body, "md5");
-            var mode = Js.ToNumber(Js.Get(body, "mode"));
-            var rules = Calc.Eligibility.Of(Settings.SettingsStore.Get(opts.Db, profileId), opts.StatusKnown);
-            var hypothetical = new Calc.PpChange.Play(md5, play.Pp, tracker.Beatmaps.Resolve(md5).Status ?? (object)Calc.Status.Unresolved, play.Ranked);
-            var profile = new PlayPpChange(
-                Calc.PpChange.Total(opts.Db, profileId, mode, rules),
-                Calc.PpChange.Total(opts.Db, profileId, mode, rules, with: hypothetical),
-                Calc.PpChange.Counts(opts.Db, rules, hypothetical));
-            await Json(context, play with { Profile = profile });
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            await Json(context, new { error = e.Message }, 400);
-        }
-    });
+        var play = await PpCalculation.Calculate(EntryFor(opts, tracker, profileId), body);
+        // What it would do to the profile's total in its ruleset (#58), counted as a stored score is.
+        var md5 = Str(body, "md5");
+        var mode = Js.ToNumber(Js.Get(body, "mode"));
+        var rules = Calc.Eligibility.Of(Settings.SettingsStore.Get(opts.Db, profileId), opts.StatusKnown);
+        var hypothetical = new Calc.PpChange.Play(md5, play.Pp, tracker.Beatmaps.Resolve(md5).Status ?? (object)Calc.Status.Unresolved, play.Ranked);
+        var profile = new PlayPpChange(
+            Calc.PpChange.Total(opts.Db, profileId, mode, rules),
+            Calc.PpChange.Total(opts.Db, profileId, mode, rules, with: hypothetical),
+            Calc.PpChange.Counts(opts.Db, rules, hypothetical));
+        await Json(context, play with { Profile = profile });
+    }, errorStatus: 400);
 
     /// <summary>The pp calculator's beatmap, as song select describes it for the ruleset and mods.</summary>
     private static Task PpCalculatorDescribe(HttpContext context, ServerOptions opts, Tracker.PlayTracker tracker, long profileId) => WithBody(context, async body =>
     {
-        try
-        {
-            await Json(context, new { beatmap = await PpCalculation.Describe(EntryFor(opts, tracker, profileId), body) });
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            await Json(context, new { error = e.Message }, 400);
-        }
-    });
+        await Json(context, new { beatmap = await PpCalculation.Describe(EntryFor(opts, tracker, profileId), body) });
+    }, errorStatus: 400);
 
     /// <summary>Star ratings for a list of beatmaps to pick from, without mods.</summary>
     private static Task BeatmapStars(HttpContext context, ServerOptions opts, Tracker.PlayTracker tracker, long profileId) => WithBody(context, async body =>
     {
-        try
-        {
-            await Json(context, new { stars = await PpCalculation.Stars(EntryFor(opts, tracker, profileId), body) });
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            await Json(context, new { error = e.Message }, 400);
-        }
-    });
+        await Json(context, new { stars = await PpCalculation.Stars(EntryFor(opts, tracker, profileId), body) });
+    }, errorStatus: 400);
 
     /// <summary>A .osu file for the pp calculator, as a raw upload.</summary>
     private static async Task PpCalculatorBeatmap(HttpContext context, ServerOptions opts, Tracker.PlayTracker tracker, long profileId)

@@ -16,7 +16,8 @@ public class InstanceTests
     /// <summary>The app's server on a free port, with <paramref name="onQuit"/> as its Quit and <paramref name="onRestart"/> as its Restart.</summary>
     private static async Task WithServer(Action? onQuit, Func<int, Task> body, Action? onRestart = null)
     {
-        var install = Directory.CreateTempSubdirectory("olp-cs-instance-").FullName;
+        using var temp = new TempDirectory("olp-cs-instance-");
+        var install = temp.Root;
         File.WriteAllText(Path.Combine(install, "package.json"), """{"version":"9.9.9"}""");
         Directory.CreateDirectory(Path.Combine(install, "web"));
         using var data = new TempDb();
@@ -31,7 +32,6 @@ public class InstanceTests
         finally
         {
             await app.DisposeAsync();
-            Directory.Delete(install, recursive: true);
         }
     }
 

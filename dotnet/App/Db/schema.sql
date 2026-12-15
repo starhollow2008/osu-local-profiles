@@ -255,6 +255,19 @@ CREATE TABLE IF NOT EXISTS beatmapset_details (
   fetched_at    INTEGER NOT NULL
 );
 
+-- Missing favorite metadata is durable work, separate from the local import transaction.
+CREATE TABLE IF NOT EXISTS favorite_metadata_queue (
+  beatmapset_id INTEGER PRIMARY KEY,
+  attempts      INTEGER NOT NULL DEFAULT 0,
+  next_attempt  INTEGER NOT NULL,
+  state         TEXT    NOT NULL DEFAULT 'pending',
+  last_error    TEXT,
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS favorite_metadata_queue_ready
+  ON favorite_metadata_queue (state, next_attempt, created_at);
+
 -- The beatmapsets the linked osu! account mapped (#64), as its osu! profile lists them under
 -- Beatmaps: ranked, loved, guest, pending, graveyard and nominated, each in osu!'s own order.
 -- Asked for on an import from the account, then at most once a day; replaced whole each time,

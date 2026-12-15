@@ -2148,13 +2148,21 @@ html.sticky-section-tabs {
 .title__count {
   color: hsl(var(--hsl-f1));
   background-color: hsl(var(--hsl-b6));
-  margin-left: 10px;
+  margin-left: 0;
   padding: 2px 10px;
   border-radius: 10000px;
   font-size: 0.8em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .title--sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-size: var(--fs-title-small);
   border-bottom: none;
   margin: 0 0 6px;
@@ -2171,11 +2179,12 @@ html.sticky-section-tabs {
   content: "";
   position: absolute;
   left: -10px;
-  top: 1.05em;
+  top: 50%;
   height: 0.65em;
   width: 3px;
   border-radius: 10000px;
   background-color: hsl(var(--hsl-h1));
+  transform: translateY(-50%);
 }
 
 /* ======================================================================== */

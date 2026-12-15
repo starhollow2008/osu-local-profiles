@@ -139,7 +139,7 @@ internal static class DevCommands
                 // One table out of a data.ppy.sh archive by range (docs/rank-self-update.md): what it cost,
                 // where it starts, and the table written to the file named, to compare with a full extraction.
                 // `<url> <entry> [out.sql|-] [hint]`; OLP_TRACE=1 prints each probe.
-                using var http = new HttpClient();
+                using var http = Clients.OutboundRequestHandler.CreateClient();
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("osu-local-profiles");
                 double? hint = args.Length == 5 ? double.Parse(args[4], System.Globalization.CultureInfo.InvariantCulture) : null;
                 var trace = Environment.GetEnvironmentVariable("OLP_TRACE") is null ? null : (Action<string>)Console.Error.WriteLine;

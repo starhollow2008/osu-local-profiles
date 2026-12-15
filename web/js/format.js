@@ -63,6 +63,11 @@ export function escapeHtml(s) {
   );
 }
 
+/** A local time in the format a `datetime-local` input takes, without a zone suffix. */
+export function localDateTimeInput(ms) {
+  return new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
 const UNITS = [
   ['year', 31_536_000_000],
   ['month', 2_592_000_000],
