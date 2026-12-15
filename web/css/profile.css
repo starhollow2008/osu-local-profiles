@@ -7427,6 +7427,17 @@ body:has(#audioPlayer[data-audio-visible="1"]) .toasts {
   height: 1.2em;
 }
 
+/* osu-web's autoplay control reserves a 20px Font Awesome glyph advance. */
+.audio-player__autoplay-button {
+  width: 20px;
+  height: 16px;
+}
+
+.audio-player__autoplay-button .icon {
+  width: 16px;
+  height: 16px;
+}
+
 .audio-player__button:hover,
 .audio-player__volume-button:hover,
 .audio-player__autoplay-button:hover {
