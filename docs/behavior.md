@@ -42,3 +42,15 @@
 - When no local title is known, the card uses `Beatmapset #<id>` rather than presenting a fabricated title.
 - The card tooltip explains that full details are pending the metadata queue's next successful osu! request.
 - After enrichment, the worker broadcasts `favorite-metadata`; the profile page refreshes at most once every five seconds while work remains and once when the queue becomes idle.
+
+## Profile switching controls
+
+- Each inactive profile name is a native button with an accessible switch-to label; Enter and Space use the browser's native button activation.
+- The active profile is identified with `aria-current` and is not offered as a switch action.
+- Reordering and deleting remain separate buttons, so profile switching does not wrap or hide those controls inside another interactive element.
+
+## Metadata worker shutdown
+
+- Host shutdown cancels the metadata worker through `ApplicationStopping`.
+- The app awaits the worker after `StopAsync` and before disposing the host or shared database. An in-flight osu! request may finish, but it cannot write to a disposed database.
+- A claimed job left incomplete by shutdown is reset to pending on the next database open.

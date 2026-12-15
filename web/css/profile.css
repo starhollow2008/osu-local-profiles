@@ -4631,9 +4631,16 @@ html.sticky-section-tabs {
   flex: 1;
   min-width: 0;
   font-size: var(--fs-title-small);
+  text-align: left;
+}
+
+.profile-row__name:focus-visible {
+  outline: 2px solid hsl(var(--hsl-h1));
+  outline-offset: 2px;
 }
 
 .profile-row__meta {
+  display: block;
   color: hsl(var(--hsl-f1));
   font-size: var(--fs-normal);
 }

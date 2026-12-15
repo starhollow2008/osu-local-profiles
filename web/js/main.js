@@ -5374,14 +5374,13 @@ function renderProfiles() {
       // The only profile cannot be deleted: the app must always have somewhere to write.
       const canDelete = profiles.length > 1;
       const deleteLabel = canDelete ? t('profiles.delete') : t('profiles.onlyProfile');
-      return `<div class="profile-row${p.active ? ' profile-row--active' : ''}" data-profile-row="${p.id}"${p.active ? ' aria-current="true"' : ` aria-label="${escapeHtml(t('profiles.switchTo'))}: ${escapeHtml(p.name)}" tabindex="0"`}>
+      return `<div class="profile-row${p.active ? ' profile-row--active' : ''}" data-profile-row="${p.id}"${p.active ? ' aria-current="true"' : ''}>
         ${profileMoveButtons(p, index)}
-        <div class="profile-row__name">
-          ${escapeHtml(p.name)}
-          <div class="profile-row__meta">${plays} &middot; ${escapeHtml(
+        ${p.active ? `<div class="profile-row__name">${escapeHtml(p.name)}<span class="profile-row__meta">${plays} &middot; ${escapeHtml(
             t('profiles.since', { date: since }),
-          )}</div>
-        </div>
+          )}</span></div>` : `<button type="button" class="profile-row__name" data-act="switch" data-id="${p.id}" aria-label="${escapeHtml(t('profiles.switchTo'))}: ${escapeHtml(p.name)}">${escapeHtml(p.name)}<span class="profile-row__meta">${plays} &middot; ${escapeHtml(
+            t('profiles.since', { date: since }),
+          )}</span></button>`}
         <div class="profile-row__actions">
           <button type="button" class="danger profile-row__delete" data-act="delete" data-id="${p.id}"
                   aria-label="${escapeHtml(deleteLabel)}"
@@ -5434,7 +5433,7 @@ async function handleProfileListClick(e, list) {
   const button = e.target.closest('[data-act]');
   const row = e.target.closest('[data-profile-row]');
   if (!button && !row) return;
-  if (button && !['move', 'delete'].includes(button.dataset.act)) return;
+  if (button && !['move', 'delete', 'switch'].includes(button.dataset.act)) return;
   if (button && button.disabled) return;
   const id = Number(button?.dataset.id ?? row.dataset.profileRow);
   const profile = profiles.find((p) => p.id === id);
@@ -5450,7 +5449,7 @@ async function handleProfileListClick(e, list) {
       return;
     }
 
-    if (!button && !profile.active) {
+    if (button?.dataset.act === 'switch' && !profile.active) {
       await profileAction({ action: 'switch', id });
       toast(t('profiles.nowTracking', { name: profile.name }));
       await Promise.all([loadState(), loadProfile()]);
@@ -5484,18 +5483,8 @@ async function handleProfileListClick(e, list) {
   }
 }
 
-function handleProfileListKeydown(e, list) {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  const row = e.target.closest('[data-profile-row]');
-  if (!row || e.target !== row) return;
-  e.preventDefault();
-  row.click();
-}
-
 $('profileList').onclick = (e) => void handleProfileListClick(e, $('profileList'));
 $('settingsProfileList').onclick = (e) => void handleProfileListClick(e, $('settingsProfileList'));
-$('profileList').onkeydown = (e) => handleProfileListKeydown(e, $('profileList'));
-$('settingsProfileList').onkeydown = (e) => handleProfileListKeydown(e, $('settingsProfileList'));
 
 /*
  * Create asks how the new profile starts (#51): fresh, or as a copy of a profile, the one in use

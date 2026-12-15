@@ -332,8 +332,8 @@ await app.StartAsync();
 // Metadata enrichment starts only after the local API is serving. Batch imports have already
 // committed their IDs and can return without waiting for any external service.
 Favorites.EnqueueAllMissingDetails(db, config["sharedFavorites"] is not { ValueKind: System.Text.Json.JsonValueKind.False });
-_ = Task.Run(() => new FavoriteMetadataWorker(db, OsuLocalProfiles.Clients.OsuWeb.Shared, appEvents)
-    .Run(app.Lifetime.ApplicationStopping));
+var metadataWorkerTask = new FavoriteMetadataWorker(db, OsuLocalProfiles.Clients.OsuWeb.Shared, appEvents)
+    .Run(app.Lifetime.ApplicationStopping);
 Console.WriteLine($"\n  osu! local profiles {paths.Version() ?? "(unknown version)"}, C# port");
 Console.WriteLine($"  data: {paths.DataDir}");
 Console.WriteLine($"  {url}");
@@ -399,6 +399,9 @@ if (deliberate && exitCode == 0 && drive.DueAtQuit(Js.Now()))
 }
 OsuLocalProfiles.Tracker.CatchUp.MarkRunning(db);
 await app.StopAsync();
+// FetchBeatmapset doesn't take the stopping token, so let an in-flight request finish before the
+// worker can touch the shared database again. The claimed job is recoverable on the next start.
+await metadataWorkerTask;
 await app.DisposeAsync();
 if (exitCode == RestartExitCode && !handedOff)
 {

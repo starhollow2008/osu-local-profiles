@@ -531,8 +531,11 @@ alone. `beatmapset_details` is kept, so a set favourited again draws at once.
 **Local Favorites transfer** (`POST /api/favorites`, `action: "import"`) accepts 1-1000 positive
 `beatmapsetIds` in one transaction. An optional existing `profileId` pins the import to that profile;
 otherwise it uses the active profile. It is an ID-only, idempotent import: IDs are saved even offline,
-then details are best-effort fetched for at most `FavoriteRetries` missing sets unless
-`fetchDetails: false` is passed. The response includes
+and missing details are queued for background enrichment rather than fetched by the request. The
+durable, deduplicated queue is drained one set at a time after the API starts; transient failures
+retry with capped exponential backoff, with no maximum attempt count, while a confirmed missing set
+is marked failed. Startup scans all current favourites for missing details, which also catches
+favourites copied or merged when sharing changes. The response includes
 `added` and the current `favorites` IDs. The companion osu-local-favorites userscript checks
 `GET /api/app` (`app: "osu-local-profiles"`), reads the active profile's `favoriteIds` from
 `GET /api/profile`, captures the active profile from `GET /api/state`, and passes its `profileId`
