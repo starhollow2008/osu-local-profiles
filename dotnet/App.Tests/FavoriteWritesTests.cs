@@ -93,4 +93,21 @@ public sealed class FavoriteWritesTests : IDisposable
         var cards = Favorites.List(h.Db, Own(h.ProfileId), 10);
         Assert.Equal([("1", "osu"), ("3", "osu"), ("2", "osu")], cards.Select(c => (JsonText.Stringify(c["id"]), (string)c["source"]!)));
     }
+
+    [Fact]
+    public void A_local_favorite_uses_the_first_nonempty_title_artist_and_mapper_from_its_cached_difficulties()
+    {
+        h.Db.Run("""
+            INSERT INTO beatmaps (md5, beatmap_id, beatmapset_id, artist, title, version, creator, status, cached_at)
+            VALUES ('first', 10, 14683, '   ', '   ', 'Easy', '   ', 1, 0),
+                   ('second', 11, 14683, 'Artist', 'Title', 'Hard', 'Mapper', 1, 0)
+            """);
+        Favorites.Add(h.Db, Own(h.ProfileId), 14683, 1000);
+
+        var card = Assert.Single(Favorites.List(h.Db, Own(h.ProfileId), 10));
+        Assert.Equal("Title", card["title"]);
+        Assert.Equal("Artist", card["artist"]);
+        Assert.Equal("Mapper", card["creator"]);
+        Assert.Equal("local", card["source"]);
+    }
 }

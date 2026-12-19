@@ -132,6 +132,15 @@ internal sealed partial class Database : IDisposable
         return command;
     }
 
+    private T WithCommand<T>(string sql, object?[] args, Func<SqliteCommand, T> action)
+    {
+        lock (gate)
+        {
+            using var command = Command(sql, args);
+            return action(command);
+        }
+    }
+
     /*
      * One user of the connection at a time. The Node app had one thread, so its database never saw
      * two statements at once; here requests, the tracker and the beatmap index run on different
@@ -188,48 +197,29 @@ internal sealed partial class Database : IDisposable
 
     /// <summary><c>prepare(sql).run(...)</c>: the number of rows changed.</summary>
     public int Run(string sql, params object?[] args)
-    {
-        lock (gate)
-        {
-            using var command = Command(sql, args);
-            return command.ExecuteNonQuery();
-        }
-    }
+        => WithCommand(sql, args, command => command.ExecuteNonQuery());
 
     /// <summary><c>prepare(sql).get(...)</c>, mapped; default when there is no row.</summary>
     public T? Get<T>(string sql, Func<SqliteDataReader, T> map, params object?[] args)
-    {
-        lock (gate)
+        => WithCommand(sql, args, command =>
         {
-            using var command = Command(sql, args);
             using var reader = command.ExecuteReader();
             return reader.Read() ? map(reader) : default;
-        }
-    }
+        });
 
     /// <summary>Whether <c>prepare(sql).get(...)</c> finds a row.</summary>
     public bool Exists(string sql, params object?[] args)
-    {
-        lock (gate)
-        {
-            using var command = Command(sql, args);
-            using var reader = command.ExecuteReader();
-            return reader.Read();
-        }
-    }
+        => Get(sql, _ => true, args);
 
     /// <summary><c>prepare(sql).all(...)</c>, mapped.</summary>
     public List<T> All<T>(string sql, Func<SqliteDataReader, T> map, params object?[] args)
-    {
-        lock (gate)
+        => WithCommand(sql, args, command =>
         {
-            using var command = Command(sql, args);
             using var reader = command.ExecuteReader();
             var rows = new List<T>();
             while (reader.Read()) rows.Add(map(reader));
             return rows;
-        }
-    }
+        });
 
     /// <summary>
     /// <c>prepare(sql).all(...)</c> as node:sqlite returns it: each row's columns by name, as
@@ -243,14 +233,11 @@ internal sealed partial class Database : IDisposable
 
     /// <summary>The first column of the first row, or null.</summary>
     public object? Scalar(string sql, params object?[] args)
-    {
-        lock (gate)
+        => WithCommand(sql, args, command =>
         {
-            using var command = Command(sql, args);
             var value = command.ExecuteScalar();
             return value is DBNull ? null : value;
-        }
-    }
+        });
 
     /// <summary><c>BEGIN</c> ... <c>COMMIT</c>, rolled back if anything throws, as the TypeScript writes it out.</summary>
     public void Transaction(Action body)
@@ -361,6 +348,8 @@ internal sealed partial class Database : IDisposable
 
     private void Migrate()
     {
+        // A process may have stopped while a metadata job was in flight. Its durable job is retried.
+        Exec("UPDATE favorite_metadata_queue SET state = 'pending', updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE state = 'processing'");
         foreach (var table in RetiredTables) Exec($"DROP TABLE IF EXISTS {table}");
         foreach (var (table, column, definition) in AddedColumns)
         {

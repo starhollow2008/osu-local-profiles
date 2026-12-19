@@ -6,3 +6,5 @@ export function setPpDecimals(n: unknown): void;
 export function fmtPp(n: number | null | undefined): string;
 
 export function fmtPpChange(n: number | null | undefined): string;
+export function escapeHtml(s: unknown): string;
+export function localDateTimeInput(ms: number): string;

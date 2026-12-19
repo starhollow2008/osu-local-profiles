@@ -18,7 +18,8 @@ namespace OsuLocalProfiles.Tests;
 /// </summary>
 public sealed class WriteApiTests : IAsyncLifetime
 {
-    private readonly string install = Directory.CreateTempSubdirectory("olp-cs-writes-").FullName;
+    private readonly TempDirectory temp = new("olp-cs-writes-");
+    private string install => temp.Root;
     private readonly TempDb data = new();
     private readonly List<WebApplication> apps = [];
     private ServerOptions opts = null!;
@@ -69,7 +70,7 @@ public sealed class WriteApiTests : IAsyncLifetime
         client.Dispose();
         foreach (var app in apps) await app.DisposeAsync();
         data.Dispose();
-        Directory.Delete(install, recursive: true);
+        temp.Dispose();
     }
 
     private async Task<(HttpStatusCode Status, JsonElement Body)> Post(string path, string? raw)
@@ -498,24 +499,31 @@ public sealed class WriteApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_favourite_is_saved_first_and_described_by_osu_when_it_answers()
+    public async Task Favorite_writes_are_local_and_enqueue_missing_metadata()
     {
         Assert.Equal("a beatmapset id is needed", Error((await Post("/api/favorites", new { action = "add", beatmapsetId = 1.5 })).Body));
         Assert.Equal("action must be add, remove or clear", Error((await Post("/api/favorites", new { action = "toggle", beatmapsetId = 1 })).Body));
 
-        // Offline: kept regardless, with why osu! could not describe it.
+        // Adding a favorite never contacts osu!: it is a local write and queues enrichment.
         var (_, offline) = await Post("/api/favorites", new { action = "add", beatmapsetId = 8495 });
         Assert.Equal("[8495]", offline.GetProperty("favorites").GetRawText());
-        Assert.Equal("could not reach osu.ppy.sh", offline.GetProperty("detailsError").GetString());
+        Assert.Equal(1, offline.GetProperty("metadataPending").GetInt32());
+        Assert.Empty(osu!.Asked);
 
-        // Back online, the next press fills in what is missing.
+        // A later favorite adds its own job without making another request in the API handler.
         osuAnswers = url => FakeOsu.Answer(FakeOsu.BeatmapsetPage(
             $$"""{"id":{{url.Split('/')[^1]}},"title":"t","artist":"a","status":"ranked","video":false,"beatmaps":[]}"""));
         var (_, online) = await Post("/api/favorites", new { action = "add", beatmapsetId = 100 });
-        Assert.Equal(JsonValueKind.Null, online.GetProperty("detailsError").ValueKind);
-        // The one just added first, then those still missing.
-        Assert.Equal(["https://osu.ppy.sh/beatmapsets/100", "https://osu.ppy.sh/beatmapsets/8495"], osu!.Asked.Skip(1));
-        Assert.Equal(2L, data.Db.Scalar("SELECT COUNT(*) FROM beatmapset_details"));
+        Assert.Equal(2, online.GetProperty("metadataPending").GetInt32());
+        Assert.Empty(osu.Asked);
+
+        // The persistent queue can be claimed and completed independently of the local write.
+        var first = Favorites.ClaimMetadata(data.Db)!.Value;
+        Assert.Equal(8495, first);
+        Favorites.SaveDetails(data.Db, OsuWeb.ExtractBeatmapset(FakeOsu.BeatmapsetPage(
+            """{"id":8495,"title":"t","artist":"a","status":"ranked","video":false,"beatmaps":[]}"""))!);
+        Favorites.CompleteMetadata(data.Db, first);
+        Assert.Equal(1, Favorites.MetadataQueueCounts(data.Db).Pending);
 
         var (_, removed) = await Post("/api/favorites", new { action = "remove", beatmapsetId = 100 });
         Assert.Equal("[8495]", removed.GetProperty("favorites").GetRawText());
@@ -525,6 +533,30 @@ public sealed class WriteApiTests : IAsyncLifetime
         var (_, cleared) = await Post("/api/favorites", new { action = "clear", confirm = true });
         Assert.Equal(1, cleared.GetProperty("removed").GetInt32());
         Assert.Equal("[]", cleared.GetProperty("favorites").GetRawText());
+    }
+
+    [Fact]
+    public async Task Favorite_import_accepts_a_bounded_batch_without_contacting_external_services()
+    {
+        await Post("/api/app-config", new { sharedFavorites = false });
+        var targetProfileId = Profiles.Create(data.Db, "Import target").Id;
+        var (status, imported) = await Post("/api/favorites", new { action = "import", profileId = targetProfileId, beatmapsetIds = new[] { 701, 702, 701 } });
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(2, imported.GetProperty("added").GetInt32());
+        Assert.Equal("[701,702]", imported.GetProperty("favorites").GetRawText());
+        Assert.Equal(2, imported.GetProperty("metadataPending").GetInt32());
+        Assert.Empty(osu!.Asked);
+        var (_, idsOnly) = await Post("/api/favorites", new { action = "import", profileId = targetProfileId, beatmapsetIds = new[] { 704 }, fetchDetails = false });
+        Assert.Equal("[701,702,704]", idsOnly.GetProperty("favorites").GetRawText());
+        Assert.Equal(3, idsOnly.GetProperty("metadataPending").GetInt32());
+        Assert.Empty(osu.Asked);
+
+        Assert.Equal("import needs between 1 and 1000 beatmapset ids", Error((await Post("/api/favorites", new { action = "import", beatmapsetIds = Array.Empty<int>() })).Body));
+        Assert.Equal("every beatmapset id must be a positive integer", Error((await Post("/api/favorites", new { action = "import", beatmapsetIds = new[] { 703, -1 } })).Body));
+        Assert.Equal("the requested profile does not exist", Error((await Post("/api/favorites", new { action = "import", profileId = 999999, beatmapsetIds = new[] { 705 } })).Body));
+        Assert.Equal(new long[] { 701, 702, 704 }, Favorites.Ids(data.Db, new FavoriteScope(targetProfileId, false)).Select(id => Convert.ToInt64(id)));
+        using var activeProfile = JsonDocument.Parse(await client.GetStringAsync("/api/profile?mode=0"));
+        Assert.Equal("[]", activeProfile.RootElement.GetProperty("favoriteIds").GetRawText());
     }
 
     [Fact]

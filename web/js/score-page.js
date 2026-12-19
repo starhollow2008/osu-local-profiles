@@ -18,7 +18,7 @@ import {
 } from './score-share.js';
 import { postJson, toast } from './ui.js';
 import { applyConfigFont } from './font.js';
-import { setPpDecimals } from './format.js';
+import { escapeHtml, setPpDecimals } from './format.js';
 import { knownLocale, storedLocale, useLocale } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -59,7 +59,7 @@ async function load() {
   } catch (err) {
     $('scoreCard').innerHTML = `<div class="score-modal__loading">${
       // Nothing from the server goes in as markup.
-      String(err.message).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+      escapeHtml(err.message)
     }. It may have been removed from its profile.</div>`;
   }
   // What the screenshot waits for, as the profile page's export does, fonts included.

@@ -217,7 +217,7 @@ export function beatmapsetCard(card) {
 
   const local =
     card.source === 'local'
-      ? ' title="Shown from what is on this machine: osu.ppy.sh could not be reached when this was favourited, so star ratings and badges may be missing. They fill in the next time a beatmap is favourited with a connection."'
+      ? ' aria-description="Only locally cached information is available. Full beatmapset details will appear if the metadata queue can retrieve this set from osu.ppy.sh."'
       : '';
 
   return `<div class="beatmapset-panel${card.source === 'local' ? ' beatmapset-panel--local' : ''}" data-set-id="${card.id}"${local}>
@@ -239,15 +239,15 @@ export function beatmapsetCard(card) {
           ${card.spotlight ? badge('spotlight', t('beatmap.spotlight'), 'https://osu.ppy.sh/wiki/Beatmap_Spotlights') : ''}
         </div>
       </div>
-      <div class="beatmapset-panel__info-row beatmapset-panel__info-row--artist">
+      ${beatmapArtist(card) ? `<div class="beatmapset-panel__info-row beatmapset-panel__info-row--artist">
         ${external(url, 'beatmapset-panel__main-link u-ellipsis', t('beatmap.by', { artist: escapeHtml(beatmapArtist(card) ?? '') }))}
         <div class="beatmapset-panel__badge-container">
           ${card.featuredArtist ? badge('featured_artist', t('beatmap.featuredArtist')) : ''}
         </div>
-      </div>
-      <div class="beatmapset-panel__info-row beatmapset-panel__info-row--mapper">
+      </div>` : ''}
+      ${mapper ? `<div class="beatmapset-panel__info-row beatmapset-panel__info-row--mapper">
         <div class="u-ellipsis">${mapper ? t('beatmap.mappedBy', { mapper }) : '&nbsp;'}</div>
-      </div>
+      </div>` : ''}
       <div class="beatmapset-panel__info-row beatmapset-panel__info-row--stats">${stats}</div>
       <a class="beatmapset-panel__info-row beatmapset-panel__info-row--extra" href="${url}"
          target="_blank" rel="noreferrer noopener" data-beatmaps-popup="${card.id}">

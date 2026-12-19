@@ -12,7 +12,8 @@ namespace OsuLocalProfiles.Tests;
 /// <summary>The server's own rules (test/instance.test.ts and the server's static file tests).</summary>
 public sealed class ServerTests : IAsyncLifetime
 {
-    private readonly string install = Directory.CreateTempSubdirectory("olp-cs-server-").FullName;
+    private readonly TempDirectory temp = new("olp-cs-server-");
+    private string install => temp.Root;
     private TempDb? data;
     private WebApplication? app;
     private HttpClient client = new();
@@ -43,7 +44,7 @@ public sealed class ServerTests : IAsyncLifetime
         client.Dispose();
         if (app is not null) await app.DisposeAsync();
         data?.Dispose();
-        Directory.Delete(install, recursive: true);
+        temp.Dispose();
     }
 
     private async Task<JsonElement> GetJson(string path)

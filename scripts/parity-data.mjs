@@ -15,26 +15,15 @@
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { generateCorpus, stableReplay } from './pp-parity-corpus.mjs';
+import { freePort } from './free-port.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** osu!stable mod bitmasks the replays are written with: none, HD, HR, DT, HD+DT, HT, FL, EZ, NC. */
 const STABLE_MODS = [0, 8, 16, 64, 8 | 64, 256, 1024, 2, 64 | 512];
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once('error', reject);
-    server.listen(0, () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
-}
 
 /** The stand-in install: what `Detect.StableInstall` (dotnet/App/Clients/Detect.cs) takes for osu!stable. */
 export function writeStableInstall(dir) {

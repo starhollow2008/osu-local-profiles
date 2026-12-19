@@ -14,6 +14,7 @@ import {
   fmt,
   fmtPp,
   fmtPpChange,
+  localDateTimeInput,
   MAX_PP_DECIMALS,
   pct,
   playTimeStrings,
@@ -360,7 +361,6 @@ function renderIdentity() {
       <span class="profile-info__flag-text">${escapeHtml(name)}</span>
     </span>`);
   }
-  if (profile.tagline) bits.push(`<span class="profile-info__tagline">${escapeHtml(profile.tagline)}</span>`);
   $('pflags').innerHTML = bits.join('');
 }
 
@@ -385,11 +385,9 @@ function renderCover() {
  */
 const COVER_KEY = 'coverExpanded';
 
-/*
- * The chevron is one path, pointed down, and the up state is that path mirrored about the
- * viewBox's middle. `cover.tsx` swaps between two glyphs; a transform is the same thing with
- * half the path data and no chance of the two being different weights.
- */
+/* Font Awesome Free 5.15.4's native chevron directions, used by the cover toggle. */
+const CHEVRON_UP_PATH =
+  'M240.971 130.524l194.343 194.343c9.373 9.373 9.373 24.569 0 33.941l-22.667 22.667c-9.357 9.357-24.522 9.375-33.901-.04L224 227.495 69.255 381.516c-9.379 9.335-24.544 9.317-33.901-.04l-22.667-22.667c-9.373-9.373-9.373-24.569 0-33.941L207.03 130.525c9.372-9.373 24.568-9.373 33.941-.001z';
 const CHEVRON_FLIP = 'scale(1,-1) translate(0,-512)';
 
 function renderCoverToggle() {
@@ -404,7 +402,9 @@ function renderCoverToggle() {
   const label = expanded ? hide : show;
   $('coverToggle').title = label;
   $('coverToggle').setAttribute('aria-label', label);
-  $('coverToggle').querySelector('path').setAttribute('transform', expanded ? CHEVRON_FLIP : '');
+  const chevron = $('coverToggle').querySelector('path');
+  chevron.setAttribute('d', CHEVRON_UP_PATH);
+  chevron.setAttribute('transform', expanded ? '' : CHEVRON_FLIP);
 }
 
 
@@ -449,17 +449,36 @@ function applyProfileHue(hue) {
 const defaultHue = () =>
   Number(getComputedStyle(document.documentElement).getPropertyValue('--base-hue-default')) || 333;
 
+/** A neutral dim gray whose lightness follows the selected hue's perceived brightness. */
+function profileRowHoverGray(hue) {
+  const chroma = ((hue % 360) + 360) % 360 / 60;
+  const x = 1 - Math.abs((chroma % 2) - 1);
+  const sector = Math.floor(chroma);
+  const [r, g, b] = [
+    [1, x, 0], [x, 1, 0], [0, 1, x],
+    [0, x, 1], [x, 0, 1], [1, 0, x],
+  ][sector] ?? [1, 0, 0];
+  const linear = (channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  const luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  const lightness = 10 + luminance * 14;
+  document.documentElement.style.setProperty('--profile-row-hover-gray', `hsl(0deg 0% ${lightness.toFixed(2)}%)`);
+  document.documentElement.style.setProperty('--profile-row-active-gray', `hsl(0deg 0% ${Math.max(7, lightness - 5).toFixed(2)}%)`);
+}
+
 /** The page in the saved colour, or in the one being picked while the popup is open. */
 function renderProfileHue() {
   if (profileEditOpen() && profile?.id !== hueProfileId) {
+    if ($('imageCropModal').classList.contains('image-crop-backdrop--inline')) closeImageCrop();
     $('profileEditPopup').hidden = true;
     $('coverEdit').setAttribute('aria-expanded', 'false');
   }
   if (!profileEditOpen()) {
+    profileRowHoverGray(savedHue() ?? defaultHue());
     applyProfileHue(savedHue());
     return;
   }
   const hue = selectedHue ?? defaultHue();
+  profileRowHoverGray(hue);
   const handle = $('hueHandle');
   handle.style.setProperty('--hue', String(hue));
   handle.style.left = `${((hue - HUE_MIN) / (HUE_MAX - HUE_MIN)) * 100}%`;
@@ -483,10 +502,12 @@ function openProfileEdit() {
   $('profileEditPopup').hidden = false;
   $('coverEdit').setAttribute('aria-expanded', 'true');
   renderProfileHue();
+  renderIdentityPreviews();
 }
 
 function closeProfileEdit() {
   if (!profileEditOpen()) return;
+  if ($('imageCropModal').classList.contains('image-crop-backdrop--inline')) closeImageCrop();
   $('profileEditPopup').hidden = true;
   $('coverEdit').setAttribute('aria-expanded', 'false');
   renderProfileHue();
@@ -829,13 +850,15 @@ function renderCountingNote(next) {
   }
 
   note.innerHTML = `<div class="counting-note__text">${escapeHtml(text)}</div>
-    <div class="counting-note__actions">
-      <button type="button" class="counting-note__dismiss" data-dismiss-note>${escapeHtml(
-        t('common.dontShowAgain'),
-      )}</button>
-      <button type="button" class="counting-note__close" data-dismiss-note
-              aria-label="${escapeHtml(t('common.dontShowThisAgain'))}">&times;</button>
-    </div>`;
+    ${noteActions('dismiss-note')}`;
+}
+
+/** The same dismiss/close controls on notes, with an optional text button. */
+function noteActions(attribute, textButton = true, extraAction = '') {
+  const dismiss = `data-${attribute}`;
+  return `<div class="counting-note__actions">${extraAction}${textButton ? `<button type="button" class="counting-note__dismiss" ${dismiss}>${escapeHtml(t('common.dontShowAgain'))}</button>` : ''}
+    <button type="button" class="counting-note__close" ${dismiss} aria-label="${escapeHtml(t('common.dontShowThisAgain'))}">&times;</button>
+  </div>`;
 }
 
 /*
@@ -848,10 +871,7 @@ function renderStarRatingNotice(pending) {
   note.hidden = !pending;
   note.innerHTML = pending
     ? `<div class="counting-note__text">${escapeHtml(t('starRatingNotice.text'))}</div>
-    <div class="counting-note__actions">
-      <button type="button" class="counting-note__close" data-dismiss-note
-              aria-label="${escapeHtml(t('common.dontShowThisAgain'))}">&times;</button>
-    </div>`
+    ${noteActions('dismiss-note', false)}`
     : '';
 }
 
@@ -901,14 +921,7 @@ function renderFavoritesNote(total) {
       Favorite a beatmap from the <b>&middot;&middot;&middot;</b> menu on any play in Recent Plays or
       Scores and it appears here. Already have favorites on osu!? Import them from your account.
     </div>
-    <div class="counting-note__actions">
-      <button type="button" class="counting-note__import" data-import-favorites>Import&hellip;</button>
-      <button type="button" class="counting-note__dismiss" data-dismiss-note>${escapeHtml(
-        t('common.dontShowAgain'),
-      )}</button>
-      <button type="button" class="counting-note__close" data-dismiss-note
-              aria-label="${escapeHtml(t('common.dontShowThisAgain'))}">&times;</button>
-    </div>`;
+    ${noteActions('dismiss-note', true, '<button type="button" class="counting-note__import" data-import-favorites>Import&hellip;</button>')}`;
 }
 
 /* The medals section's note on plays with no maximum combo: its X puts it away for this profile. */
@@ -969,13 +982,7 @@ function renderStableNote() {
       continue;
     }
     note.innerHTML = `<div class="counting-note__text">${paragraphs.join('<br><br>')}</div>
-      <div class="counting-note__actions">
-        <button type="button" class="counting-note__dismiss" data-dismiss-stable>${escapeHtml(
-          t('common.dontShowAgain'),
-        )}</button>
-        <button type="button" class="counting-note__close" data-dismiss-stable
-                aria-label="${escapeHtml(t('common.dontShowThisAgain'))}">&times;</button>
-      </div>`;
+      ${noteActions('dismiss-stable')}`;
   }
 }
 
@@ -1159,6 +1166,7 @@ async function loadState() {
   profile = s.profile;
   profiles = s.profiles ?? [];
   settings = s.settings ?? {};
+  renderProfileLinks(s.linkedProfile ?? settings.linkedProfile, settings.linkedUserId);
   stableReading = s.stableReading ?? null;
   renderStableReading();
   if (previousId !== null && previousId !== profile?.id) profileChanged(s);
@@ -1256,6 +1264,109 @@ async function loadState() {
     window.__viewInit = true;
     showView(viewFromAddress(), { push: false });
   }
+}
+
+/** osu-web's profile-page/links.tsx, using the public fields captured when this profile was linked. */
+function renderProfileLinks(user, linkedUserId = 0) {
+  const root = $('profileLinks');
+  if (!root) return;
+  const custom = settings.profileLinks ?? {};
+  user = user && typeof user === 'object' ? { ...user } : {};
+  for (const key of ['playstyle', 'location', 'interests', 'occupation', 'twitter', 'discord', 'website']) {
+    if (Object.hasOwn(custom, key)) user[key] = custom[key];
+  }
+  if (Object.keys(user).length === 0) {
+    if (Number(linkedUserId) > 0) {
+      const tagline = profile?.tagline
+        ? `<div class="profile-links__tagline profile-info__tagline">${escapeHtml(profile.tagline)}</div>`
+        : '';
+      root.innerHTML = `<div class="profile-links__row profile-links__row--0"><div class="profile-links__item"><span>${escapeHtml(t('profileLinks.notCached'))}</span><button class="profile-links__refresh" id="profileLinksRefresh" type="button">${escapeHtml(t('profileLinks.refresh'))}</button></div>${tagline}</div>`;
+      root.hidden = false;
+      $('profileLinksRefresh').onclick = async () => {
+        const button = $('profileLinksRefresh');
+        button.disabled = true;
+        button.textContent = t('profileLinks.refreshing');
+        try {
+          await postJson('/api/identity', { action: 'refresh-profile' }, 'could not refresh profile details');
+          await loadState();
+        } catch (err) {
+          button.disabled = false;
+          button.textContent = t('profileLinks.refresh');
+          toast(t('profileLinks.refreshFailed', { error: err.message }));
+        }
+      };
+      return;
+    }
+  }
+
+  const item = (icon, label, value, href = null, title = '') => {
+    if (value == null || String(value).trim() === '') return '';
+    const content = href
+      ? `<a class="profile-links__value profile-links__value--link" href="${escapeHtml(href)}" target="_blank" rel="noreferrer noopener">${escapeHtml(value)}</a>`
+      : `<span class="profile-links__value">${escapeHtml(value)}</span>`;
+    return `<div class="profile-links__item"><span class="profile-links__icon" title="${escapeHtml(title || label)}">${FA_PROFILE_LINK_ICONS[icon]}</span>${content}</div>`;
+  };
+  const textItem = (label, value) => {
+    if (value == null || String(value).trim() === '') return '';
+    return `<div class="profile-links__item">${escapeHtml(label)} <span class="profile-links__value">${escapeHtml(value)}</span></div>`;
+  };
+  const countItem = (prefix, count, singular, plural, href) => {
+    if (count == null) return '';
+    const number = Number(count);
+    if (!Number.isFinite(number)) return '';
+    const countLabel = `${number.toLocaleString(currentLocale())} ${number === 1 ? singular : plural}`;
+    return `<div class="profile-links__item">${escapeHtml(prefix)} <a class="profile-links__value profile-links__value--link" href="${escapeHtml(href)}">${escapeHtml(countLabel)}</a></div>`;
+  };
+  const date = (value) => {
+    if (!value) return '';
+    // A date input stores a calendar date, not a UTC instant. Parse it at noon so
+    // local time zones on either side of UTC keep the selected day when formatted.
+    const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
+    return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleDateString(currentLocale(), { year: 'numeric', month: 'short', day: 'numeric' });
+  };
+  const trackingDate = profile?.trackingSince
+    ? new Date(profile.trackingSince).toISOString().slice(0, 10)
+    : '';
+  const legacyDevices = settings.profileLinks?.playstyle
+    ? settings.profileLinks.playstyle.split(/,\s*/).map((value) => value.toLowerCase())
+    : null;
+  const devices = settings.profileDevices ?? legacyDevices ?? user.playstyle;
+  const device = Array.isArray(devices)
+    ? devices.map((entry) => ({ mouse: t('profileEdit.deviceMouse'), keyboard: t('profileEdit.deviceKeyboard'), tablet: t('profileEdit.deviceTablet'), touch: t('profileEdit.deviceTouch') }[entry] ?? entry)).join(', ')
+    : devices;
+  const rows = [
+    [
+      textItem(t('profileLinks.joined'), date(settings.profileLinks?.joinDate ?? user.joinDate ?? trackingDate)),
+      textItem(t('profileLinks.lastVisit'), user.isOnline ? t('profileLinks.online') : date(user.lastVisit)),
+      textItem(t('profileEdit.device'), device),
+      countItem(t('profileLinks.contributed'), user.postCount, t('profileLinks.forumPost'), t('profileLinks.forumPosts'), `https://osu.ppy.sh/users/${encodeURIComponent(user.id)}/posts`),
+      countItem(t('profileLinks.posted'), user.commentsCount, t('profileLinks.comment'), t('profileLinks.commentsPlural'), `https://osu.ppy.sh/users/${encodeURIComponent(user.id)}/comments`),
+    ],
+    [
+      item('mapMarker', t('profileLinks.location'), user.location),
+      item('heart', t('profileLinks.interests'), user.interests),
+      item('suitcase', t('profileLinks.occupation'), user.occupation),
+    ],
+    [
+      item('twitter', t('profileLinks.twitter'), user.twitter ? `@${user.twitter}` : '', user.twitter ? `https://twitter.com/${encodeURIComponent(user.twitter)}` : null),
+      item('discord', t('profileLinks.discord'), user.discord),
+      item('link', t('profileLinks.website'), user.website?.replace(/^https?:\/\//, ''), user.website ? (/^https?:\/\//i.test(user.website) ? user.website : `https://${user.website}`) : null),
+    ],
+  ].map((row) => row.filter(Boolean)).filter((row) => row.length);
+
+  const tagline = profile?.tagline
+    ? `<div class="profile-links__tagline profile-info__tagline">${escapeHtml(profile.tagline)}</div>`
+    : '';
+  const edit = !isStatic
+    ? `<div class="profile-links__edit"><button class="btn-circle btn-circle--page-toggle" id="profileLinksEdit" type="button" title="${escapeHtml(t('profileLinks.edit'))}" aria-label="${escapeHtml(t('profileLinks.edit'))}">${FA_PENCIL}</button></div>`
+    : '';
+  if (tagline) {
+    if (rows.length) rows[0].push(tagline);
+    else rows.push([tagline]);
+  }
+  root.innerHTML = `${rows.map((row, index) => `<div class="profile-links__row profile-links__row--${index}">${row.join('')}</div>`).join('')}${edit}`;
+  root.hidden = isStatic && !tagline && rows.length === 0;
+  $('profileLinksEdit')?.addEventListener('click', () => openSettings('profile', { section: 'profileEdit' }));
 }
 
 /* ------------------------------------------------------------------ views */
@@ -1592,6 +1703,7 @@ document.addEventListener('click', () => setMenuOpen(false));
 $('optionsMenu').onclick = (e) => e.stopPropagation();
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (!$('imageCropModal').hidden) return closeImageCrop();
   // The Scores view's Filters, Export or Custom sort first, as any menu.
   if (scoreListPopoverOpen()) return closeScoreListPopovers();
   if (profileEditOpen()) return closeProfileEdit();
@@ -1602,12 +1714,15 @@ document.addEventListener('keydown', (e) => {
   if (!$('scoreModal').hidden && $('playMenu').hidden) closeScoreCard();
   setMenuOpen(false);
   setQuitMenuOpen(false);
+  if (!$('profilesModal').hidden) {
+    $('profilesModal').hidden = true;
+    return;
+  }
   if (!$('resetModal').hidden) closeReset();
   if (!$('backfillModal').hidden) closeBackfill();
   // The filter opens over Settings: Escape closes the filter, and Settings stays.
   if (trackingFilterOpen()) return closeTrackingFilter();
   if (ppCalculatorOpen()) closePpCalculator();
-  if (!$('profilesModal').hidden) closeProfiles();
   if (!$('settingsModal').hidden) closeSettings();
   if (!$('playMenu').hidden) closePlayMenu();
   if (!$('welcomeModal').hidden) closeWelcome();
@@ -2592,6 +2707,16 @@ const FA_EDIT = `<svg viewBox="0 0 576 512" aria-hidden="true"><path fill="curre
 
 const FA_PENCIL = `<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M497.9 142.1l-46.1 46.1c-4.7 4.7-12.3 4.7-17 0l-111-111c-4.7-4.7-4.7-12.3 0-17l46.1-46.1c18.7-18.7 49.1-18.7 67.9 0l60.1 60.1c18.8 18.7 18.8 49.1 0 67.9zM284.2 99.8L21.6 362.4.4 483.9c-2.9 16.4 11.4 30.6 27.8 27.8l121.5-21.3 262.6-262.6c4.7-4.7 4.7-12.3 0-17l-111-111c-4.8-4.7-12.4-4.7-17.1 0zM124.1 339.9c-5.5-5.5-5.5-14.3 0-19.8l154-154c5.5-5.5 14.3-5.5 19.8 0s5.5 14.3 0 19.8l-154 154c-5.5 5.5-14.3 5.5-19.8 0zM88 424h48v36.3l-64.5 11.3-31.1-31.1L51.7 376H88v48z"/></svg>`;
 
+/* Font Awesome Free 5.15.4 SVG paths, matching osu-web's profile-page/links.tsx icons. */
+const FA_PROFILE_LINK_ICONS = {
+  mapMarker: `<svg viewBox="0 0 384 512" aria-hidden="true"><path fill="currentColor" d="M172.268 501.67C26.97 291.031 0 269.413 0 192 0 85.961 85.961 0 192 0s192 85.961 192 192c0 77.413-26.97 99.031-172.268 309.67-9.535 13.774-29.93 13.773-39.464 0zM192 272c44.183 0 80-35.817 80-80s-35.817-80-80-80-80 35.817-80 80 35.817 80 80 80z"/></svg>`,
+  heart: `<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M458.4 64.3C400.6 15.7 311.3 23 256 79.3 200.7 23 111.4 15.6 53.6 64.3-21.6 127.6-10.6 230.8 43 285.5l175.4 178.7c10 10.2 23.4 15.9 37.6 15.9 14.3 0 27.6-5.6 37.6-15.8L469 285.6c53.5-54.7 64.7-157.9-10.6-221.3zm-23.6 187.5L259.4 430.5c-2.4 2.4-4.4 2.4-6.8 0L77.2 251.8c-36.5-37.2-43.9-107.6 7.3-150.7 38.9-32.7 98.9-27.8 136.5 10.5l35 35.7 35-35.7c37.8-38.5 97.8-43.2 136.5-10.6 51.1 43.1 43.5 113.9 7.3 150.8z"/></svg>`,
+  suitcase: `<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M128 480h256V80c0-26.5-21.5-48-48-48H176c-26.5 0-48 21.5-48 48v400zm64-384h128v32H192V96zm320 80v256c0 26.5-21.5 48-48 48h-48V128h48c26.5 0 48 21.5 48 48zM96 480H48c-26.5 0-48-21.5-48-48V176c0-26.5 21.5-48 48-48h48v352z"/></svg>`,
+  twitter: `<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M459.37 151.716c.325 4.548.325 9.097.325 13.645 0 138.72-105.583 298.558-298.558 298.558-59.452 0-114.68-17.219-161.137-47.106 8.447.974 16.568 1.299 25.34 1.299 49.055 0 94.213-16.568 130.274-44.832-46.132-.975-84.792-31.188-98.112-72.772 6.498.974 12.995 1.624 19.818 1.624 9.421 0 18.843-1.3 27.614-3.573-48.081-9.747-84.143-51.98-84.143-102.985v-1.299c13.969 7.797 30.214 12.67 47.431 13.319-28.264-18.843-46.781-51.005-46.781-87.391 0-19.492 5.197-37.36 14.294-52.954 51.655 63.675 129.3 105.258 216.365 109.807-1.624-7.797-2.599-15.918-2.599-24.04 0-57.828 46.782-104.934 104.934-104.934 30.213 0 57.502 12.67 76.67 33.137 23.715-4.548 46.456-13.32 66.599-25.34-7.798 24.366-24.366 44.833-46.132 57.827 21.117-2.273 41.584-8.122 60.426-16.243-14.292 20.791-32.161 39.308-52.628 54.253z"/></svg>`,
+  discord: `<svg viewBox="0 0 640 512" aria-hidden="true"><path fill="currentColor" d="M524.531 69.836a1.5 1.5 0 0 0-.764-.7A485.065 485.065 0 0 0 404.081 32.03a1.816 1.816 0 0 0-1.923.91 337.461 337.461 0 0 0-14.9 30.6 447.848 447.848 0 0 0-134.426 0 309.541 309.541 0 0 0-15.135-30.6 1.89 1.89 0 0 0-1.924-.91A483.689 483.689 0 0 0 116.085 69.137a1.712 1.712 0 0 0-.788.676C39.068 183.651 18.186 294.69 28.43 404.354a2.016 2.016 0 0 0 .765 1.375A487.666 487.666 0 0 0 176.02 479.918a1.9 1.9 0 0 0 2.063-.676A348.2 348.2 0 0 0 208.12 430.4a1.86 1.86 0 0 0-1.019-2.588 321.173 321.173 0 0 1-45.868-21.853 1.885 1.885 0 0 1-.185-3.126c3.082-2.309 6.166-4.711 9.109-7.137a1.819 1.819 0 0 1 1.9-.256c96.229 43.917 200.41 43.917 295.5 0a1.812 1.812 0 0 1 1.924.233c2.944 2.426 6.027 4.851 9.132 7.16a1.884 1.884 0 0 1-.162 3.126 301.407 301.407 0 0 1-45.89 21.83 1.875 1.875 0 0 0-1 2.611 391.055 391.055 0 0 0 30.014 48.815 1.864 1.864 0 0 0 2.063.7A486.048 486.048 0 0 0 610.7 405.729a1.882 1.882 0 0 0 .765-1.352C623.729 277.594 590.933 167.465 524.531 69.836ZM222.491 337.58c-28.972 0-52.844-26.587-52.844-59.239S193.056 219.1 222.491 219.1c29.665 0 53.306 26.82 52.843 59.239C275.334 310.993 251.924 337.58 222.491 337.58Zm195.38 0c-28.971 0-52.843-26.587-52.843-59.239S388.437 219.1 417.871 219.1c29.667 0 53.307 26.82 52.844 59.239C470.715 310.993 447.538 337.58 417.871 337.58Z"/></svg>`,
+  link: `<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M326.612 185.391c59.747 59.809 58.927 155.698.36 214.59-.11.12-.24.25-.36.37l-67.2 67.2c-59.27 59.27-155.699 59.262-214.96 0-59.27-59.26-59.27-155.7 0-214.96l37.106-37.106c9.84-9.84 26.786-3.3 27.294 10.606.648 17.722 3.826 35.527 9.69 52.721 1.986 5.822.567 12.262-3.783 16.612l-13.087 13.087c-28.026 28.026-28.905 73.66-1.155 101.96 28.024 28.579 74.086 28.749 102.325.51l67.2-67.19c28.191-28.191 28.073-73.757 0-101.83-3.701-3.694-7.429-6.564-10.341-8.569a16.037 16.037 0 0 1-6.947-12.606c-.396-10.567 3.348-21.456 11.698-29.806l21.054-21.055c5.521-5.521 14.182-6.199 20.584-1.731a152.482 152.482 0 0 1 20.522 17.197zM467.547 44.449c-59.261-59.262-155.69-59.27-214.96 0l-67.2 67.2c-.12.12-.25.25-.36.37-58.566 58.892-59.387 154.781.36 214.59a152.454 152.454 0 0 0 20.521 17.196c6.402 4.468 15.064 3.789 20.584-1.731l21.054-21.055c8.35-8.35 12.094-19.239 11.698-29.806a16.037 16.037 0 0 0-6.947-12.606c-2.912-2.005-6.64-4.875-10.341-8.569-28.073-28.073-28.191-73.639 0-101.83l67.2-67.19c28.239-28.239 74.3-28.069 102.325.51 27.75 28.3 26.872 73.934-1.155 101.96l-13.087 13.087c-4.35 4.35-5.769 10.79-3.783 16.612 5.864 17.194 9.042 34.999 9.69 52.721.509 13.906 17.454 20.446 27.294 10.606l37.106-37.106c59.271-59.259 59.271-155.699.001-214.959z"/></svg>`,
+};
+
 /**
  * osu-web's blank me! (`profile-page/user-page.tsx` -> `renderPageNew`): a pill to start
  * writing, a pencil, and a line saying what me! is for.
@@ -2795,6 +2920,13 @@ $('aboutSave').onclick = async () => {
 let identitySuggestions = { sessions: [], linked: null };
 /** Which image an "Upload..." press is choosing a file for. */
 let uploadKind = null;
+let cropSourceFile = null;
+let cropSourceUrl = null;
+let cropImageSize = { width: 0, height: 0 };
+let cropScale = 1;
+let cropLeft = 0;
+let cropTop = 0;
+let cropPointer = null;
 /** The profile Edit profile was last filled from, so switching profiles fills it again. */
 let editing = { id: null, name: null };
 
@@ -2808,10 +2940,22 @@ function renderIdentityPreviews() {
     : guestAvatar(profile?.name ?? '');
   $('identityCover').style.backgroundImage = profile?.coverUrl ? `url('${profile.coverUrl}')` : 'none';
   $('identityCover').classList.toggle('identity-image__preview--empty', !profile?.coverUrl);
+  const coverMenuPreview = $('profileCoverMenuPreview');
+  if (coverMenuPreview) {
+    coverMenuPreview.hidden = !profile?.coverUrl;
+    if (profile?.coverUrl) coverMenuPreview.src = profile.coverUrl;
+    else coverMenuPreview.removeAttribute('src');
+  }
+  const coverRemove = $('coverPopupRemove');
+  if (coverRemove) {
+    coverRemove.hidden = !profile?.hasCover;
+    coverRemove.disabled = !profile?.hasCover;
+  }
 
   for (const kind of ['avatar', 'cover']) {
     const has = kind === 'avatar' ? profile?.hasAvatar : profile?.hasCover;
     $('profileEdit').querySelector(`[data-clear="${kind}"]`).disabled = !has;
+    $('profileEdit').querySelector(`[data-crop="${kind}"]`).disabled = !has;
   }
 }
 
@@ -2840,6 +2984,23 @@ function renderProfileEdit() {
   $('identityName').value = profile?.name ?? '';
   $('identityCountry').value = settings.country ?? '';
   $('identityTagline').value = settings.tagline ?? '';
+  const legacyDevices = settings.profileLinks?.playstyle
+    ? settings.profileLinks.playstyle.split(/,\s*/).map((value) => value.toLowerCase())
+    : null;
+  const devices = settings.profileDevices ?? legacyDevices ?? settings.linkedProfile?.playstyle ?? [];
+  for (const box of $('identityDevices').querySelectorAll('input[type="checkbox"]')) {
+    box.checked = Array.isArray(devices) && devices.includes(box.value);
+  }
+  $('identityDefaultMode').value = String(settings.profileDefaultMode ?? mode ?? 0);
+  $('identityDefaultMode').dataset.touched = 'false';
+  const trackingDate = profile?.trackingSince
+    ? new Date(profile.trackingSince).toISOString().slice(0, 10)
+    : '';
+  $('identityLink-joinDate').value = settings.profileLinks?.joinDate ?? settings.linkedProfile?.joinDate?.slice(0, 10) ?? trackingDate;
+  for (const key of ['location', 'interests', 'occupation', 'twitter', 'discord', 'website']) {
+    const field = $(`identityLink-${key}`);
+    if (field) field.value = settings.profileLinks?.[key] ?? settings.linkedProfile?.[key] ?? '';
+  }
   identityHint('\u00a0');
   renderIdentityPreviews();
 }
@@ -2899,10 +3060,16 @@ async function saveIdentity() {
   }
   const country = $('identityCountry').value.trim();
   const tagline = $('identityTagline').value.trim();
+  const profileDevices = [...$('identityDevices').querySelectorAll('input[type="checkbox"]:checked')].map((box) => box.value);
+  const profileDefaultMode = $('identityDefaultMode').dataset.touched === 'true' || settings.profileDefaultMode != null
+    ? Number($('identityDefaultMode').value)
+    : null;
+  const profileLinks = Object.fromEntries(['joinDate', 'location', 'interests', 'occupation', 'twitter', 'discord', 'website']
+    .map((key) => [key, $(`identityLink-${key}`).value.trim()]));
 
   try {
     if (name !== profile?.name) await profileAction({ action: 'rename', id: profile.id, name });
-    const d = await postJson('/api/settings', { country, tagline }, 'saving failed');
+    const d = await postJson('/api/settings', { country, tagline, profileLinks, profileDevices, profileDefaultMode }, 'saving failed');
     settings = d.settings;
     await Promise.all([loadState(), loadProfile()]);
     // Only what the server may have changed: the other fields may be being typed in.
@@ -2922,9 +3089,14 @@ async function saveIdentity() {
   }
 }
 
-for (const id of ['identityName', 'identityCountry', 'identityTagline']) {
+for (const id of ['identityName', 'identityCountry', 'identityTagline', 'identityLink-joinDate', 'identityLink-location', 'identityLink-interests', 'identityLink-occupation', 'identityLink-twitter', 'identityLink-discord', 'identityLink-website']) {
   $(id).onchange = () => void saveIdentity();
 }
+$('identityDevices').addEventListener('change', (event) => {
+  if (event.target.id === 'identityDefaultMode') event.target.dataset.touched = 'true';
+  void saveIdentity();
+});
+$('identityDevices').addEventListener('submit', (event) => event.preventDefault());
 
 /* --- images ------------------------------------------------------------- */
 
@@ -2934,6 +3106,12 @@ $('profileEdit').addEventListener('click', async (e) => {
     uploadKind = upload.dataset.upload;
     $('identityFile').value = '';
     $('identityFile').click();
+    return;
+  }
+
+  const crop = e.target.closest('[data-crop]');
+  if (crop) {
+    await cropExistingImage(crop.dataset.crop);
     return;
   }
 
@@ -2973,6 +3151,194 @@ $('identityFile').onchange = async () => {
   const kind = uploadKind;
   if (!file || !kind) return;
 
+  try {
+    if (await isAnimatedImage(file)) {
+      identityHint(t('imageCrop.animated'));
+      await uploadIdentityImage(file, kind);
+      return;
+    }
+    await openImageCrop(file, kind);
+  } catch (err) {
+    identityHint(err.message, true);
+  }
+};
+
+/** Canvas cropping keeps a still frame only; animated sources are uploaded without alteration. */
+async function isAnimatedImage(file) {
+  const type = file.type.toLowerCase();
+  if (type === 'image/gif' || /\.gif$/i.test(file.name)) return true;
+  if (!['image/png', 'image/webp'].includes(type)) return false;
+  const bytes = await file.slice(0, Math.min(file.size, 1024 * 1024)).arrayBuffer();
+  const header = new TextDecoder().decode(bytes);
+  return type === 'image/png' ? header.includes('acTL') : header.includes('ANIM') || header.includes('ANMF');
+}
+
+/** Opens a square avatar or 4:1 banner cropper before the image is sent to the server. */
+async function openImageCrop(file, kind) {
+  if (!['avatar', 'cover'].includes(kind)) throw new Error('Unknown image type');
+  if (await isAnimatedImage(file)) throw new Error(t('imageCrop.animated'));
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  image.src = url;
+  try {
+    await image.decode();
+  } catch {
+    URL.revokeObjectURL(url);
+    throw new Error(t('common.uploadFailed'));
+  }
+  const frame = $('imageCropFrame');
+  frame.classList.toggle('image-crop__frame--cover', kind === 'cover');
+  $('imageCropTitle').textContent = kind === 'cover' ? t('profileEdit.banner') : t('profileEdit.picture');
+  const source = $('imageCropSource');
+  source.src = url;
+  try {
+    await source.decode();
+  } catch {
+    source.removeAttribute('src');
+    URL.revokeObjectURL(url);
+    throw new Error(t('common.uploadFailed'));
+  }
+  cropSourceFile = file;
+  cropSourceUrl = url;
+  cropImageSize = { width: image.naturalWidth, height: image.naturalHeight };
+  source.draggable = false;
+  // Start slightly zoomed in so even an image already close to 4:1 can be repositioned.
+  $('imageCropZoom').value = '1.25';
+  $('imageCropApply').disabled = false;
+  const cropModal = $('imageCropModal');
+  if (kind === 'cover' && profileEditOpen()) {
+    const coverEditor = $('profileEditPopup').querySelector('.profile-cover-change-popup');
+    $('imageCropUploadSlot')?.append($('coverPopupUpload'));
+    coverEditor.append(cropModal);
+    cropModal.classList.add('image-crop-backdrop--inline');
+  } else {
+    document.body.append(cropModal);
+    cropModal.classList.remove('image-crop-backdrop--inline');
+  }
+  cropModal.hidden = false;
+  const base = Math.max(frame.clientWidth / image.naturalWidth, frame.clientHeight / image.naturalHeight);
+  const initialScale = base * Number($('imageCropZoom').value);
+  cropLeft = (frame.clientWidth - image.naturalWidth * initialScale) / 2;
+  cropTop = (frame.clientHeight - image.naturalHeight * initialScale) / 2;
+  cropPointer = null;
+  layoutImageCrop();
+  $('imageCropCancel').focus();
+}
+
+/** Re-open a saved picture in the cropper, including images copied by osu! import. */
+async function cropExistingImage(kind) {
+  const url = kind === 'avatar' ? profile?.avatarUrl : profile?.coverUrl;
+  if (!url) return;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(t('common.uploadFailed'));
+    const blob = await response.blob();
+    const extension = blob.type === 'image/png' ? 'png' : blob.type === 'image/jpeg' ? 'jpg' : blob.type === 'image/gif' ? 'gif' : 'webp';
+    uploadKind = kind;
+    await openImageCrop(new File([blob], `profile-${kind}.${extension}`, { type: blob.type || 'image/webp' }), kind);
+  } catch (err) {
+    identityHint(err.message, true);
+  }
+}
+
+function layoutImageCrop() {
+  const frame = $('imageCropFrame');
+  const source = $('imageCropSource');
+  if (!cropImageSize.width || !frame.clientWidth || !frame.clientHeight) return;
+  const zoom = Number($('imageCropZoom').value) || 1;
+  const base = Math.max(frame.clientWidth / cropImageSize.width, frame.clientHeight / cropImageSize.height);
+  const width = cropImageSize.width * base * zoom;
+  const height = cropImageSize.height * base * zoom;
+  cropLeft = Math.min(0, Math.max(frame.clientWidth - width, cropLeft));
+  cropTop = Math.min(0, Math.max(frame.clientHeight - height, cropTop));
+  source.style.width = `${width}px`;
+  source.style.height = `${height}px`;
+  source.style.left = `${cropLeft}px`;
+  source.style.top = `${cropTop}px`;
+  cropScale = base * zoom;
+}
+
+function closeImageCrop() {
+  $('imageCropModal').hidden = true;
+  if ($('imageCropModal').classList.contains('image-crop-backdrop--inline')) {
+    $('profileCoverActions')?.append($('coverPopupUpload'));
+    const coverEditor = $('profileEditPopup').querySelector('.profile-cover-change-popup');
+    coverEditor.append($('imageCropModal'));
+    $('imageCropModal').classList.remove('image-crop-backdrop--inline');
+  } else {
+    document.body.append($('imageCropModal'));
+  }
+  $('imageCropSource').removeAttribute('src');
+  if (cropSourceUrl) URL.revokeObjectURL(cropSourceUrl);
+  cropSourceUrl = null;
+  cropSourceFile = null;
+  cropImageSize = { width: 0, height: 0 };
+  cropPointer = null;
+}
+
+$('imageCropCancel').onclick = closeImageCrop;
+closeOnBackdrop($('imageCropModal'), closeImageCrop);
+$('imageCropZoom').oninput = () => {
+  const frame = $('imageCropFrame');
+  const oldScale = cropScale;
+  const base = Math.max(frame.clientWidth / cropImageSize.width, frame.clientHeight / cropImageSize.height);
+  const nextScale = base * Number($('imageCropZoom').value);
+  const ratio = nextScale / oldScale;
+  cropLeft = frame.clientWidth / 2 - (frame.clientWidth / 2 - cropLeft) * ratio;
+  cropTop = frame.clientHeight / 2 - (frame.clientHeight / 2 - cropTop) * ratio;
+  layoutImageCrop();
+};
+
+$('imageCropFrame').addEventListener('pointerdown', (event) => {
+  if (!cropSourceFile || event.button !== 0) return;
+  event.preventDefault();
+  cropPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  $('imageCropFrame').setPointerCapture(event.pointerId);
+});
+$('imageCropFrame').addEventListener('pointermove', (event) => {
+  if (!cropPointer || cropPointer.id !== event.pointerId) return;
+  cropLeft += event.clientX - cropPointer.x;
+  cropTop += event.clientY - cropPointer.y;
+  cropPointer.x = event.clientX;
+  cropPointer.y = event.clientY;
+  layoutImageCrop();
+});
+$('imageCropFrame').addEventListener('pointerup', () => { cropPointer = null; });
+$('imageCropFrame').addEventListener('lostpointercapture', () => { cropPointer = null; });
+$('imageCropFrame').addEventListener('pointercancel', () => { cropPointer = null; });
+window.addEventListener('resize', layoutImageCrop);
+
+$('imageCropApply').onclick = async () => {
+  if (!cropSourceFile || !cropImageSize.width) return;
+  const button = $('imageCropApply');
+  button.disabled = true;
+  try {
+    const frame = $('imageCropFrame');
+    const cover = uploadKind === 'cover';
+    const outputWidth = cover ? 1600 : 512;
+    const outputHeight = cover ? 400 : 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = outputWidth;
+    canvas.height = outputHeight;
+    const context = canvas.getContext('2d');
+    const sourceX = -cropLeft / cropScale;
+    const sourceY = -cropTop / cropScale;
+    const sourceWidth = frame.clientWidth / cropScale;
+    const sourceHeight = frame.clientHeight / cropScale;
+    context.drawImage($('imageCropSource'), sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, outputWidth, outputHeight);
+    const blob = await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error(t('common.uploadFailed'))), 'image/webp', 0.92));
+    const name = `${cropSourceFile.name.replace(/\.[^.]+$/, '')}-cropped.webp`;
+    const cropped = new File([blob], name, { type: 'image/webp' });
+    closeImageCrop();
+    await uploadIdentityImage(cropped, uploadKind);
+  } catch (err) {
+    button.disabled = false;
+    identityHint(err.message, true);
+  }
+};
+
+async function uploadIdentityImage(file, kind) {
+
   // Said in Profiles and in the cover's popup, whichever it was chosen from.
   const say = (message, isError) => {
     identityHint(message, isError);
@@ -2990,7 +3356,7 @@ $('identityFile').onchange = async () => {
   } catch (err) {
     say(err.message, true);
   }
-};
+}
 
 /* --- importing from an osu! account ------------------------------------ */
 
@@ -3010,11 +3376,11 @@ $('identityFile').onchange = async () => {
  * while it was tracking. Wanting that overruled is a decision worth ticking a box for.
  */
 const IMPORT_DEFAULTS = {
-  avatar: true, cover: true, country: true, aboutMe: true, profileHue: true, mappedBeatmaps: false,
+  avatar: true, cover: true, country: true, aboutMe: true, profileHue: true, profileLinks: true, mappedBeatmaps: false,
   favorites: false, bestPerformances: false, pinnedScores: false, firstPlaces: false, medals: false,
 };
 const IMPORT_FAVORITES_ONLY = {
-  avatar: false, cover: false, country: false, aboutMe: false, profileHue: false, mappedBeatmaps: false,
+  avatar: false, cover: false, country: false, aboutMe: false, profileHue: false, profileLinks: false, mappedBeatmaps: false,
   favorites: true, bestPerformances: false, pinnedScores: false, firstPlaces: false, medals: false,
 };
 
@@ -3802,7 +4168,14 @@ $('declinedList').onclick = async (e) => {
 
 /** The page Settings shows, kept while the page is open so the dialog reopens where it was left. */
 let settingsPage = 'profile';
-const SETTINGS_PAGES = ['profile', 'scores', 'appearance', 'tracking', 'calculator', 'removed', 'declined', 'share', 'system'];
+const SETTINGS_PAGES = ['profile', 'scores', 'appearance', 'tracking', 'share'];
+
+// Scores & pp owns the calculator settings as well: both control how a score is priced.
+const ppCalculatorSection = $('ppCalculator').closest('.settings-page');
+$('settingsPages').querySelector('[data-page="scores"]').append($('ppCalculator'));
+ppCalculatorSection.remove();
+const ppCalculatorHeading = $('ppCalculator').querySelector('.settings-page__title');
+ppCalculatorHeading.className = 'settings-group';
 
 /** The install's settings, from config.json: what the controls show, and what a failed save goes back to. */
 function fillInstallSettings() {
@@ -3818,6 +4191,14 @@ function fillInstallSettings() {
   $('showCountryRankSetting').checked = app.config?.showCountryRank !== false;
   $('showOnlineStatsSetting').checked = app.config?.showOnlineStats === true;
   $('stickySectionTabsSetting').checked = app.config?.stickySectionTabs === true;
+  for (const [key, id] of [
+    ['profileBehavior', 'profileBehaviorSetting'],
+    ['ppCalcBehavior', 'ppCalcBehaviorSetting'],
+    ['backfillBehavior', 'backfillBehaviorSetting'],
+    ['filterBehavior', 'filterBehaviorSetting'],
+  ]) {
+    $(id).value = app.config?.[key] === 'settings' ? 'settings' : 'card';
+  }
   $('lowerGradesSetting').value = ['off', 'always'].includes(app.config?.lowerGrades) ? app.config.lowerGrades : 'hover';
   const customName = app.config?.customFont ? app.config.customFontName ?? '' : '';
   $('fontCustomOption').textContent = customName;
@@ -3854,9 +4235,38 @@ function renderSettingsNav() {
   $('navFilterMark').hidden = !filterNarrowing;
 }
 
+/** Keep related settings in one navigable page while preserving each section's existing controls. */
+let settingsSectionsMerged = false;
+function mergeSettingsSections() {
+  if (settingsSectionsMerged) return;
+  const groups = [
+    { page: 'tracking', sections: ['declined', 'removed'] },
+    { page: 'share', sections: ['system'] },
+  ];
+  for (const { page, sections } of groups) {
+    const target = $('settingsPages').querySelector(`[data-page="${page}"]`);
+    for (const name of sections) {
+      const section = $('settingsPages').querySelector(`[data-page="${name}"]`);
+      section.classList.remove('settings-page');
+      section.classList.add('settings-subsection');
+      section.removeAttribute('data-page');
+      section.hidden = false;
+      const heading = section.querySelector('.settings-page__title');
+      if (heading && name === 'system') heading.classList.replace('settings-page__title', 'settings-group');
+      target.append(section);
+    }
+  }
+  settingsSectionsMerged = true;
+}
+
 /** Each page fetches what it shows when it is shown, so a page nobody opens costs nothing. */
 function showSettingsPage(page) {
+  mergeSettingsSections();
+  if (page === 'calculator') page = 'scores';
+  if (page === 'removed' || page === 'declined') page = 'tracking';
+  if (page === 'system') page = 'share';
   settingsPage = SETTINGS_PAGES.includes(page) ? page : 'profile';
+  if (settingsPage === 'profile') renderProfiles();
   for (const item of $('settingsNav').querySelectorAll('[data-settings-page]')) {
     const active = item.dataset.settingsPage === settingsPage;
     item.classList.toggle('settings-nav__item--active', active);
@@ -3870,11 +4280,13 @@ function showSettingsPage(page) {
   // The cover's import notice shows whenever Import from osu! is out of sight.
   renderOsuImport(osuImportState);
   if (settingsPage === 'tracking') void loadOsuFolders();
-  if (settingsPage === 'calculator') void loadPpSource();
-  if (settingsPage === 'removed') void renderRemovedScores();
-  if (settingsPage === 'declined') void renderDeclinedPlays();
-  if (settingsPage === 'share') renderSharePage();
-  if (settingsPage === 'system') {
+  if (settingsPage === 'scores') void loadPpSource();
+  if (settingsPage === 'tracking') {
+    void renderRemovedScores();
+    void renderDeclinedPlays();
+  }
+  if (settingsPage === 'share') {
+    renderSharePage();
     void loadStartup();
     void showDataFolder();
     void loadCloud();
@@ -3920,6 +4332,32 @@ closeOnBackdrop($('settingsModal'), closeSettings);
 $('settingsNav').onclick = (e) => {
   const item = e.target.closest('[data-settings-page]');
   if (item) showSettingsPage(item.dataset.settingsPage);
+};
+
+/** Ask the updater for a fresh release check from Settings -> System. */
+$('updateCheckBtn').onclick = async () => {
+  const button = $('updateCheckBtn');
+  button.disabled = true;
+  settingsHint(t('update.checkingForUpdates'));
+  try {
+    const update = await postJson('/api/update', {}, 'checking for updates failed');
+    app = { ...app, update };
+    renderUpdate();
+    if (update.available && update.blocked == null) {
+      settingsHint(t('update.found', { version: update.latestVersion }));
+      openUpdate();
+    } else if (update.blocked) {
+      settingsHint(update.blocked, true);
+    } else if (update.error) {
+      settingsHint(update.error, true);
+    } else {
+      settingsHint(t('update.noneAvailable'));
+    }
+  } catch (err) {
+    settingsHint(err.message, true);
+  } finally {
+    button.disabled = false;
+  }
 };
 
 /** Said in the dialog's status line, not as a toast: a change is made often, and the line is where the eye is. */
@@ -4071,6 +4509,16 @@ $('stickySectionTabsSetting').onchange = () => {
   applyStickySectionTabs({ stickySectionTabs });
   void saveInstallSetting({ stickySectionTabs }, { redraw: false });
 };
+
+// Each Options shortcut can open its card directly or take the longer route through Settings.
+for (const [key, id] of [
+  ['profileBehavior', 'profileBehaviorSetting'],
+  ['ppCalcBehavior', 'ppCalcBehaviorSetting'],
+  ['backfillBehavior', 'backfillBehaviorSetting'],
+  ['filterBehavior', 'filterBehaviorSetting'],
+]) {
+  $(id).onchange = () => void saveInstallSetting({ [key]: $(id).value === 'settings' ? 'settings' : 'card' }, { redraw: false });
+}
 
 // How many decimals pp is shown with (issue #42), from its arrows or typed. Applied before the
 // redraw, so the page is drawn with it rather than with what it was.
@@ -4895,19 +5343,18 @@ async function runRecompute(all = false) {
 
 let profiles = [];
 
-const profileHint = (message, isError) => hint('profileHint', message, isError);
-
-/** Font Awesome's `chevron-down`, the cover toggle's glyph; up is the same path mirrored. */
-const CHEVRON_PATH =
-  'M233.4 406.6L383.5 256.5c12.5-12.5 12.5-32.8 0-45.3l-22.6-22.6c-12.5-12.5-32.8-12.5-45.3 0L208 296.2 100.3 188.5c-12.5-12.5-32.8-12.5-45.3 0l-22.6 22.6c-12.5 12.5-12.5 32.8 0 45.3l150.1 150.1c14.1 14.1 36.8 14.1 50.9 0z';
+const profileHint = (message, isError) => {
+  hint('profileHint', message, isError);
+  hint('settingsProfileHint', message, isError);
+};
 
 /** A row's up and down arrows, which move it one place in the list. None with one profile. */
 function profileMoveButtons(p, index) {
   if (profiles.length < 2) return '';
   const arrow = (by, label, first) => `<button type="button" data-act="move" data-by="${by}" data-id="${p.id}"
       title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"${first ? ' disabled' : ''}>
-      <svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="${CHEVRON_PATH}"${
-        by < 0 ? ` transform="${CHEVRON_FLIP}"` : ''
+      <svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="${CHEVRON_UP_PATH}"${
+        by > 0 ? ` transform="${CHEVRON_FLIP}"` : ''
       }/></svg></button>`;
   return `<div class="profile-row__move">
     ${arrow(-1, t('profiles.moveUp'), index === 0)}
@@ -4916,7 +5363,7 @@ function profileMoveButtons(p, index) {
 }
 
 function renderProfiles() {
-  $('profileList').innerHTML = profiles
+  const html = profiles
     .map((p, index) => {
       const count = { n: fmt(p.scoreCount) };
       const plays =
@@ -4927,31 +5374,25 @@ function renderProfiles() {
       // The only profile cannot be deleted: the app must always have somewhere to write.
       const canDelete = profiles.length > 1;
       const deleteLabel = canDelete ? t('profiles.delete') : t('profiles.onlyProfile');
-      return `<div class="profile-row${p.active ? ' profile-row--active' : ''}">
+      return `<div class="profile-row${p.active ? ' profile-row--active' : ''}" data-profile-row="${p.id}"${p.active ? ' aria-current="true"' : ''}>
         ${profileMoveButtons(p, index)}
-        <div class="profile-row__name">
-          ${escapeHtml(p.name)}
-          <div class="profile-row__meta">${plays} &middot; ${escapeHtml(
+        ${p.active ? `<div class="profile-row__name">${escapeHtml(p.name)}<span class="profile-row__meta">${plays} &middot; ${escapeHtml(
             t('profiles.since', { date: since }),
-          )}</div>
-        </div>
+          )}</span></div>` : `<button type="button" class="profile-row__name" data-act="switch" data-id="${p.id}" aria-label="${escapeHtml(t('profiles.switchTo'))}: ${escapeHtml(p.name)}">${escapeHtml(p.name)}<span class="profile-row__meta">${plays} &middot; ${escapeHtml(
+            t('profiles.since', { date: since }),
+          )}</span></button>`}
         <div class="profile-row__actions">
           <button type="button" class="danger profile-row__delete" data-act="delete" data-id="${p.id}"
                   aria-label="${escapeHtml(deleteLabel)}"
                   title="${escapeHtml(deleteLabel)}"${canDelete ? '' : ' disabled'}>
             <svg viewBox="0 0 448 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M432 32H312l-9.4-18.7A24 24 0 0 0 281.1 0H166.8a23.72 23.72 0 0 0-21.4 13.3L136 32H16A16 16 0 0 0 0 48v32a16 16 0 0 0 16 16h416a16 16 0 0 0 16-16V48a16 16 0 0 0-16-16zM53.2 467a48 48 0 0 0 47.9 45h245.8a48 48 0 0 0 47.9-45L416 128H32z"/></svg>
           </button>
-          ${
-            p.active
-              ? ''
-              : `<button type="button" data-act="switch" data-id="${p.id}">${escapeHtml(
-                  t('profiles.switchTo'),
-                )}</button>`
-          }
         </div>
       </div>`;
     })
     .join('');
+  $('profileList').innerHTML = html;
+  $('settingsProfileList').innerHTML = html;
 }
 
 async function profileAction(payload) {
@@ -4963,58 +5404,61 @@ async function profileAction(payload) {
   return data;
 }
 
-/** The profiles, to switch between, create, rename and delete. Who one is, is Settings -> Profile. */
+/** Open the profile switcher in the chosen presentation. Identity editing stays in Settings. */
 function openProfiles() {
   // A shared copy is read-only.
   if (isStatic) return;
   setMenuOpen(false);
   $('newProfileName').value = '';
   $('profileCreateChoice').hidden = true;
+  $('settingsNewProfileName').value = '';
+  $('settingsProfileCreateChoice').hidden = true;
   profileHint(' ');
   renderProfiles();
-  $('profilesModal').hidden = false;
-  $('profilesClose').focus();
+  if (app.config?.profileBehavior === 'settings') openSettings('profile');
+  else {
+    $('profilesModal').hidden = false;
+    $('profilesClose').focus();
+  }
 }
 
-const closeProfiles = () => {
-  $('profilesModal').hidden = true;
-};
-
 $('optProfiles').onclick = () => openProfiles();
-$('profilesClose').onclick = closeProfiles;
+$('profilesClose').onclick = () => { $('profilesModal').hidden = true; };
 $('profilesEdit').onclick = () => {
-  closeProfiles();
+  $('profilesModal').hidden = true;
   openSettings('profile');
 };
-closeOnBackdrop($('profilesModal'), closeProfiles);
-
-
-$('profileList').onclick = async (e) => {
+closeOnBackdrop($('profilesModal'), () => { $('profilesModal').hidden = true; });
+async function handleProfileListClick(e, list) {
   const button = e.target.closest('[data-act]');
-  if (!button) return;
-  const id = Number(button.dataset.id);
+  const row = e.target.closest('[data-profile-row]');
+  if (!button && !row) return;
+  if (button && !['move', 'delete', 'switch'].includes(button.dataset.act)) return;
+  if (button && button.disabled) return;
+  const id = Number(button?.dataset.id ?? row.dataset.profileRow);
   const profile = profiles.find((p) => p.id === id);
   if (!profile) return;
 
   try {
-    if (button.dataset.act === 'move') {
+    if (button?.dataset.act === 'move') {
       const by = Number(button.dataset.by);
       await profileAction({ action: 'move', id, by });
       // The list is drawn again: focus stays on the arrow just used, or its pair at an end.
-      const arrows = [...$('profileList').querySelectorAll(`[data-act="move"][data-id="${id}"]`)];
+      const arrows = [...list.querySelectorAll(`[data-act="move"][data-id="${id}"]`)];
       (arrows.find((a) => Number(a.dataset.by) === by && !a.disabled) ?? arrows.find((a) => !a.disabled))?.focus();
       return;
     }
 
-    if (button.dataset.act === 'switch') {
+    if (button?.dataset.act === 'switch' && !profile.active) {
       await profileAction({ action: 'switch', id });
       toast(t('profiles.nowTracking', { name: profile.name }));
       await Promise.all([loadState(), loadProfile()]);
+      renderProfileEdit();
       profileHint(t('profiles.switched', { name: profile.name }));
       return;
     }
 
-    if (button.dataset.act === 'delete') {
+    if (button?.dataset.act === 'delete') {
       const doomed = { name: profile.name, n: profile.scoreCount };
       const warning =
         profile.scoreCount > 0
@@ -5031,60 +5475,66 @@ $('profileList').onclick = async (e) => {
         n: fmt(data.deletedScores),
       }));
       await Promise.all([loadState(), loadProfile()]);
+      renderProfileEdit();
       profileHint(t('profiles.deleted', { name: profile.name }));
     }
   } catch (err) {
     profileHint(err.message, true);
   }
-};
+}
+
+$('profileList').onclick = (e) => void handleProfileListClick(e, $('profileList'));
+$('settingsProfileList').onclick = (e) => void handleProfileListClick(e, $('settingsProfileList'));
 
 /*
  * Create asks how the new profile starts (#51): fresh, or as a copy of a profile, the one in use
  * picked to begin with. Renaming is Edit profile's, so the list itself only switches and deletes.
  */
-$('profileCreate').onclick = () => {
-  const name = $('newProfileName').value.trim();
+function beginProfileCreate(manager) {
+  const name = $(manager.name).value.trim();
   if (!name) {
     profileHint(t('profiles.needName'), true);
-    $('newProfileName').focus();
+    $(manager.name).focus();
     return;
   }
-  $('profileCopyFrom').innerHTML = profiles
+  $(manager.copyFrom).innerHTML = profiles
     .map((p) => `<option value="${p.id}"${p.active ? ' selected' : ''}>${escapeHtml(p.name)}</option>`)
     .join('');
-  $('profileCreateChoice').hidden = false;
-  $('profileStartFresh').focus();
-};
+  $(manager.choice).hidden = false;
+  $(manager.startFresh).focus();
+}
 
-$('profileStartFresh').onclick = () => void createProfile(null);
-$('profileDuplicate').onclick = () => void createProfile(Number($('profileCopyFrom').value));
+const PROFILE_MANAGERS = [
+  { name: 'newProfileName', create: 'profileCreate', choice: 'profileCreateChoice', copyFrom: 'profileCopyFrom', startFresh: 'profileStartFresh', duplicate: 'profileDuplicate' },
+  { name: 'settingsNewProfileName', create: 'settingsProfileCreate', choice: 'settingsProfileCreateChoice', copyFrom: 'settingsProfileCopyFrom', startFresh: 'settingsProfileStartFresh', duplicate: 'settingsProfileDuplicate' },
+];
+for (const manager of PROFILE_MANAGERS) {
+  $(manager.create).onclick = () => beginProfileCreate(manager);
+  $(manager.startFresh).onclick = () => void createProfile(null, manager);
+  $(manager.duplicate).onclick = () => void createProfile(Number($(manager.copyFrom).value), manager);
+  $(manager.name).onkeydown = (e) => { if (e.key === 'Enter') $(manager.create).click(); };
+  $(manager.name).oninput = () => { $(manager.choice).hidden = true; };
+}
 
 /** A new profile, fresh or a copy of `copyFrom` (an id), switched to at once. */
-async function createProfile(copyFrom) {
-  const name = $('newProfileName').value.trim();
+async function createProfile(copyFrom, manager) {
+  const name = $(manager.name).value.trim();
   if (!name) return;
-  for (const id of ['profileStartFresh', 'profileDuplicate']) $(id).disabled = true;
+  for (const id of [manager.startFresh, manager.duplicate]) $(id).disabled = true;
   try {
     await profileAction({ action: 'create', name, ...(copyFrom === null ? {} : { copyFrom }) });
-    $('newProfileName').value = '';
-    $('profileCreateChoice').hidden = true;
+    $(manager.name).value = '';
+    $(manager.choice).hidden = true;
     toast(t('profiles.createdToast', { name }));
     await Promise.all([loadState(), loadProfile()]);
+    renderProfileEdit();
     profileHint(t('profiles.created', { name }));
   } catch (err) {
     profileHint(err.message, true);
   } finally {
-    for (const id of ['profileStartFresh', 'profileDuplicate']) $(id).disabled = false;
+    for (const id of [manager.startFresh, manager.duplicate]) $(id).disabled = false;
   }
 }
-
-$('newProfileName').onkeydown = (e) => {
-  if (e.key === 'Enter') $('profileCreate').click();
-};
-// A changed name asks again.
-$('newProfileName').oninput = () => {
-  $('profileCreateChoice').hidden = true;
-};
 
 /* ------------------------------------------------------- export and backup */
 
@@ -5234,12 +5684,6 @@ for (const button of document.querySelectorAll('[data-app-reset]')) {
 
 /* ------------------------------------------------------ import past plays */
 
-/** `datetime-local` wants a local-time ISO string with no zone suffix. */
-function toLocalInput(ms) {
-  const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000);
-  return d.toISOString().slice(0, 16);
-}
-
 /*
  * The range to import, as the server takes it: `since` 0 for the earliest play on this
  * computer, `until` null for now. Either end, ticked, stands open; untouched, its date is used.
@@ -5376,7 +5820,7 @@ $('backfillOpenFilter').onclick = () => {
 function applyPreset(hours) {
   $('backfillFromEarliest').checked = hours === 'all';
   $('backfillToNow').checked = true;
-  if (hours !== 'all') $('backfillSince').value = toLocalInput(Date.now() - hours * 3600_000);
+  if (hours !== 'all') $('backfillSince').value = localDateTimeInput(Date.now() - hours * 3600_000);
   markPreset(hours);
   renderRange();
 }
@@ -5417,7 +5861,10 @@ function markPreset(hours) {
   }
 }
 
-$('optBackfill').onclick = openBackfill;
+$('optBackfill').onclick = () => {
+  if (app.config?.backfillBehavior === 'settings') openSettings('tracking', { section: 'settingsBackfillOpen' });
+  else openBackfill();
+};
 $('settingsBackfillOpen').onclick = openBackfill;
 $('backfillCancel').onclick = closeBackfill;
 closeOnBackdrop($('backfillModal'), closeBackfill);
@@ -5438,7 +5885,7 @@ $('backfillSince').onchange = $('backfillUntil').onchange = () => {
 $('backfillFromEarliest').onchange = () => {
   // Opening From again starts where it was, or at a day ago if it never had a date.
   if (!$('backfillFromEarliest').checked && !$('backfillSince').value) {
-    $('backfillSince').value = toLocalInput(Date.now() - 24 * 3600_000);
+    $('backfillSince').value = localDateTimeInput(Date.now() - 24 * 3600_000);
   }
   renderRange();
   resetBackfillPreview(t('backfill.cutoffChanged'));
@@ -5447,7 +5894,7 @@ $('backfillFromEarliest').onchange = () => {
 $('backfillToNow').onchange = () => {
   // An end is picked starting from now: the one moment certain to be after any From.
   if (!$('backfillToNow').checked && !$('backfillUntil').value) {
-    $('backfillUntil').value = toLocalInput(Date.now());
+    $('backfillUntil').value = localDateTimeInput(Date.now());
   }
   renderRange();
   resetBackfillPreview(t('backfill.cutoffChanged'));
@@ -5932,7 +6379,8 @@ $('settingsFilterOpen').onclick = () => void openFilter();
 // The quicker way to it, alone rather than over Settings.
 $('optFilter').onclick = () => {
   setMenuOpen(false);
-  void openFilter();
+  if (app.config?.filterBehavior === 'settings') openSettings('tracking', { section: 'filterRow' });
+  else void openFilter();
 };
 
 
@@ -5951,7 +6399,8 @@ async function savePpCalcClassic(on) {
 
 $('optPpCalc').onclick = () => {
   setMenuOpen(false);
-  openPpCalculator(mode);
+  if (app.config?.ppCalcBehavior === 'settings') openSettings('calculator', { section: 'settingsOpenPpCalculator' });
+  else openPpCalculator(mode);
 };
 $('settingsOpenPpCalculator').onclick = () => openPpCalculator(mode);
 
@@ -6232,6 +6681,18 @@ on('app-config', (e) => {
 // Pin, unpin and remove all change what the page should be showing.
 // Another tab favouriting or unfavouriting changes this one's cards and menus.
 on('favorites', () => loadProfile());
+// Metadata enrichment is deliberately asynchronous after local favorite imports. Refresh at a
+// modest cadence while the queue drains, then once more when it becomes idle, so placeholder
+// cards turn into full osu! cards without reloading the page for every individual request.
+let favoriteMetadataRefreshAt = 0;
+on('favorite-metadata', (e) => {
+  const status = JSON.parse(e.data);
+  const now = Date.now();
+  if (status.pending === 0 || now - favoriteMetadataRefreshAt >= 5000) {
+    favoriteMetadataRefreshAt = now;
+    loadProfile();
+  }
+});
 // The linked account's own beatmapsets, asked for again (#64).
 on('beatmapsets', () => loadProfile());
 // Medals copied from osu!: shown, never announced as unlocked -- see forgetAnnouncedMedals.

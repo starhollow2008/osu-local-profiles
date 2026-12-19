@@ -13,7 +13,7 @@
  * checked again by the server (POST /api/manual-score), and the pp stored comes from osu!'s
  * calculator, never from this form.
  */
-import { escapeHtml, fmt, pct } from './format.js';
+import { escapeHtml, fmt, localDateTimeInput, pct } from './format.js';
 import { modDefinition } from './badges.js';
 import {
   beatmapLine,
@@ -97,7 +97,7 @@ export function openManual(added) {
   $('manualChosen').hidden = true;
   $('manualForm').hidden = true;
   for (const id of ['manualCombo', 'manualTotal']) $(id).value = '';
-  $('manualPlayedAt').value = toLocalInput(Date.now());
+  $('manualPlayedAt').value = localDateTimeInput(Date.now());
   $('manualAdd').disabled = true;
   say(' ');
   $('manualModal').hidden = false;
@@ -110,12 +110,6 @@ export function closeManual() {
   clearTimeout(priceTimer);
   started++;
   priced++;
-}
-
-/** A time as a datetime-local box takes it, in this computer's time zone. */
-function toLocalInput(ms) {
-  const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000);
-  return d.toISOString().slice(0, 16);
 }
 
 /* ---------------------------------------------------------------- beatmap */

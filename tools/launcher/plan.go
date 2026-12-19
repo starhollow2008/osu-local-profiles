@@ -190,7 +190,7 @@ func statusText(state appState, tracking bool, port int) string {
 		return "Starting..."
 	case stateRunning:
 		if tracking {
-			return "Tracking at localhost:" + itoa(port)
+			return "Tracking at localhost:" + strconv.Itoa(port)
 		}
 		return "Paused - open the page to resume"
 	case stateStopping:
@@ -294,18 +294,7 @@ func applyError(status int, raw []byte) string {
 	if json.Unmarshal(raw, &body) == nil && body.Error != "" {
 		return body.Error
 	}
-	return "the app answered " + itoa(status)
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b []byte
-	for ; n > 0; n /= 10 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-	}
-	return string(b)
+	return "the app answered " + strconv.Itoa(status)
 }
 
 // lastLines is the end of the app's log, for the message shown when it stops with an error:

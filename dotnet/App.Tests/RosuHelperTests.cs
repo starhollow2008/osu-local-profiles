@@ -10,9 +10,10 @@ namespace OsuLocalProfiles.Tests;
 /// </summary>
 public sealed class RosuHelperTests : IDisposable
 {
-    private readonly string data = Directory.CreateTempSubdirectory("olp-rosu-").FullName;
+    private readonly TempDirectory temp = new("olp-rosu-");
+    private string data => temp.Root;
 
-    public void Dispose() => Directory.Delete(data, true);
+    public void Dispose() => temp.Dispose();
 
     [Fact]
     public void A_rework_is_named_by_its_month_and_only_those_the_wrapper_prices_are_reworks()

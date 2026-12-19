@@ -570,7 +570,7 @@ public static class Program
         return values;
     }
 
-    private static Ruleset RulesetFor(int legacyId) => legacyId switch
+    internal static Ruleset RulesetFor(int legacyId) => legacyId switch
     {
         0 => new OsuRuleset(),
         1 => new TaikoRuleset(),
@@ -593,14 +593,7 @@ public sealed class HelperScoreDecoder : LegacyScoreDecoder
         this.beatmap = beatmap;
     }
 
-    protected override Ruleset GetRuleset(int rulesetId) => rulesetId switch
-    {
-        0 => new OsuRuleset(),
-        1 => new TaikoRuleset(),
-        2 => new CatchRuleset(),
-        3 => new ManiaRuleset(),
-        _ => throw new ArgumentException($"unsupported ruleset id {rulesetId}"),
-    };
+    protected override Ruleset GetRuleset(int rulesetId) => Program.RulesetFor(rulesetId);
 
     protected override WorkingBeatmap GetBeatmap(string md5Hash) => beatmap;
 }

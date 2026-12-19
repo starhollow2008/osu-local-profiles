@@ -41,7 +41,7 @@ internal static partial class Server
     }
 
     /// <summary>A JSON body handed to its handler, and whatever the handler throws answered as a 500.</summary>
-    private static async Task WithBody(HttpContext context, Func<JsonElement, Task> handler)
+    private static async Task WithBody(HttpContext context, Func<JsonElement, Task> handler, int errorStatus = 500)
     {
         if (await ReadJsonBody(context) is not { } body) return;
         try
@@ -50,7 +50,7 @@ internal static partial class Server
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            await Json(context, new { error = e.Message }, 500);
+            await Json(context, new { error = e.Message }, errorStatus);
         }
     }
 
@@ -264,6 +264,16 @@ internal static partial class Server
             }
             patch["lowerGrades"] = lowerGrades;
         }
+        foreach (var key in new[] { "profileBehavior", "ppCalcBehavior", "backfillBehavior", "filterBehavior" })
+        {
+            if (Js.Get(body, key) is not { } behavior) continue;
+            if (!Js.IsString(behavior, out var where) || where is not ("card" or "settings"))
+            {
+                await Json(context, new { error = $"{key} must be card or settings" }, 400);
+                return;
+            }
+            patch[key] = behavior;
+        }
         if (Js.Get(body, "ppDecimals") is { } ppDecimals)
         {
             if (AppConfig.PpDecimals(ppDecimals) is null)
@@ -307,7 +317,7 @@ internal static partial class Server
                 current[key] = value;
                 opts.Config[key] = value;
             }
-            foreach (var key in new[] { "openBrowser", "language", "originalMetadata", "font", "starRating", "starRatingBadge", "judgements", "scoreBackgrounds", "otherClientMods", "otherClientModsNote", "rankTiers", "lowerGrades", "ppDecimals", "scoreBackgroundDim", "scoreBackgroundBlur", "scoreThumbnails", "sharedFavorites", "fontTorusChecked", "stickySectionTabs", "showCountryRank", "showOnlineStats", "updateRankEstimates", "readStableMemory" })
+            foreach (var key in new[] { "openBrowser", "language", "originalMetadata", "font", "starRating", "starRatingBadge", "judgements", "scoreBackgrounds", "otherClientMods", "otherClientModsNote", "rankTiers", "lowerGrades", "ppDecimals", "scoreBackgroundDim", "scoreBackgroundBlur", "scoreThumbnails", "sharedFavorites", "fontTorusChecked", "stickySectionTabs", "profileBehavior", "ppCalcBehavior", "backfillBehavior", "filterBehavior", "showCountryRank", "showOnlineStats", "updateRankEstimates", "readStableMemory" })
             {
                 if (patch.TryGetValue(key, out var value)) Set(key, value);
             }
@@ -636,11 +646,14 @@ internal static partial class Server
                 case "link":
                     await IdentityLink(context, opts, id, body);
                     return;
+                case "refresh-profile":
+                    await IdentityRefreshProfile(context, opts, id);
+                    return;
                 case "import":
                     await IdentityImport(context, opts, id, body);
                     return;
                 case "unlink":
-                    SettingsStore.Update(opts.Db, id, JsonText.From(new { linkedUserId = 0, linkedUsername = "" }), fallbacks);
+                    SettingsStore.Update(opts.Db, id, JsonText.From(new { linkedUserId = 0, linkedUsername = "", linkedProfile = (object?)null }), fallbacks);
                     // The account's own beatmapsets go with it (#64).
                     MappedBeatmapsets.Clear(opts.Db, id);
                     opts.Events.Broadcast("identity", new { linked = 0 });

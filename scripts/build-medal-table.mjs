@@ -23,6 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { serializeMedalTable } from './medal-table-json.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'dotnet', 'App', 'Calc', 'medal-definitions.json');
@@ -160,5 +161,5 @@ for (const ruleset of mods) {
   };
 }
 
-fs.writeFileSync(out, `${JSON.stringify(table, null, 2)}\n`);
+fs.writeFileSync(out, serializeMedalTable(table));
 console.log(`\nwrote ${path.relative(root, out)}`);

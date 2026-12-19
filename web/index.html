@@ -101,8 +101,8 @@
             started the app starts it again: the tray launcher, or start.sh, start.bat or npm start.
           -->
           <div class="quit-wrap">
-            <button class="quit-pill" id="quitBtn" type="button" aria-haspopup="true" aria-expanded="false">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v6M4.6 3.9a5.5 5.5 0 1 0 6.8 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-i18n="quitBtn.quit">Quit</span><span class="quit-pill__caret" aria-hidden="true">&#9662;</span>
+            <button class="quit-pill" id="quitBtn" type="button" aria-label="Quit" title="Quit" aria-haspopup="true" aria-expanded="false" data-i18n-attr="aria-label:quitBtn.quit;title:quitBtn.quit">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v6M4.6 3.9a5.5 5.5 0 1 0 6.8 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
             </button>
             <div class="menu quit-menu" id="quitMenu" hidden>
               <button id="quitRestart" type="button" data-i18n="quitMenu.restart" hidden>Restart</button>
@@ -138,10 +138,11 @@
       <div class="profile-edit-popup" id="profileEditPopup" hidden>
         <div class="profile-cover-change-popup">
           <h2 class="title title--profile-edit-popup" data-i18n="profileHue.banner">Banner</h2>
-          <div class="profile-hue__buttons">
+          <div class="profile-hue__buttons profile-cover-actions" id="profileCoverActions">
             <button type="button" class="btn-osu-big btn-osu-big--rounded" id="coverPopupUpload" data-i18n="profileHue.upload">Upload…</button>
-            <button type="button" class="btn-osu-big btn-osu-big--rounded" id="coverPopupRemove" data-i18n="profileHue.remove">Remove</button>
           </div>
+          <img class="profile-cover-menu-preview" id="profileCoverMenuPreview" alt="" hidden>
+          <button type="button" class="profile-cover-remove" id="coverPopupRemove" data-i18n="profileHue.remove" hidden>Remove</button>
         </div>
         <div class="profile-hue">
           <h2 class="title title--profile-edit-popup" id="hueTitle" data-i18n="profileHue.colour">Colour</h2>
@@ -242,14 +243,9 @@
     -->
     <div class="profile-info__cover-toggle">
       <button class="btn-circle btn-circle--page-toggle" id="coverToggle" type="button"
-              title="Hide the cover" data-i18n-attr="title:coverToggle.hide"
-              aria-label="Hide the cover" data-i18n-attr="aria-label:coverToggle.hide">
-        <!--
-          Font Awesome's `chevron-down`, pointed down. `cover.tsx` flips the class between
-          `fa-chevron-up` and `fa-chevron-down`; renderCoverToggle() mirrors this one instead
-          of carrying a second path, so the two are the same glyph and cannot drift apart.
-        -->
-        <svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M233.4 406.6L383.5 256.5c12.5-12.5 12.5-32.8 0-45.3l-22.6-22.6c-12.5-12.5-32.8-12.5-45.3 0L208 296.2 100.3 188.5c-12.5-12.5-32.8-12.5-45.3 0l-22.6 22.6c-12.5 12.5-12.5 32.8 0 45.3l150.1 150.1c14.1 14.1 36.8 14.1 50.9 0z"/></svg>
+              title="Hide the cover" aria-label="Hide the cover"
+              data-i18n-attr="title:coverToggle.hide;aria-label:coverToggle.hide">
+        <svg viewBox="0 0 448 512" width="10.5" height="12" aria-hidden="true"><path fill="currentColor" d="M240.971 130.524l194.343 194.343c9.373 9.373 9.373 24.569 0 33.941l-22.667 22.667c-9.357 9.357-24.522 9.375-33.901.04L224 227.495 69.255 381.516c-9.379 9.335-24.544 9.317-33.901-.04l-22.667-22.667c-9.373-9.373-9.373-24.569 0-33.941L207.03 130.525c9.372-9.373 24.568-9.373 33.941-.001z"/></svg>
       </button>
     </div>
   </div>
@@ -378,6 +374,9 @@
   </div>
 </div>
 
+<!-- osu-web's profile-page/links.tsx: account details and public profile links. -->
+<div class="profile-links band" id="profileLinks" hidden></div>
+
 <nav class="page-mode band" aria-label="Profile sections" data-i18n-attr="aria-label:page.label">
   <div class="band__inner page-mode__inner" id="sectionTabs"></div>
 </nav>
@@ -481,7 +480,7 @@
   <section class="page-extra" id="section-historical">
     <h2 class="title" data-i18n="section.historical">Historical</h2>
     <h3 class="title title--sub title--sub-first" data-i18n="section-historical.playHistory">Play History</h3>
-    <div class="page-extra__chart" id="playcountChart"></div>
+    <div class="page-extra__chart" id="playcountChart" data-oep-subsection-for="historical::play_history"></div>
     <h3 class="title title--sub"><span data-i18n="heading.mostPlayed">Most Played Beatmaps</span><span class="title__count" id="mostPlayedCount">0</span></h3>
     <div id="mostPlayed"></div>
   </section>
@@ -768,7 +767,7 @@
     <div class="audio-player__autoplay-control">
       <button type="button" class="audio-player__autoplay-button" id="audioAutoplay"
               aria-pressed="false" aria-label="Play next track automatically" title="Play next track automatically" data-i18n-attr="title:audioAutoplay.title;aria-label:audioAutoplay.label">
-        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 8.6A5.3 5.3 0 1 1 11.6 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9.2 1.8 13.4 2l-.4 4.3z" fill="currentColor"/></svg>
+        <svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M500.33 0h-47.41a12 12 0 0 0-12 12.57l4 82.76A247.42 247.42 0 0 0 256 8C119.34 8 7.9 119.53 8 256.19 8.1 393.07 119.1 504 256 504a247.1 247.1 0 0 0 166.18-63.91 12 12 0 0 0 .48-17.43l-34-34a12 12 0 0 0-16.38-.55A176 176 0 1 1 402.1 157.8l-101.53-4.87a12 12 0 0 0-12.57 12v47.41a12 12 0 0 0 12 12h200.33a12 12 0 0 0 12-12V12a12 12 0 0 0-12-12z"/></svg>
       </button>
     </div>
   </div>
@@ -788,6 +787,23 @@
 
 <!-- Outside every dialog: the picker is opened from script, and is never seen. -->
 <input type="file" id="identityFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+
+<div class="backdrop image-crop-backdrop" id="imageCropModal" hidden>
+  <section class="image-crop" role="dialog" aria-modal="true" aria-labelledby="imageCropTitle">
+    <h2 class="title" id="imageCropTitle" data-i18n="imageCrop.title">Crop image</h2>
+    <p class="setting__hint" data-i18n="imageCrop.drag">Drag to position. Use the slider to zoom.</p>
+    <div class="image-crop__upload-slot" id="imageCropUploadSlot"></div>
+    <div class="image-crop__frame" id="imageCropFrame"><img id="imageCropSource" alt=""></div>
+    <label class="image-crop__zoom" for="imageCropZoom">
+      <span data-i18n="imageCrop.zoom">Zoom</span>
+      <input id="imageCropZoom" type="range" min="1" max="3" step="0.01" value="1.25">
+    </label>
+    <div class="image-crop__actions" id="imageCropActions">
+      <button type="button" id="imageCropCancel" data-i18n="imageCrop.cancel">Cancel</button>
+      <button type="button" class="primary" id="imageCropApply" data-i18n="imageCrop.apply">Crop and upload</button>
+    </div>
+  </section>
+</div>
 
 <!--
   The one-time welcome on a brand-new install (dotnet/App/ProfileWrites.cs). It shows Import from osu! out of
@@ -920,20 +936,57 @@
         <button type="button" class="settings-nav__item" data-settings-page="profile" data-i18n="settingsPage.profile">Profile</button>
         <button type="button" class="settings-nav__item" data-settings-page="scores" data-i18n="settingsPage.scores">Scores &amp; pp</button>
         <button type="button" class="settings-nav__item" data-settings-page="appearance" data-i18n="settingsPage.appearance">Appearance</button>
-        <button type="button" class="settings-nav__item" data-settings-page="tracking"><span data-i18n="settingsPage.tracking">Tracking</span><span class="settings-nav__mark" id="navFilterMark" hidden></span></button>
-        <button type="button" class="settings-nav__item" data-settings-page="calculator" data-i18n="settingsPage.calculator">Calculator</button>
-        <button type="button" class="settings-nav__item" data-settings-page="removed"><span data-i18n="heading.removedScores">Removed scores</span><span class="settings-nav__count" id="navRemovedCount">0</span></button>
-        <button type="button" class="settings-nav__item" data-settings-page="declined"><span data-i18n="heading.declinedPlays">Plays not tracked</span><span class="settings-nav__count" id="navDeclinedCount">0</span></button>
+        <button type="button" class="settings-nav__item" data-settings-page="tracking">
+          <span data-i18n="settingsPage.tracking">Tracking</span>
+          <span class="settings-nav__mark" id="navFilterMark" hidden></span>
+          <span class="settings-nav__count" id="navDeclinedCount" title="Plays not tracked">0</span>
+          <span class="settings-nav__count" id="navRemovedCount" title="Removed scores">0</span>
+        </button>
         <button type="button" class="settings-nav__item" data-settings-page="share" data-i18n="shareTitle">Share &amp; export</button>
-        <button type="button" class="settings-nav__item" data-settings-page="system" data-i18n="settingsPage.system">System</button>
       </nav>
 
       <div class="settings__pages" id="settingsPages">
         <!-- Who this profile is. Import from osu! is lent to the one-time welcome while that shows (#welcomeModal). -->
         <section class="settings-page" data-page="profile" hidden>
+          <section class="profile-section" id="settingsProfileManager" data-profile-manager="settings">
+            <h4 class="identity-heading" data-i18n="profilesTitle">Profiles</h4>
+            <p data-i18n="profilesModal.eachProfileIsASeparate">Plays are only recorded to the current profile.</p>
+            <div class="profile-list" id="settingsProfileList"></div>
+            <div class="identity-link">
+              <input type="text" id="settingsNewProfileName" maxlength="60" placeholder="New profile, e.g. left hand"
+                     aria-label="New profile name" data-i18n-attr="placeholder:newProfileName.placeholder;aria-label:newProfileName.label">
+              <button id="settingsProfileCreate" type="button" data-i18n="profileCreate">Create &amp; switch</button>
+            </div>
+            <div class="profile-create-choice" id="settingsProfileCreateChoice" hidden>
+              <span class="profile-create-choice__ask" data-i18n="profiles.howToStart">How should it start?</span>
+              <button id="settingsProfileStartFresh" type="button" class="primary" data-i18n="profiles.startFresh">Start fresh</button>
+              <button id="settingsProfileDuplicate" type="button" data-i18n="profiles.duplicate">Duplicate</button>
+              <select id="settingsProfileCopyFrom" aria-label="Profile to duplicate" data-i18n-attr="aria-label:profiles.copyFrom"></select>
+            </div>
+            <div class="profile-hint" id="settingsProfileHint" role="status" aria-live="polite">&nbsp;</div>
+          </section>
           <section class="profile-section" id="profileEdit">
             <h4 class="identity-heading" data-i18n="profileEdit.editProfile">Edit profile</h4>
-            <p class="setting__hint" data-i18n="profileEdit.optional">Optional</p>
+            <div class="identity-images">
+              <div class="identity-image">
+                <div class="identity-image__label" data-i18n="profileEdit.picture">Picture</div>
+                <div class="identity-image__preview identity-image__preview--avatar" id="identityAvatar"></div>
+                <div class="identity-image__actions">
+                  <button type="button" data-upload="avatar" data-i18n="profileEdit.upload">Upload&hellip;</button>
+                  <button type="button" data-crop="avatar" data-i18n="imageCrop.crop">Crop</button>
+                  <button type="button" data-clear="avatar" data-i18n="profileEdit.remove">Remove</button>
+                </div>
+              </div>
+              <div class="identity-image">
+                <div class="identity-image__label" data-i18n="profileEdit.banner">Banner</div>
+                <div class="identity-image__preview identity-image__preview--cover" id="identityCover"></div>
+                <div class="identity-image__actions">
+                  <button type="button" data-upload="cover" data-i18n="profileEdit.upload">Upload&hellip;</button>
+                  <button type="button" data-crop="cover" data-i18n="imageCrop.crop">Crop</button>
+                  <button type="button" data-clear="cover" data-i18n="profileEdit.remove">Remove</button>
+                </div>
+              </div>
+            </div>
 
             <label class="field">
               <span data-i18n="profileEdit.name">Name</span>
@@ -950,23 +1003,37 @@
             </label>
             <div class="setting__hint" data-i18n="profileEdit.whatThisProfileIsTracking">Short description next to name - e.g. mod, playstyle</div>
 
-            <div class="identity-images">
-              <div class="identity-image">
-                <div class="identity-image__label" data-i18n="profileEdit.picture">Picture</div>
-                <div class="identity-image__preview identity-image__preview--avatar" id="identityAvatar"></div>
-                <div class="identity-image__actions">
-                  <button type="button" data-upload="avatar" data-i18n="profileEdit.upload">Upload&hellip;</button>
-                  <button type="button" data-clear="avatar" data-i18n="profileEdit.remove">Remove</button>
-                </div>
-              </div>
-              <div class="identity-image">
-                <div class="identity-image__label" data-i18n="profileEdit.banner">Banner</div>
-                <div class="identity-image__preview identity-image__preview--cover" id="identityCover"></div>
-                <div class="identity-image__actions">
-                  <button type="button" data-upload="cover" data-i18n="profileEdit.upload">Upload&hellip;</button>
-                  <button type="button" data-clear="cover" data-i18n="profileEdit.remove">Remove</button>
-                </div>
-              </div>
+            <h4 class="identity-heading" data-i18n="profileLinks.title">Profile links</h4>
+            <p class="setting__hint" data-i18n="profileLinks.customHint">Edit the links shown on this local profile. These values are kept on this computer.</p>
+            <div class="identity-link-fields identity-link-fields--personal">
+              <label class="field"><span data-i18n="profileLinks.joined">Joined</span><input id="identityLink-joinDate" type="date"></label>
+              <label class="field"><span data-i18n="profileLinks.location">Location</span><input id="identityLink-location" type="text" maxlength="120"></label>
+              <label class="field"><span data-i18n="profileLinks.interests">Interests</span><input id="identityLink-interests" type="text" maxlength="240"></label>
+              <label class="field"><span data-i18n="profileLinks.occupation">Occupation</span><input id="identityLink-occupation" type="text" maxlength="120"></label>
+            </div>
+            <div class="identity-link-fields identity-link-fields--social">
+              <label class="field"><span data-i18n="profileLinks.twitter">Twitter</span><input id="identityLink-twitter" type="text" maxlength="120"></label>
+              <label class="field"><span data-i18n="profileLinks.discord">Discord</span><input id="identityLink-discord" type="text" maxlength="120"></label>
+              <label class="field"><span data-i18n="profileLinks.website">Website</span><input id="identityLink-website" type="url" maxlength="120"></label>
+            </div>
+
+            <div class="identity-profile-preferences">
+              <form class="account-edit-entry__checkboxes js-account-edit js-account-edit-auto-submit identity-devices" id="identityDevices">
+                <div class="identity-profile-preferences__label" data-i18n="profileEdit.device">Device</div>
+                <label><input type="checkbox" value="mouse"> <span data-i18n="profileEdit.deviceMouse">Mouse</span></label>
+                <label><input type="checkbox" value="keyboard"> <span data-i18n="profileEdit.deviceKeyboard">Keyboard</span></label>
+                <label><input type="checkbox" value="tablet"> <span data-i18n="profileEdit.deviceTablet">Tablet</span></label>
+                <label><input type="checkbox" value="touch"> <span data-i18n="profileEdit.deviceTouch">Touch</span></label>
+              <label class="field account-edit__input-group">
+                <span data-i18n="profileEdit.defaultGamemode">Default gamemode</span>
+                <select id="identityDefaultMode">
+                  <option value="0" data-i18n="profileEdit.modeOsu">osu!</option>
+                  <option value="1" data-i18n="profileEdit.modeTaiko">Taiko</option>
+                  <option value="2" data-i18n="profileEdit.modeCatch">Catch</option>
+                  <option value="3" data-i18n="profileEdit.modeMania">Mania</option>
+                </select>
+              </label>
+              </form>
             </div>
 
             <div class="identity-found" id="identityFound"></div>
@@ -998,6 +1065,7 @@
               <label class="checkgroup__item"><input type="checkbox" data-import="country"> Flag</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="aboutMe"> me!</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="profileHue"> Colour</label>
+              <label class="checkgroup__item"><input type="checkbox" data-import="profileLinks"> Profile links</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="favorites"> Favorite beatmaps</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="mappedBeatmaps"> Mapped beatmaps</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="bestPerformances"> Best performances</label>
@@ -1090,6 +1158,45 @@
               <input type="number" id="ppDecimalsSetting" min="0" max="3" step="1" required inputmode="numeric">
             </label>
             <div class="setting__hint" data-i18n="installSettings.ppDecimalsHint">0 to 3. 0 by default, as on osu!.</div>
+          </div>
+
+          <h5 class="settings-group" data-i18n="optionsBehavior.title">Options menu buttons</h5>
+          <p class="setting__hint" data-i18n="optionsBehavior.hint">Choose whether each button opens its card directly or takes you to its place in Settings.</p>
+          <div class="setting">
+            <label class="field">
+              <span data-i18n="optionsBehavior.profiles">Profiles</span>
+              <select id="profileBehaviorSetting">
+                <option value="card" data-i18n="optionsBehavior.card">Open card</option>
+                <option value="settings" data-i18n="optionsBehavior.settings">Open Settings</option>
+              </select>
+            </label>
+          </div>
+          <div class="setting">
+            <label class="field">
+              <span data-i18n="optionsBehavior.ppCalculator">pp calculator</span>
+              <select id="ppCalcBehaviorSetting">
+                <option value="card" data-i18n="optionsBehavior.card">Open card</option>
+                <option value="settings" data-i18n="optionsBehavior.settings">Open Settings</option>
+              </select>
+            </label>
+          </div>
+          <div class="setting">
+            <label class="field">
+              <span data-i18n="optionsBehavior.importScores">Import scores</span>
+              <select id="backfillBehaviorSetting">
+                <option value="card" data-i18n="optionsBehavior.card">Open card</option>
+                <option value="settings" data-i18n="optionsBehavior.settings">Open Settings</option>
+              </select>
+            </label>
+          </div>
+          <div class="setting">
+            <label class="field">
+              <span data-i18n="optionsBehavior.playTrackingFilter">Play tracking filter</span>
+              <select id="filterBehaviorSetting">
+                <option value="card" data-i18n="optionsBehavior.card">Open card</option>
+                <option value="settings" data-i18n="optionsBehavior.settings">Open Settings</option>
+              </select>
+            </label>
           </div>
 
           <h5 class="settings-group" data-i18n="settingsGroup.profilePage">Profile page</h5>
@@ -1451,6 +1558,13 @@
 
         <section class="settings-page" data-page="system" hidden>
           <h4 class="settings-page__title" data-i18n="settingsPage.system">System</h4>
+          <div class="share-option">
+            <div class="share-option__detail">
+              <b data-i18n="update.checkNowTitle">Check for updates</b>
+              <div class="setting__hint" data-i18n="update.checkNowHint">Check whether a newer version is available.</div>
+            </div>
+            <button type="button" id="updateCheckBtn" data-i18n="update.checkNow">Update</button>
+          </div>
           <!--
             Kept by the system, not config.json: see dotnet/App/StartWithComputer.cs (roadmap 5.77).
             Hidden in a copy with no tray launcher to start, a source checkout.
@@ -1577,40 +1691,7 @@
   </div>
 </div>
 
-<!--
-  Options -> Profiles: which profile is tracking, and switching, creating, renaming and deleting
-  them. Who a profile is (Edit profile, Import from osu!) is Settings -> Profile.
--->
-<div class="backdrop" id="profilesModal" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profilesTitle">
-    <h3 id="profilesTitle" data-i18n="profilesTitle">Profiles</h3>
-    <p data-i18n="profilesModal.eachProfileIsASeparate">
-      Plays are only recorded to the current profile.
-    </p>
-
-    <div class="profile-list" id="profileList"></div>
-
-    <div class="identity-link">
-      <input type="text" id="newProfileName" maxlength="60" placeholder="New profile, e.g. left hand"
-             aria-label="New profile name" data-i18n-attr="placeholder:newProfileName.placeholder;aria-label:newProfileName.label">
-      <button id="profileCreate" type="button" data-i18n="profileCreate">Create &amp; switch</button>
-    </div>
-    <!-- Create asks how the new profile starts (#51): empty, or as a copy of one of these. -->
-    <div class="profile-create-choice" id="profileCreateChoice" hidden>
-      <span class="profile-create-choice__ask" data-i18n="profiles.howToStart">How should it start?</span>
-      <button id="profileStartFresh" type="button" class="primary" data-i18n="profiles.startFresh">Start fresh</button>
-      <button id="profileDuplicate" type="button" data-i18n="profiles.duplicate">Duplicate</button>
-      <select id="profileCopyFrom" aria-label="Profile to duplicate" data-i18n-attr="aria-label:profiles.copyFrom"></select>
-    </div>
-    <div class="profile-hint" id="profileHint">&nbsp;</div>
-
-    <div class="actions">
-      <button id="profilesEdit" class="actions__aside primary" type="button" data-i18n="profileEdit.editProfile">Edit profile</button>
-      <button id="profilesClose" type="button" data-i18n="profilesClose">Close</button>
-    </div>
-  </div>
-</div>
-
+<!-- Settings -> Profile: manage profiles and edit the current profile identity. -->
 <div class="backdrop" id="backfillModal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="backfillTitle">
     <h3 id="backfillTitle" data-i18n="backfillTitle">Import scores</h3>
@@ -1716,6 +1797,31 @@
       <button id="backfillCancel" type="button" data-i18n="backfillCancel">Cancel</button>
       <button id="backfillCheck" type="button" data-i18n="backfillCheck">Check</button>
       <button id="backfillConfirm" class="primary" type="button">Import</button>
+    </div>
+  </div>
+</div>
+
+<!-- Options -> Profiles: switch, create and delete profiles. Identity editing remains in Settings -> Profile. -->
+<div class="backdrop" id="profilesModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profilesTitle">
+    <h3 id="profilesTitle" data-i18n="profilesTitle">Profiles</h3>
+    <p data-i18n="profilesModal.eachProfileIsASeparate">Plays are only recorded to the current profile.</p>
+    <div class="profile-list" id="profileList"></div>
+    <div class="identity-link">
+      <input type="text" id="newProfileName" maxlength="60" placeholder="New profile, e.g. left hand"
+             aria-label="New profile name" data-i18n-attr="placeholder:newProfileName.placeholder;aria-label:newProfileName.label">
+      <button id="profileCreate" type="button" data-i18n="profileCreate">Create &amp; switch</button>
+    </div>
+    <div class="profile-create-choice" id="profileCreateChoice" hidden>
+      <span class="profile-create-choice__ask" data-i18n="profiles.howToStart">How should it start?</span>
+      <button id="profileStartFresh" type="button" class="primary" data-i18n="profiles.startFresh">Start fresh</button>
+      <button id="profileDuplicate" type="button" data-i18n="profiles.duplicate">Duplicate</button>
+      <select id="profileCopyFrom" aria-label="Profile to duplicate" data-i18n-attr="aria-label:profiles.copyFrom"></select>
+    </div>
+    <div class="profile-hint" id="profileHint" role="status" aria-live="polite">&nbsp;</div>
+    <div class="actions">
+      <button id="profilesEdit" class="actions__aside primary" type="button" data-i18n="profileEdit.editProfile">Edit profile</button>
+      <button id="profilesClose" type="button" data-i18n="profilesClose">Close</button>
     </div>
   </div>
 </div>

@@ -5,20 +5,14 @@ namespace OsuLocalProfiles.Tests;
 /// <summary>Settings -> System -> Reset (issue #48): what each reset clears, and what it keeps.</summary>
 public sealed class AppResetTests : IDisposable
 {
-    private readonly string dir = Directory.CreateTempSubdirectory("olp-cs-reset-").FullName;
+    private readonly TempDirectory temp = new("olp-cs-reset-", ignoreIoErrors: true);
+    private string dir => temp.Root;
     private Database? db;
 
     public void Dispose()
     {
         db?.Dispose();
-        try
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-        catch (IOException)
-        {
-            /* still open: the temp folder is the system's to clear */
-        }
+        temp.Dispose();
     }
 
     private string At(params string[] parts) => Path.Combine([dir, .. parts]);
