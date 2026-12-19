@@ -177,7 +177,8 @@ Every language gets the same (`web/i18n/*.json`).
 Hints the owner rewrote, before and after:
 
 - "Each profile is a separate playstyle with its own scores, pp and level. Only the selected one
-  records the plays you set." → "Plays are only recorded to the current profile."
+  records the plays you set." → "Plays are only recorded to the current profile." (now "Plays are
+  recorded to every profile with Track ticked.")
 - "Relax and Autopilot only. "As osu! scores them" is osu!'s own pp calculator … so switching is
   instant." → "Relax and Autopilot only."
 - "Every profile, with its scores, pictures and me! images, as one .zip file. Restore it below, on

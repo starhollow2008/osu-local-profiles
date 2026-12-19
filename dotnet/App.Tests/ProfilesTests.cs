@@ -91,8 +91,13 @@ public class ProfilesTests
         Assert.Contains("no profile with id", Assert.Throws<UserError>(() => Profiles.SetTrackingIds(h.Db, [9999])).Message);
         Assert.Contains("no profile with id", Assert.Throws<UserError>(() => Profiles.SetTrackingIds(h.Db, [1.5])).Message);
 
+        // The profile in view always records, so it is added to whatever is asked for.
+        Assert.Equal([first, second], Profiles.SetTrackingIds(h.Db, [second]).ToArray());
+        Profiles.SetTrackingIds(h.Db, [third]);
+
+        // Deleting the profile in view moves to the oldest left, which records from then on.
         Profiles.Delete(h.Db, first);
-        Assert.Equal([third], Profiles.TrackingIds(h.Db));
+        Assert.Equal([second, third], Profiles.TrackingIds(h.Db));
     }
 
     [Fact]

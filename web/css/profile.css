@@ -4667,7 +4667,7 @@ html.sticky-section-tabs {
 .profile-row__actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 16px;
   flex: none;
 }
 

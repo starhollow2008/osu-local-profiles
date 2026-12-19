@@ -39,7 +39,10 @@ internal static class Profiles
             r.Long("id") == active, tracking.Contains(r.Long("id"))));
     }
 
-    /// <summary>The profiles receiving live plays. Older databases track only the active profile.</summary>
+    /// <summary>
+    /// The profiles receiving live plays: the active one, always, and any other ticked Track. Older
+    /// databases track only the active profile.
+    /// </summary>
     public static List<long> TrackingIds(Database db, long? fallback = null)
     {
         var defaultId = fallback ?? ActiveId(db);
@@ -50,7 +53,7 @@ internal static class Profiles
             .Select(s => long.TryParse(s, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) ? id : 0)
             .Where(id => id > 0 && db.Exists("SELECT 1 AS hit FROM profiles WHERE id = ?", id))
             .ToHashSet();
-        if (requested.Count == 0) return [defaultId];
+        requested.Add(defaultId);
         return db.All($"SELECT id FROM profiles p ORDER BY {Order}", r => r.Long("id"))
             .Where(requested.Contains).ToList();
     }
@@ -69,7 +72,8 @@ internal static class Profiles
             }
         }
 
-        var selected = requested.Select(id => (long)id).ToHashSet();
+        // The profile in view always records: Track only ever adds others to it.
+        var selected = requested.Select(id => (long)id).Append(ActiveId(db)).ToHashSet();
         var ordered = db.All($"SELECT id FROM profiles p ORDER BY {Order}", r => r.Long("id"))
             .Where(selected.Contains).ToList();
         var value = string.Join(",", ordered);

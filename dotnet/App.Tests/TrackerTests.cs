@@ -211,6 +211,62 @@ public sealed class TrackerTests : IDisposable
     }
 
     [Fact]
+    public async Task Each_ticked_profile_judges_a_live_replay_by_its_own_filter()
+    {
+        var stable = Path.Combine(h.Folder, "osu!");
+        var replays = Path.Combine(stable, "Data", "r");
+        Directory.CreateDirectory(replays);
+        var first = h.ProfileId;
+        var second = Profiles.Create(h.Db, "Taiko only").Id;
+        Profiles.SetTrackingIds(h.Db, [first, second]);
+        SettingsStore.Update(h.Db, second, JsonText.From(new { trackingFilter = new { enabled = true, modes = new[] { 1 } } }));
+        var tracker = Tracker([new OsuInstall("stable", stable, replays, [], null)]);
+        var recorded = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var declined = new TaskCompletionSource<FilteredPlay>(TaskCreationOptions.RunContinuationsAsynchronously);
+        tracker.Score += score => recorded.TrySetResult(score.ProfileId);
+        tracker.Filtered += play => declined.TrySetResult(play);
+        tracker.Start();
+        try
+        {
+            File.WriteAllBytes(Path.Combine(replays, "osu.osr"), ReplayBytes("Tangy", Js.Now()));
+            Assert.Equal(first, await Within(recorded.Task));
+            var turnedAway = await Within(declined.Task);
+            Assert.Equal((second, "mode"), (turnedAway.ProfileId, turnedAway.Criterion));
+        }
+        finally
+        {
+            tracker.Stop();
+        }
+
+        Assert.Equal(1L, h.Db.Scalar("SELECT COUNT(*) FROM scores WHERE profile_id = ?", first));
+        Assert.Equal(0L, h.Db.Scalar("SELECT COUNT(*) FROM scores WHERE profile_id = ?", second));
+        Assert.Empty(Declined.List(h.Db, first));
+        Assert.Equal("mode", Assert.Single(Declined.List(h.Db, second)).Criterion);
+    }
+
+    [Fact]
+    public async Task An_import_fills_every_ticked_profile_and_reports_the_one_in_view()
+    {
+        var stable = Path.Combine(h.Folder, "osu!");
+        var replays = Path.Combine(stable, "Data", "r");
+        Directory.CreateDirectory(replays);
+        File.WriteAllBytes(Path.Combine(replays, "old.osr"), ReplayBytes("Tangy", Js.Now() - 60_000));
+        var first = h.ProfileId;
+        var second = Profiles.Create(h.Db, "Second").Id;
+        var untouched = Profiles.Create(h.Db, "Not ticked").Id;
+        Profiles.SetTrackingIds(h.Db, [first, second]);
+        var tracker = Tracker([new OsuInstall("stable", stable, replays, [], null)]);
+
+        var result = await tracker.RunBackfill(0);
+
+        Assert.Equal(1, result.Imported);
+        Assert.Equal(1L, h.Db.Scalar("SELECT COUNT(*) FROM scores WHERE profile_id = ?", first));
+        Assert.Equal(1L, h.Db.Scalar("SELECT COUNT(*) FROM scores WHERE profile_id = ?", second));
+        Assert.Equal(0L, h.Db.Scalar("SELECT COUNT(*) FROM scores WHERE profile_id = ?", untouched));
+        Assert.Equal(0, (await tracker.RunBackfill(0)).Imported);
+    }
+
+    [Fact]
     public async Task A_live_replay_is_recorded_once_in_every_selected_profile()
     {
         var stable = Path.Combine(h.Folder, "osu!");

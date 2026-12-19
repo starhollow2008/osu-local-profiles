@@ -23,7 +23,48 @@ internal sealed record IngestContext(
     string? Declines = null,
     double? ArrivedAt = null,
     NekiPlays? Neki = null,
-    SliderBreakLog? SliderBreaks = null);
+    SliderBreakLog? SliderBreaks = null,
+    SharedReplay? Shared = null);
+
+/// <summary>
+/// One replay going into several profiles at once (every profile ticked Track): read once and priced
+/// once, by whichever profile asks first. What each profile decides (its filter, its owner check,
+/// duplicates) is still asked of each. Only used on the tracker's queue, one replay at a time.
+/// </summary>
+internal sealed class SharedReplay
+{
+    private ReplayScore? score;
+    private Exception? unreadable;
+    private bool read;
+    private readonly Dictionary<string, object?> priced = new(StringComparer.Ordinal);
+
+    public ReplayScore Read(string file)
+    {
+        if (!read)
+        {
+            read = true;
+            try
+            {
+                score = Osr.Parse(File.ReadAllBytes(file));
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                unreadable = e;
+            }
+        }
+        if (unreadable is not null) throw unreadable;
+        return score!;
+    }
+
+    /// <summary>A price worked out for this replay before, or now. <paramref name="stage"/> names which one.</summary>
+    public async Task<T> Price<T>(string stage, Func<Task<T>> price)
+    {
+        if (priced.TryGetValue(stage, out var done)) return (T)done!;
+        var result = await price();
+        priced[stage] = result;
+        return result;
+    }
+}
 
 /// <summary>A play just tracked, as the console and the page announce it.</summary>
 internal sealed record IngestedScore(
@@ -90,7 +131,7 @@ internal static class Ingest
         ReplayScore score;
         try
         {
-            score = Osr.Parse(File.ReadAllBytes(file));
+            score = ctx.Shared?.Read(file) ?? Osr.Parse(File.ReadAllBytes(file));
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -202,7 +243,9 @@ internal static class Ingest
         }
 
         // pp for every score there can be one for, ranked or not: settings decide at query time.
-        var computed = await Pricing.PriceAsPlayed(replayPath, beatmap, ctx.Official, pricing);
+        var computed = ctx.Shared is { } shared
+            ? await shared.Price("as-played", () => Pricing.PriceAsPlayed(replayPath, beatmap, ctx.Official, pricing))
+            : await Pricing.PriceAsPlayed(replayPath, beatmap, ctx.Official, pricing);
 
         // The filter's second half: the star rating as played. One that could not be calculated never rejects.
         if (facts is not null && computed is not null && filter.Rejects(new PlayFacts(Stars: computed.Stars)) is { } byStars)
@@ -212,7 +255,9 @@ internal static class Ingest
         }
 
         // A second pass with Relax/Autopilot removed, and whether osu! ranks the mods.
-        var (stripped, modsRanked) = await Pricing.PriceTheRest(score, replayPath, beatmap, mods, ctx.Official, pricing);
+        var (stripped, modsRanked) = ctx.Shared is { } sharedRest
+            ? await sharedRest.Price("the-rest", () => Pricing.PriceTheRest(score, replayPath, beatmap, mods, ctx.Official, pricing))
+            : await Pricing.PriceTheRest(score, replayPath, beatmap, mods, ctx.Official, pricing);
         var priced = Pricing.PricedColumns(mods, beatmap, computed, stripped, modsRanked, ctx.Official?.Version);
 
         var statistics = Js.Get(score.Extras, "statistics");

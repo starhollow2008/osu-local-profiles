@@ -346,7 +346,10 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         else Stop();
     }
 
-    private TrackingFilter ImportFilter(bool applyFilter) => applyFilter ? CurrentFilter() : TrackingFilter.Default();
+    private TrackingFilter ImportFilter(bool applyFilter, long? profileId = null) => applyFilter ? CurrentFilter(profileId) : TrackingFilter.Default();
+
+    /// <summary>The profiles an import fills: the one in view, then every other ticked Track.</summary>
+    private long[] ImportTargets() => [profile, .. trackingProfiles.Where(id => id != profile)];
 
     /// <summary>What an import would bring in, without importing: Check.</summary>
     public Task<(BackfillScan Replays, LogBackfillPreview Log)> PreviewBackfill(double from, bool applyFilter = true, double? until = null,
@@ -383,8 +386,8 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         return new LogBackfillPreview(unfinished, attempts, alreadyTracked, unresolved, filteredCount, scan.Sessions, earliest, latest);
     }
 
-    private IncompleteContext ImportContext(double from, TrackingFilter filter, string? declines = null) =>
-        new(db, resolver, profile, from, filter, declines);
+    private IncompleteContext ImportContext(double from, TrackingFilter filter, string? declines = null, long? profileId = null) =>
+        new(db, resolver, profileId ?? profile, from, filter, declines);
 
     /// <summary>
     /// Import past plays: the replays in osu!'s folders, and what lazer's logs saw but kept no replay
@@ -416,96 +419,108 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
             if (stop.IsCancellationRequested) return Result();
             lock (gate) importing = new ImportState(true, "scanning", 0, 0, 0, 0, origin);
             ReportImport(true);
-            var filter = ImportFilter(applyFilter);
-            var owner = Players.Resolve(db, profile, installs);
-
-            if (sources.Replays)
+            // Every profile ticked Track gets what it would have had live: the one in view first, whose
+            // counts are the ones the import reports.
+            if (sources.Replays) await BuildMcosuReplays(from, chosen);
+            foreach (var target in ImportTargets())
             {
-                await BuildMcosuReplays(from, chosen);
-                BackfillScan scan;
-                try
+                var mine = target == profile;
+                var filter = ImportFilter(applyFilter, target);
+                var owner = Players.Resolve(db, target, installs);
+
+                if (sources.Replays)
                 {
-                    scan = Backfill.ScanForReplays(db, profile, ReplayDirs(chosen), from, until, owner: owner,
-                        onOtherPlayer: RecordOtherPlayer(origin),
-                        onScanned: (n, files) =>
+                    BackfillScan scan;
+                    try
+                    {
+                        scan = Backfill.ScanForReplays(db, target, ReplayDirs(chosen), from, until, owner: owner,
+                            onOtherPlayer: RecordOtherPlayer(origin, target),
+                            onScanned: (n, files) =>
+                            {
+                                // Stop while it looks through the folders: nothing has been written yet.
+                                stop.ThrowIfCancellationRequested();
+                                lock (gate) importing = importing with { Scanned = n, Files = files };
+                                ReportImport();
+                            });
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return Result();
+                    }
+                    if (mine)
+                    {
+                        scanned = scan.Scanned;
+                        otherPlayers = scan.OtherPlayers.Sum(p => p.Count);
+                    }
+                    // One bar for every profile: each adds its own plays to the total.
+                    lock (gate) importing = importing with { Phase = "importing", Total = (mine ? 0 : importing.Total) + scan.Candidates.Count(c => !c.Duplicate) };
+                    ReportImport(true);
+                    foreach (var candidate in scan.Candidates)
+                    {
+                        if (stop.IsCancellationRequested) return Result();
+                        if (candidate.Duplicate)
                         {
-                            // Stop while it looks through the folders: nothing has been written yet.
-                            stop.ThrowIfCancellationRequested();
-                            lock (gate) importing = importing with { Scanned = n, Files = files };
-                            ReportImport();
-                        });
+                            if (mine) skipped++;
+                            continue;
+                        }
+                        lock (gate) importing = importing with { Done = importing.Done + 1 };
+                        ReportImport();
+                        var result = await Ingest.ReplayFile(candidate.File,
+                            new IngestContext(db, resolver, target, from, calculator, filter, owner, origin, Neki: neki));
+                        if (!mine) continue;
+                        if (result.Status == "added")
+                        {
+                            imported++;
+                            Interlocked.Increment(ref added);
+                        }
+                        else if (result.Status == "incomplete")
+                        {
+                            attempts++;
+                        }
+                        else if (result.Status == "filtered")
+                        {
+                            filteredCount++;
+                            Interlocked.Increment(ref filtered);
+                        }
+                        else skipped++;
+                    }
                 }
-                catch (OperationCanceledException)
-                {
-                    return Result();
-                }
-                scanned = scan.Scanned;
-                otherPlayers = scan.OtherPlayers.Sum(p => p.Count);
-                lock (gate) importing = importing with { Phase = "importing", Total = scan.Candidates.Count(c => !c.Duplicate) };
-                ReportImport(true);
-                foreach (var candidate in scan.Candidates)
-                {
-                    if (stop.IsCancellationRequested) return Result();
-                    if (candidate.Duplicate)
-                    {
-                        skipped++;
-                        continue;
-                    }
-                    lock (gate) importing = importing with { Done = importing.Done + 1 };
-                    ReportImport();
-                    var result = await Ingest.ReplayFile(candidate.File,
-                        new IngestContext(db, resolver, profile, from, calculator, filter, owner, origin, Neki: neki));
-                    if (result.Status == "added")
-                    {
-                        imported++;
-                        Interlocked.Increment(ref added);
-                    }
-                    else if (result.Status == "incomplete")
-                    {
-                        attempts++;
-                    }
-                    else if (result.Status == "filtered")
-                    {
-                        filteredCount++;
-                        Interlocked.Increment(ref filtered);
-                    }
-                    else skipped++;
-                }
-            }
 
-            if ((sources.Unfinished || sources.Attempts) && !stop.IsCancellationRequested)
-            {
-                var scan = Incomplete.ScanLogs(db, profile, LogDirs(chosen), from, until);
-                var ctx = ImportContext(from, filter, origin);
-                bool Tally(string status)
+                if ((sources.Unfinished || sources.Attempts) && !stop.IsCancellationRequested)
                 {
-                    if (status == "filtered")
+                    var scan = Incomplete.ScanLogs(db, target, LogDirs(chosen), from, until);
+                    var ctx = ImportContext(from, filter, origin, target);
+                    bool Tally(string status)
                     {
-                        filteredCount++;
-                        Interlocked.Increment(ref filtered);
+                        if (!mine) return false;
+                        if (status == "filtered")
+                        {
+                            filteredCount++;
+                            Interlocked.Increment(ref filtered);
+                        }
+                        else if (status == "skipped") skipped++;
+                        return status == "added";
                     }
-                    else if (status == "skipped") skipped++;
-                    return status == "added";
-                }
-                if (sources.Unfinished)
-                {
-                    foreach (var play in scan.Unfinished)
+                    if (sources.Unfinished)
                     {
-                        if (stop.IsCancellationRequested) return Result();
-                        if (Tally(Incomplete.IngestPlay(play, ctx).Status)) unfinished++;
+                        foreach (var play in scan.Unfinished)
+                        {
+                            if (stop.IsCancellationRequested) return Result();
+                            if (Tally(Incomplete.IngestPlay(play, ctx).Status)) unfinished++;
+                        }
                     }
-                }
-                if (sources.Attempts)
-                {
-                    foreach (var attempt in scan.Attempts)
+                    if (sources.Attempts)
                     {
-                        if (stop.IsCancellationRequested) return Result();
-                        if (Tally(Incomplete.IngestAttempt(attempt, ctx).Status)) attempts++;
-                    }
-                    foreach (var play in NekiUnfinished(until, chosen))
-                    {
-                        if (stop.IsCancellationRequested) return Result();
-                        if (Tally(Incomplete.IngestNekiPlay(play, ctx).Status)) attempts++;
+                        foreach (var attempt in scan.Attempts)
+                        {
+                            if (stop.IsCancellationRequested) return Result();
+                            if (Tally(Incomplete.IngestAttempt(attempt, ctx).Status)) attempts++;
+                        }
+                        foreach (var play in NekiUnfinished(until, chosen))
+                        {
+                            if (stop.IsCancellationRequested) return Result();
+                            if (Tally(Incomplete.IngestNekiPlay(play, ctx).Status)) attempts++;
+                        }
                     }
                 }
             }
@@ -526,14 +541,20 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         return run;
     }
 
-    /// <summary>One replay file, dropped into Import past plays.</summary>
+    /// <summary>One replay file, dropped into Import past plays: into every ticked profile, said as the one in view took it.</summary>
     public Task<IngestOutcome> ImportReplayFile(string file, bool applyFilter = true) => Enqueue(async () =>
     {
-        var result = await Ingest.ReplayFile(file, new IngestContext(db, resolver, profile, 0, calculator, ImportFilter(applyFilter),
-            Players.Resolve(db, profile, installs), "import", Neki: neki));
-        if (result.Status == "added") Interlocked.Increment(ref added);
-        else if (result.Status == "filtered") Interlocked.Increment(ref filtered);
-        return result;
+        var shared = new SharedReplay();
+        IngestOutcome? mine = null;
+        foreach (var target in ImportTargets())
+        {
+            var result = await Ingest.ReplayFile(file, new IngestContext(db, resolver, target, 0, calculator, ImportFilter(applyFilter, target),
+                Players.Resolve(db, target, installs), "import", Neki: neki, Shared: shared));
+            mine ??= result;
+        }
+        if (mine!.Status == "added") Interlocked.Increment(ref added);
+        else if (mine.Status == "filtered") Interlocked.Increment(ref filtered);
+        return mine;
     });
 
     /// <summary>A replay this app built for a score from its osu! link or entered by hand: nothing to filter or refuse.</summary>
@@ -623,10 +644,10 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         return result;
     }
 
-    private Action<string, ReplayScore, string> RecordOtherPlayer(string origin) => (file, score, player) =>
+    private Action<string, ReplayScore, string> RecordOtherPlayer(string origin, long profileId) => (file, score, player) =>
     {
         var (title, titleOriginal) = Ingest.Describe(resolver.Resolve(score.BeatmapMD5), score.BeatmapMD5);
-        Declined.Record(db, profile, new Decline("score", Ingest.DedupeKey(score), "another-player", null, player, origin,
+        Declined.Record(db, profileId, new Decline("score", Ingest.DedupeKey(score), "another-player", null, player, origin,
             title, titleOriginal, score.Mode, score.PlayedAtMs, file, null));
     };
 
@@ -1055,10 +1076,12 @@ internal sealed class PlayTracker(Database db, BeatmapResolver resolver, IReadOn
         double arrivedAt = Js.Now();
         Queue(async () =>
         {
+            // Read and priced once, whichever profile gets to it first; each still judges it as its own.
+            var shared = new SharedReplay();
             foreach (var target in LiveProfiles())
             {
                 var result = await Ingest.ReplayFile(file, new IngestContext(db, resolver, target, LiveCutoffFor(target), calculator, CurrentFilter(target),
-                    Players.Resolve(db, target, installs), "live", arrivedAt, neki, SliderBreaksFor(target)));
+                    Players.Resolve(db, target, installs), "live", arrivedAt, neki, SliderBreaksFor(target), shared));
                 if (result.Status == "added")
                 {
                     Interlocked.Increment(ref added);

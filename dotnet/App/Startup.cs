@@ -190,6 +190,9 @@ internal static class Startup
         var standing = Stats.Compute(db, active.Id, 0, Eligibility.Of(settings, tracker.Beatmaps.KnowsStatus));
         var rank = Ranks.Estimate(standing.TotalPp, 0);
         Console.WriteLine($"\n  Tracking \"{active.Name}\"");
+        // The other profiles ticked Track in Profiles, which record every live play too.
+        var also = Profiles.List(db).Where(p => p.Tracking && p.Id != active.Id).Select(p => $"\"{p.Name}\"").ToList();
+        if (also.Count > 0) Console.WriteLine($"  and also recording into {string.Join(", ", also)}");
         Console.WriteLine($"  {standing.Playcount} play(s), {F(standing.TotalPp, 0)}pp{(rank is null ? ", unranked" : $", around #{Grouped(rank.Rank)}")}, level {standing.Level.Current}");
         Console.WriteLine("  Play osu! (online or offline) and scores will appear below.");
         if (settings.ImportPlaysWhileClosed)

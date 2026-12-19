@@ -1495,7 +1495,13 @@ if (isStatic) {
 function setTracking(on) {
   tracking = on;
   $('toggle').setAttribute('aria-checked', String(on));
-  $('tracklabel').textContent = on ? t('score.tracking') : t('score.notTracking');
+  // With other profiles ticked Track, how many are recording.
+  const n = profiles.filter((p) => p.tracking || p.active).length;
+  $('tracklabel').textContent = !on
+    ? t('score.notTracking')
+    : n > 1
+      ? plural(n, () => t('score.tracking'), () => tOwn('score.trackingProfilesFew', { n: fmt(n) }), () => t('score.trackingProfiles', { n: fmt(n) }))
+      : t('score.tracking');
   $('toggle').title = on ? t('menu.pauseTracking') : t('menu.resumeTracking');
 }
 
@@ -5405,7 +5411,6 @@ function profileMoveButtons(p, index) {
 }
 
 function renderProfiles() {
-  const trackedCount = profiles.filter((p) => p.tracking).length;
   const html = profiles
     .map((p, index) => {
       const count = { n: fmt(p.scoreCount) };
@@ -5426,10 +5431,10 @@ function renderProfiles() {
           )}</span></button>`}
         <div class="profile-row__actions">
           <label class="profile-row__track">
-            <input type="checkbox" data-act="tracking" data-id="${p.id}" ${p.tracking ? 'checked' : ''}${
-              p.tracking && trackedCount === 1 ? ' disabled' : ''
-            } aria-label="${escapeHtml(`${t('profiles.track')} ${p.name}`)}">
             <span>${escapeHtml(t('profiles.track'))}</span>
+            <input type="checkbox" data-act="tracking" data-id="${p.id}"${p.tracking || p.active ? ' checked' : ''}${
+              p.active ? ' disabled' : ''
+            } aria-label="${escapeHtml(`${t('profiles.track')} ${p.name}`)}">
           </label>
           <button type="button" class="danger profile-row__delete" data-act="delete" data-id="${p.id}"
                   aria-label="${escapeHtml(deleteLabel)}"
@@ -5497,8 +5502,10 @@ async function handleProfileListClick(e, list) {
     }
 
     if (button.dataset.act === 'switch' && !profile.active) {
+      // A switch tracks only the profile switched to: with others ticked, that is worth a warning.
+      const othersTicked = profiles.some((p) => p.tracking && !p.active);
       await profileAction({ action: 'switch', id });
-      toast(t('profiles.nowTracking', { name: profile.name }));
+      toast(othersTicked ? t('profiles.trackingReset', { name: profile.name }) : t('profiles.nowTracking', { name: profile.name }));
       await Promise.all([loadState(), loadProfile()]);
       renderProfileEdit();
       profileHint(t('profiles.switched', { name: profile.name }));
@@ -5587,10 +5594,11 @@ async function createProfile(copyFrom, manager) {
   if (!name) return;
   for (const id of [manager.startFresh, manager.duplicate]) $(id).disabled = true;
   try {
+    const othersTicked = profiles.some((p) => p.tracking && !p.active);
     await profileAction({ action: 'create', name, ...(copyFrom === null ? {} : { copyFrom }) });
     $(manager.name).value = '';
     $(manager.choice).hidden = true;
-    toast(t('profiles.createdToast', { name }));
+    toast(othersTicked ? t('profiles.trackingReset', { name }) : t('profiles.createdToast', { name }));
     await Promise.all([loadState(), loadProfile()]);
     renderProfileEdit();
     profileHint(t('profiles.created', { name }));
@@ -6597,6 +6605,17 @@ function closeEvents() {
   es?.close();
   es = null;
 }
+/**
+ * A play declined for another profile ticked Track: said with that profile's name, since it was
+ * turned away there and nowhere on this page says so (AGENTS.md: every declined play is announced).
+ * A play recorded there needs no word: the profile in view always records it too.
+ */
+function inProfile(play, text) {
+  if (play.profileId == null || play.profileId === profile?.id) return text;
+  const name = profiles.find((p) => p.id === play.profileId)?.name;
+  return name ? t('live.inProfile', { name, text }) : text;
+}
+
 on('score', (e) => {
   const s = JSON.parse(e.data);
   if (s.profileId != null && s.profileId !== profile?.id) {
@@ -6651,14 +6670,10 @@ on('incomplete', (e) => {
  */
 on('filtered', (e) => {
   const play = JSON.parse(e.data);
-  if (play.profileId != null && play.profileId !== profile?.id) {
-    loadState();
-    return;
-  }
-  toast(t('live.notTracked', {
+  toast(inProfile(play, t('live.notTracked', {
     criterion: play.criterion,
     title: original(play.title, play.titleOriginal),
-  }));
+  })));
   loadState();
 });
 /*
@@ -6668,18 +6683,14 @@ on('filtered', (e) => {
  */
 on('refused', (e) => {
   const play = JSON.parse(e.data);
-  if (play.profileId != null && play.profileId !== profile?.id) {
-    loadState();
-    return;
-  }
-  toast(
+  toast(inProfile(play,
     play.reason === 'another-player'
       ? t('live.otherPlayer', {
           player: play.player || t('live.someoneElse'),
           title: original(play.title, play.titleOriginal),
         })
       : t('live.unreadable'),
-  );
+  ));
   loadState();
 });
 on('tracking', (e) => setTracking(JSON.parse(e.data).tracking));
