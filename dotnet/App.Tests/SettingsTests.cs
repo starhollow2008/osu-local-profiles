@@ -56,6 +56,23 @@ public class SettingsTests
     }
 
     [Fact]
+    public void Profile_links_keep_only_the_fields_sent_and_osus_counts_can_only_be_hidden()
+    {
+        using var h = new TempDb();
+        var saved = SettingsStore.Update(h.Db, h.ProfileId, Patch(("profileLinks", new
+        {
+            location = "Spain",
+            lastVisit = "",
+            posts = "12",
+            comments = "",
+        })));
+        // A field left out follows the linked account, so it is not stored at all.
+        Assert.Equal(["comments", "lastVisit", "location"], saved.ProfileLinks.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("", saved.ProfileLinks["lastVisit"]);
+        Assert.Equal("", saved.ProfileLinks["comments"]);
+    }
+
+    [Fact]
     public void Profile_link_join_date_must_be_an_iso_calendar_date()
     {
         using var h = new TempDb();

@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using OsuLocalProfiles.Clients;
 using System.Text.RegularExpressions;
 
 namespace OsuLocalProfiles.Update;
@@ -76,10 +75,7 @@ internal sealed partial class Updater
         this.autoUpdate = autoUpdate;
         this.checking = checking;
         this.env = env ?? Environment.GetEnvironmentVariable;
-        // Tests can supply their own handler; the running app uses the one shared outbound queue.
-        http = handler is null
-            ? OutboundRequestHandler.CreateClient(Timeout.InfiniteTimeSpan)
-            : new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        http = new HttpClient(handler ?? new SocketsHttpHandler { AllowAutoRedirect = true }) { Timeout = Timeout.InfiniteTimeSpan };
         this.platform = platform ?? Browser.Platform;
         this.arch = arch ?? (RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64");
         RefreshReady();

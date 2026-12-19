@@ -151,9 +151,12 @@ it is the separate helper the app is checked against.
 ## Design constraints
 
 - `/api/profile` is cached until the database changes (`total_changes()` stamp).
-- No API polling. Local detection only. Works with no credentials and no network. One exception,
-  the owner's (2026-12-06): new rank curves from data.ppy.sh, at most once a day and only when a
-  newer dump may be out, behind `updateRankEstimates` (`docs/rank-self-update.md`).
+- No API polling. Local detection only. Works with no credentials and no network. The owner's
+  exceptions: new rank curves from data.ppy.sh, at most once a day and only when a newer dump may
+  be out, behind `updateRankEstimates` (`docs/rank-self-update.md`, 2026-12-06); favourites missing
+  their details, queued at each start and fetched one at a time (`FavoriteMetadataWorker`); and a
+  linked profile's public osu! details, fetched when the profile page shows none or a copy over a
+  day old (2026-12-19). All of osu! goes through `OsuWeb`'s one gate, a second apart.
 - No scan-and-import at startup unless the profile asked for it. Importing past plays is
   explicit: pick a range and press Import (Check, the preview, is optional). A launch imports the gap it was closed for only with
   `importPlaysWhileClosed` on (off by default), never further back than the app last ran, and

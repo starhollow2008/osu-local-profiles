@@ -229,7 +229,7 @@ var handedOff = false;
 var launcherQuit = false;
 
 // GitHub Pages and Google Drive, each only once the player connects it (dotnet/App/Cloud/).
-using var cloudHttp = OsuLocalProfiles.Clients.OutboundRequestHandler.CreateClient(TimeSpan.FromMinutes(10));
+using var cloudHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
 var github = new OsuLocalProfiles.Cloud.GitHubPages(cloudHttp, paths.DataDir);
 var drive = new OsuLocalProfiles.Cloud.GoogleDrive(cloudHttp, paths.DataDir, () =>
 {
@@ -355,7 +355,7 @@ if (leftovers.Removed.Count > 0)
 using var updateChecks = updater.KeepChecking();
 // Newer rank curves from data.ppy.sh, at most once a day and only when one may be out; nothing
 // while updateRankEstimates is off.
-using var rankHttp = OsuLocalProfiles.Clients.OutboundRequestHandler.CreateClient(TimeSpan.FromMinutes(2));
+using var rankHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
 rankHttp.DefaultRequestHeaders.UserAgent.ParseAdd("osu-local-profiles");
 using var rankChecks = new OsuLocalProfiles.Calc.RankRefresh(db,
     () => config["updateRankEstimates"] is not { ValueKind: System.Text.Json.JsonValueKind.False }, rankHttp).KeepChecking();

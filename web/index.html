@@ -791,12 +791,12 @@
 <div class="backdrop image-crop-backdrop" id="imageCropModal" hidden>
   <section class="image-crop" role="dialog" aria-modal="true" aria-labelledby="imageCropTitle">
     <h2 class="title" id="imageCropTitle" data-i18n="imageCrop.title">Crop image</h2>
-    <p class="setting__hint" data-i18n="imageCrop.drag">Drag to position. Use the slider to zoom.</p>
+    <p class="setting__hint" data-i18n="imageCrop.drag">Drag to move the image.</p>
     <div class="image-crop__upload-slot" id="imageCropUploadSlot"></div>
     <div class="image-crop__frame" id="imageCropFrame"><img id="imageCropSource" alt=""></div>
     <label class="image-crop__zoom" for="imageCropZoom">
       <span data-i18n="imageCrop.zoom">Zoom</span>
-      <input id="imageCropZoom" type="range" min="1" max="3" step="0.01" value="1.25">
+      <input id="imageCropZoom" type="range" min="1" max="3" step="0.01" value="1">
     </label>
     <div class="image-crop__actions" id="imageCropActions">
       <button type="button" id="imageCropCancel" data-i18n="imageCrop.cancel">Cancel</button>
@@ -939,10 +939,11 @@
         <button type="button" class="settings-nav__item" data-settings-page="tracking">
           <span data-i18n="settingsPage.tracking">Tracking</span>
           <span class="settings-nav__mark" id="navFilterMark" hidden></span>
-          <span class="settings-nav__count" id="navDeclinedCount" title="Plays not tracked">0</span>
-          <span class="settings-nav__count" id="navRemovedCount" title="Removed scores">0</span>
+          <span class="settings-nav__count" id="navDeclinedCount" title="Plays not tracked" data-i18n-attr="title:heading.declinedPlays">0</span>
+          <span class="settings-nav__count" id="navRemovedCount" title="Removed scores" data-i18n-attr="title:heading.removedScores">0</span>
         </button>
         <button type="button" class="settings-nav__item" data-settings-page="share" data-i18n="shareTitle">Share &amp; export</button>
+        <button type="button" class="settings-nav__item" data-settings-page="system" data-i18n="settingsPage.system">System</button>
       </nav>
 
       <div class="settings__pages" id="settingsPages">
@@ -1004,9 +1005,9 @@
             <div class="setting__hint" data-i18n="profileEdit.whatThisProfileIsTracking">Short description next to name - e.g. mod, playstyle</div>
 
             <h4 class="identity-heading" data-i18n="profileLinks.title">Profile links</h4>
-            <p class="setting__hint" data-i18n="profileLinks.customHint">Edit the links shown on this local profile. These values are kept on this computer.</p>
+            <p class="setting__hint" data-i18n="profileLinks.customHint">Clear a field to hide it.</p>
             <div class="identity-link-fields identity-link-fields--personal">
-              <label class="field"><span data-i18n="profileLinks.joined">Joined</span><input id="identityLink-joinDate" type="date"></label>
+              <label class="field"><span id="identityLink-joinDateLabel">Joined</span><input id="identityLink-joinDate" type="date"></label>
               <label class="field"><span data-i18n="profileLinks.location">Location</span><input id="identityLink-location" type="text" maxlength="120"></label>
               <label class="field"><span data-i18n="profileLinks.interests">Interests</span><input id="identityLink-interests" type="text" maxlength="240"></label>
               <label class="field"><span data-i18n="profileLinks.occupation">Occupation</span><input id="identityLink-occupation" type="text" maxlength="120"></label>
@@ -1016,24 +1017,32 @@
               <label class="field"><span data-i18n="profileLinks.discord">Discord</span><input id="identityLink-discord" type="text" maxlength="120"></label>
               <label class="field"><span data-i18n="profileLinks.website">Website</span><input id="identityLink-website" type="url" maxlength="120"></label>
             </div>
+            <!-- Only for a profile linked to an osu! account: what osu! counts can be hidden, not edited. -->
+            <div class="identity-profile-preferences setting-checks" id="identityShow" hidden>
+              <div class="identity-profile-preferences__label" data-i18n="profileLinks.fromOsu">From osu!</div>
+              <label><input type="checkbox" value="lastVisit"> <span data-i18n="profileLinks.showLastSeen">Last seen</span></label>
+              <label><input type="checkbox" value="posts"> <span data-i18n="profileLinks.showPosts">Forum posts</span></label>
+              <label><input type="checkbox" value="comments"> <span data-i18n="profileLinks.showComments">Comments</span></label>
+              <button type="button" id="identityRefresh" data-i18n="profileLinks.refresh">Refresh</button>
+            </div>
 
             <div class="identity-profile-preferences">
-              <form class="account-edit-entry__checkboxes js-account-edit js-account-edit-auto-submit identity-devices" id="identityDevices">
-                <div class="identity-profile-preferences__label" data-i18n="profileEdit.device">Device</div>
+              <div class="setting-checks" id="identityDevices">
+                <div class="identity-profile-preferences__label" data-i18n="profileEdit.playsWith">Plays with</div>
                 <label><input type="checkbox" value="mouse"> <span data-i18n="profileEdit.deviceMouse">Mouse</span></label>
                 <label><input type="checkbox" value="keyboard"> <span data-i18n="profileEdit.deviceKeyboard">Keyboard</span></label>
                 <label><input type="checkbox" value="tablet"> <span data-i18n="profileEdit.deviceTablet">Tablet</span></label>
                 <label><input type="checkbox" value="touch"> <span data-i18n="profileEdit.deviceTouch">Touch</span></label>
-              <label class="field account-edit__input-group">
-                <span data-i18n="profileEdit.defaultGamemode">Default gamemode</span>
+              </div>
+              <label class="field identity-default-mode">
+                <span data-i18n="profileEdit.defaultGamemode">Default game mode</span>
                 <select id="identityDefaultMode">
-                  <option value="0" data-i18n="profileEdit.modeOsu">osu!</option>
-                  <option value="1" data-i18n="profileEdit.modeTaiko">Taiko</option>
-                  <option value="2" data-i18n="profileEdit.modeCatch">Catch</option>
-                  <option value="3" data-i18n="profileEdit.modeMania">Mania</option>
+                  <option value="0">osu!</option>
+                  <option value="1">osu!taiko</option>
+                  <option value="2">osu!catch</option>
+                  <option value="3">osu!mania</option>
                 </select>
               </label>
-              </form>
             </div>
 
             <div class="identity-found" id="identityFound"></div>
@@ -1122,6 +1131,63 @@
           <div class="setting" data-setting="unrankedModPp"></div>
           <div class="setting" data-setting="includeUnrankedMaps"></div>
           <div class="setting" data-setting="showCountingNote"></div>
+
+          <div class="removed-scores pp-calculator" id="ppCalculator">
+            <h5 class="settings-group" data-i18n="ppCalculator.ppCalculator">pp calculator</h5>
+            <button type="button" class="btn-osu-big btn-osu-big--rounded" id="settingsOpenPpCalculator" data-i18n="optPpCalc">pp calculator</button>
+            <p class="setting__hint" id="ppCalculatorVersion"></p>
+            <p class="setting__hint" id="ppCalculatorOutdated" hidden></p>
+            <div class="pp-calculator__row" id="ppCalculatorAll">
+              <p class="setting__hint" data-i18n="ppCalculator.recalculateHint">
+                New pp reworks are automatically recalculated on launch, click to manually recalculate
+                now.
+              </p>
+              <button type="button" id="ppRecalculate" data-i18n="ppRecalculate">Recalculate every score</button>
+            </div>
+
+            <!--
+              The player's own osu! source, in place of the release (roadmap 5.70). The same helper,
+              built against their clone of ppy/osu, so their pp changes and their own mods are priced.
+              For every profile at once, and every score recalculated each way: pp from two formulas
+              never share a total. Filled in by renderPpSource; hidden where the app cannot offer it.
+            -->
+            <div class="pp-source" id="ppSource" hidden>
+              <p class="setting__hint" data-i18n="ppSource.hint">
+                Run osu! from source? Build this app's calculator against your clone of ppy/osu, and
+                every score in every profile is priced by your code - your pp changes and your own mods
+                included. Needs git and the .NET 10 SDK. Switching recalculates every score, and so
+                does switching back.
+              </p>
+              <div class="identity-link">
+                <input type="text" id="ppSourcePath" placeholder="the folder you cloned ppy/osu into" data-i18n-attr="placeholder:ppSourcePath.placeholder">
+                <button type="button" id="ppSourceUse" data-i18n="ppSourceUse">Build and use</button>
+              </div>
+              <p class="setting__hint pp-source__status" id="ppSourceStatus" hidden></p>
+              <button type="button" id="ppSourceRelease" data-i18n="ppSourceRelease" hidden>Use the release calculator again</button>
+              <!--
+                rosu-pp's osu!standard reworks (#66), from the wrapper by cooperative3035: built on this
+                computer with Rust, never shipped with the app.
+              -->
+              <div class="pp-rosu" id="ppRosu" hidden>
+                <h5 class="settings-group" data-i18n="ppRosu.title">rosu-pp reworks</h5>
+                <p class="setting__hint" data-i18n="ppRosu.hint">osu!standard pp as each rework from 2014 to 2026 calculated it, from rosu-pp. Built on this computer with Rust. Taiko, catch and mania keep osu!'s pp.</p>
+                <p class="setting__hint pp-source__status" id="ppRosuStatus" hidden></p>
+                <div class="identity-link" id="ppRosuPick" hidden>
+                  <select id="ppRosuRework" aria-label="Rework" data-i18n-attr="aria-label:ppRosu.rework"></select>
+                  <button type="button" id="ppRosuUse" data-i18n="ppRosu.use">Use</button>
+                </div>
+                <div class="pp-rosu__actions">
+                  <a id="ppRosuGetRust" href="https://rustup.rs" target="_blank" rel="noopener" hidden data-i18n="ppRosu.getRust">Get Rust</a>
+                  <button type="button" id="ppRosuBuild" data-i18n="ppRosu.build">Build rosu-pp</button>
+                </div>
+              </div>
+              <!-- Every build kept, to switch back to without building it again (#54). -->
+              <div class="pp-source__builds" id="ppSourceBuilds" hidden>
+                <h5 class="settings-group" data-i18n="ppSource.builds">Built before</h5>
+                <div class="removed-list" id="ppSourceBuildList"></div>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section class="settings-page" data-page="appearance" hidden>
@@ -1161,42 +1227,15 @@
           </div>
 
           <h5 class="settings-group" data-i18n="optionsBehavior.title">Options menu buttons</h5>
-          <p class="setting__hint" data-i18n="optionsBehavior.hint">Choose whether each button opens its card directly or takes you to its place in Settings.</p>
+          <!-- In config.json: profileBehavior, ppCalcBehavior, backfillBehavior and filterBehavior, "card" or "settings". -->
           <div class="setting">
-            <label class="field">
-              <span data-i18n="optionsBehavior.profiles">Profiles</span>
-              <select id="profileBehaviorSetting">
-                <option value="card" data-i18n="optionsBehavior.card">Open card</option>
-                <option value="settings" data-i18n="optionsBehavior.settings">Open Settings</option>
-              </select>
-            </label>
-          </div>
-          <div class="setting">
-            <label class="field">
-              <span data-i18n="optionsBehavior.ppCalculator">pp calculator</span>
-              <select id="ppCalcBehaviorSetting">
-                <option value="card" data-i18n="optionsBehavior.card">Open card</option>
-                <option value="settings" data-i18n="optionsBehavior.settings">Open Settings</option>
-              </select>
-            </label>
-          </div>
-          <div class="setting">
-            <label class="field">
-              <span data-i18n="optionsBehavior.importScores">Import scores</span>
-              <select id="backfillBehaviorSetting">
-                <option value="card" data-i18n="optionsBehavior.card">Open card</option>
-                <option value="settings" data-i18n="optionsBehavior.settings">Open Settings</option>
-              </select>
-            </label>
-          </div>
-          <div class="setting">
-            <label class="field">
-              <span data-i18n="optionsBehavior.playTrackingFilter">Play tracking filter</span>
-              <select id="filterBehaviorSetting">
-                <option value="card" data-i18n="optionsBehavior.card">Open card</option>
-                <option value="settings" data-i18n="optionsBehavior.settings">Open Settings</option>
-              </select>
-            </label>
+            <div class="field"><span data-i18n="optionsBehavior.openInSettings">Open in Settings instead of a card</span></div>
+            <div class="setting-checks">
+              <label><input type="checkbox" id="profileBehaviorSetting"> <span data-i18n="optProfiles">Profiles</span></label>
+              <label><input type="checkbox" id="ppCalcBehaviorSetting"> <span data-i18n="optPpCalc">pp calculator</span></label>
+              <label><input type="checkbox" id="backfillBehaviorSetting"> <span data-i18n="optBackfill">Import scores</span></label>
+              <label><input type="checkbox" id="filterBehaviorSetting"> <span data-i18n="filterTitle">Play tracking filter</span></label>
+            </div>
           </div>
 
           <h5 class="settings-group" data-i18n="settingsGroup.profilePage">Profile page</h5>
@@ -1388,99 +1427,40 @@
           </div>
 
           <div class="profile-hint" id="foldersHint">&nbsp;</div>
-        </section>
 
-        <section class="settings-page" data-page="calculator" hidden>
-          <div class="removed-scores pp-calculator" id="ppCalculator">
-            <h4 class="settings-page__title" data-i18n="ppCalculator.ppCalculator">pp calculator</h4>
-            <button type="button" class="btn-osu-big btn-osu-big--rounded" id="settingsOpenPpCalculator" data-i18n="optPpCalc">pp calculator</button>
-            <p class="setting__hint" id="ppCalculatorVersion"></p>
-            <p class="setting__hint" id="ppCalculatorOutdated" hidden></p>
-            <div class="pp-calculator__row" id="ppCalculatorAll">
-              <p class="setting__hint" data-i18n="ppCalculator.recalculateHint">
-                New pp reworks are automatically recalculated on launch, click to manually recalculate
-                now.
-              </p>
-              <button type="button" id="ppRecalculate" data-i18n="ppRecalculate">Recalculate every score</button>
-            </div>
-
+          <section class="settings-subsection">
             <!--
-              The player's own osu! source, in place of the release (roadmap 5.70). The same helper,
-              built against their clone of ppy/osu, so their pp changes and their own mods are priced.
-              For every profile at once, and every score recalculated each way: pp from two formulas
-              never share a total. Filled in by renderPpSource; hidden where the app cannot offer it.
+              Plays the app turned away: the play tracking filter, a replay somebody else set, one that
+              could not be read -- live, by an import, or by the catch-up at launch. The answer to "why
+              is my play missing?", and Track anyway for one turned away by mistake. See
+              dotnet/App/Tracker/Declined.cs.
             -->
-            <div class="pp-source" id="ppSource" hidden>
-              <p class="setting__hint" data-i18n="ppSource.hint">
-                Run osu! from source? Build this app's calculator against your clone of ppy/osu, and
-                every score in every profile is priced by your code - your pp changes and your own mods
-                included. Needs git and the .NET 10 SDK. Switching recalculates every score, and so
-                does switching back.
+            <div class="removed-scores" id="declinedPlays">
+              <h4 class="settings-page__title"><span data-i18n="heading.declinedPlays">Plays not tracked</span><span class="title__count" id="declinedCount">0</span></h4>
+              <p class="setting__hint" data-i18n="declinedPlays.hint">
+                Plays that were declined by the play tracking filter, or replays set by another player.
               </p>
-              <div class="identity-link">
-                <input type="text" id="ppSourcePath" placeholder="the folder you cloned ppy/osu into" data-i18n-attr="placeholder:ppSourcePath.placeholder">
-                <button type="button" id="ppSourceUse" data-i18n="ppSourceUse">Build and use</button>
-              </div>
-              <p class="setting__hint pp-source__status" id="ppSourceStatus" hidden></p>
-              <button type="button" id="ppSourceRelease" data-i18n="ppSourceRelease" hidden>Use the release calculator again</button>
-              <!--
-                rosu-pp's osu!standard reworks (#66), from the wrapper by cooperative3035: built on this
-                computer with Rust, never shipped with the app.
-              -->
-              <div class="pp-rosu" id="ppRosu" hidden>
-                <h5 class="settings-group" data-i18n="ppRosu.title">rosu-pp reworks</h5>
-                <p class="setting__hint" data-i18n="ppRosu.hint">osu!standard pp as each rework from 2014 to 2026 calculated it, from rosu-pp. Built on this computer with Rust. Taiko, catch and mania keep osu!'s pp.</p>
-                <p class="setting__hint pp-source__status" id="ppRosuStatus" hidden></p>
-                <div class="identity-link" id="ppRosuPick" hidden>
-                  <select id="ppRosuRework" aria-label="Rework" data-i18n-attr="aria-label:ppRosu.rework"></select>
-                  <button type="button" id="ppRosuUse" data-i18n="ppRosu.use">Use</button>
-                </div>
-                <div class="pp-rosu__actions">
-                  <a id="ppRosuGetRust" href="https://rustup.rs" target="_blank" rel="noopener" hidden data-i18n="ppRosu.getRust">Get Rust</a>
-                  <button type="button" id="ppRosuBuild" data-i18n="ppRosu.build">Build rosu-pp</button>
-                </div>
-              </div>
-              <!-- Every build kept, to switch back to without building it again (#54). -->
-              <div class="pp-source__builds" id="ppSourceBuilds" hidden>
-                <h5 class="settings-group" data-i18n="ppSource.builds">Built before</h5>
-                <div class="removed-list" id="ppSourceBuildList"></div>
+              <label class="field declined-reason" id="declinedReasonField" hidden>
+                <span data-i18n="declinedPlays.show">Show</span>
+                <select id="declinedReason"></select>
+              </label>
+              <div class="removed-list" id="declinedList"></div>
+              <div class="removed-scores__actions">
+                <button type="button" class="danger-button" id="declinedDeleteAll" data-i18n="declinedDeleteAll">Delete all permanently</button>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section class="settings-page" data-page="removed" hidden>
-          <div class="removed-scores" id="removedScores">
-            <h4 class="settings-page__title"><span data-i18n="heading.removedScores">Removed scores</span><span class="title__count" id="removedCount">0</span></h4>
-            <div class="removed-list" id="removedList"></div>
-            <div class="removed-scores__actions">
-              <button type="button" id="removedRestorePicked" data-i18n="removedRestorePicked" hidden>Put back selected</button>
-              <button type="button" class="danger-button" id="removedDeleteAll" data-i18n="removedDeleteAll">Delete all permanently</button>
+          <section class="settings-subsection">
+            <div class="removed-scores" id="removedScores">
+              <h4 class="settings-page__title"><span data-i18n="heading.removedScores">Removed scores</span><span class="title__count" id="removedCount">0</span></h4>
+              <div class="removed-list" id="removedList"></div>
+              <div class="removed-scores__actions">
+                <button type="button" id="removedRestorePicked" data-i18n="removedRestorePicked" hidden>Put back selected</button>
+                <button type="button" class="danger-button" id="removedDeleteAll" data-i18n="removedDeleteAll">Delete all permanently</button>
+              </div>
             </div>
-          </div>
-        </section>
-
-        <section class="settings-page" data-page="declined" hidden>
-          <!--
-            Plays the app turned away: the play tracking filter, a replay somebody else set, one that
-            could not be read -- live, by an import, or by the catch-up at launch. The answer to "why
-            is my play missing?", and Track anyway for one turned away by mistake. See
-            dotnet/App/Tracker/Declined.cs.
-          -->
-          <div class="removed-scores" id="declinedPlays">
-            <h4 class="settings-page__title"><span data-i18n="heading.declinedPlays">Plays not tracked</span><span class="title__count" id="declinedCount">0</span></h4>
-            <p class="setting__hint" data-i18n="declinedPlays.hint">
-              Plays that were declined by the play tracking filter, or replays set by another player.
-            </p>
-            <label class="field declined-reason" id="declinedReasonField" hidden>
-              <span data-i18n="declinedPlays.show">Show</span>
-              <select id="declinedReason"></select>
-            </label>
-            <div class="removed-list" id="declinedList"></div>
-            <div class="removed-scores__actions">
-              <button type="button" class="danger-button" id="declinedDeleteAll" data-i18n="declinedDeleteAll">Delete all permanently</button>
-            </div>
-          </div>
+          </section>
         </section>
 
         <section class="settings-page" data-page="share" hidden>
@@ -1554,50 +1534,6 @@
             </div>
             <button type="button" id="shareExport" data-i18n="shareExport">Download</button>
           </div>
-        </section>
-
-        <section class="settings-page" data-page="system" hidden>
-          <h4 class="settings-page__title" data-i18n="settingsPage.system">System</h4>
-          <div class="share-option">
-            <div class="share-option__detail">
-              <b data-i18n="update.checkNowTitle">Check for updates</b>
-              <div class="setting__hint" data-i18n="update.checkNowHint">Check whether a newer version is available.</div>
-            </div>
-            <button type="button" id="updateCheckBtn" data-i18n="update.checkNow">Update</button>
-          </div>
-          <!--
-            Kept by the system, not config.json: see dotnet/App/StartWithComputer.cs (roadmap 5.77).
-            Hidden in a copy with no tray launcher to start, a source checkout.
-          -->
-          <div class="setting" id="startupRow" hidden>
-            <label class="field">
-              <span data-i18n="installSettings.startup">Launch on startup</span>
-              <input type="checkbox" id="startupSetting">
-            </label>
-            <div class="setting__hint" data-i18n="installSettings.startupHint">Start in the tray when you sign in to your computer, without opening this page.</div>
-          </div>
-          <div class="setting">
-            <label class="field">
-              <span data-i18n="installSettings.openInBrowserOnStart">Open in browser on start</span>
-              <input type="checkbox" id="openBrowserSetting">
-            </label>
-          </div>
-          <!-- In config.json: see autoUpdate in dotnet/App/AppConfig.cs (roadmap 5.66). -->
-          <div class="setting">
-            <label class="field">
-              <span data-i18n="installSettings.autoUpdate">Auto-update</span>
-              <input type="checkbox" id="autoUpdateSetting">
-            </label>
-            <div class="setting__hint" data-i18n="installSettings.autoUpdateHint">Download new versions in the background and install them when you quit the app, or when it next starts. Never on a metered connection.</div>
-          </div>
-          <!-- In config.json: see updateRankEstimates in dotnet/App/Calc/RankRefresh.cs (docs/rank-self-update.md). -->
-          <div class="setting">
-            <label class="field">
-              <span data-i18n="installSettings.updateRankEstimates">Update global rank estimates</span>
-              <input type="checkbox" id="updateRankEstimatesSetting">
-            </label>
-            <div class="setting__hint" data-i18n="installSettings.updateRankEstimatesHint">Downloads a few MB of osu!'s ranking data each month, from data.ppy.sh.</div>
-          </div>
 
           <h5 class="settings-group" data-i18n="shareModal.backUp">Back up</h5>
 
@@ -1650,6 +1586,50 @@
           </div>
 
           <!-- Applied at the next start, so each one restarts the app (dotnet/App/AppReset.cs, issue #48). -->
+        </section>
+
+        <section class="settings-page" data-page="system" hidden>
+          <h4 class="settings-page__title" data-i18n="settingsPage.system">System</h4>
+          <div class="share-option">
+            <div class="share-option__detail">
+              <b data-i18n="update.checkNowTitle">Check for updates</b>
+            </div>
+            <button type="button" id="updateCheckBtn" data-i18n="update.checkNow">Check</button>
+          </div>
+          <!--
+            Kept by the system, not config.json: see dotnet/App/StartWithComputer.cs (roadmap 5.77).
+            Hidden in a copy with no tray launcher to start, a source checkout.
+          -->
+          <div class="setting" id="startupRow" hidden>
+            <label class="field">
+              <span data-i18n="installSettings.startup">Launch on startup</span>
+              <input type="checkbox" id="startupSetting">
+            </label>
+            <div class="setting__hint" data-i18n="installSettings.startupHint">Start in the tray when you sign in to your computer, without opening this page.</div>
+          </div>
+          <div class="setting">
+            <label class="field">
+              <span data-i18n="installSettings.openInBrowserOnStart">Open in browser on start</span>
+              <input type="checkbox" id="openBrowserSetting">
+            </label>
+          </div>
+          <!-- In config.json: see autoUpdate in dotnet/App/AppConfig.cs (roadmap 5.66). -->
+          <div class="setting">
+            <label class="field">
+              <span data-i18n="installSettings.autoUpdate">Auto-update</span>
+              <input type="checkbox" id="autoUpdateSetting">
+            </label>
+            <div class="setting__hint" data-i18n="installSettings.autoUpdateHint">Download new versions in the background and install them when you quit the app, or when it next starts. Never on a metered connection.</div>
+          </div>
+          <!-- In config.json: see updateRankEstimates in dotnet/App/Calc/RankRefresh.cs (docs/rank-self-update.md). -->
+          <div class="setting">
+            <label class="field">
+              <span data-i18n="installSettings.updateRankEstimates">Update global rank estimates</span>
+              <input type="checkbox" id="updateRankEstimatesSetting">
+            </label>
+            <div class="setting__hint" data-i18n="installSettings.updateRankEstimatesHint">Downloads a few MB of osu!'s ranking data each month, from data.ppy.sh.</div>
+          </div>
+
           <h5 class="settings-group" data-i18n="appReset.group">Reset</h5>
 
           <div class="share-option">

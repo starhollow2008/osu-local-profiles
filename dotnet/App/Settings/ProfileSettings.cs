@@ -158,9 +158,18 @@ internal static partial class SettingsStore
             var links = new Dictionary<string, string>(StringComparer.Ordinal);
             if (raw is { ValueKind: JsonValueKind.Object } obj)
             {
-                foreach (var key in new[] { "playstyle", "joinDate", "location", "interests", "occupation", "twitter", "discord", "website" })
+                // Only the fields edited are kept: a key left out follows the linked osu! account (or,
+                // for joinDate, the day the profile was made), and an empty one hides the field.
+                foreach (var key in new[] { "playstyle", "joinDate", "location", "interests", "occupation", "twitter", "discord", "website", "lastVisit", "posts", "comments" })
                 {
                     var value = Js.Get(obj, key);
+                    if (value is null) continue;
+                    // What osu! counts can only be hidden, never written.
+                    if (key is "lastVisit" or "posts" or "comments")
+                    {
+                        if (Js.IsString(value, out var shown) && shown == "") links[key] = "";
+                        continue;
+                    }
                     if (key == "joinDate")
                     {
                         if (Js.IsString(value, out var date))
@@ -171,10 +180,9 @@ internal static partial class SettingsStore
                         }
                         continue;
                     }
-                    var cleaned = CleanText(value, key == "interests" ? 240 : 120);
-                    // Keep empty strings as overrides: otherwise clearing an imported field makes
-                    // the original osu! value reappear on the next render.
-                    links[key] = cleaned;
+                    // An empty string stays: clearing a field osu! fills hides it, rather than
+                    // letting osu!'s value come back.
+                    links[key] = CleanText(value, key == "interests" ? 240 : 120);
                 }
             }
             s.ProfileLinks = links;

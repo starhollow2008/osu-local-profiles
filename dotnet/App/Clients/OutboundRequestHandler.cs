@@ -2,7 +2,11 @@ using System.Net;
 
 namespace OsuLocalProfiles.Clients;
 
-/// <summary>One outbound queue for the app. Loopback calls stay local and never wait behind external traffic.</summary>
+/// <summary>
+/// osu!'s requests through its <see cref="RequestGate"/>, redirects included, each hop a turn of its own.
+/// Loopback calls never wait. Only <see cref="OsuWeb"/> uses it: GitHub, Google Drive, the updater and
+/// data.ppy.sh each keep their own client, so a long upload or download never holds up a lookup on osu!.
+/// </summary>
 internal sealed class OutboundRequestHandler(HttpMessageHandler inner, RequestGate gate) : DelegatingHandler(inner)
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -65,10 +69,4 @@ internal sealed class OutboundRequestHandler(HttpMessageHandler inner, RequestGa
         }
         return next;
     }
-
-    public static HttpClient CreateClient(TimeSpan? timeout = null) => new(
-        new OutboundRequestHandler(new SocketsHttpHandler { AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All }, RequestGate.Shared))
-    {
-        Timeout = timeout ?? System.Threading.Timeout.InfiniteTimeSpan,
-    };
 }

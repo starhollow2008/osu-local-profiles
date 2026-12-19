@@ -1778,7 +1778,6 @@
 
 @media (min-width: 900px) {
   .profile-links {
-    --gutter: 40px;
     padding-right: 90px;
   }
 }
@@ -1899,38 +1898,43 @@
   font-weight: 600;
 }
 
-.identity-devices {
+.setting-checks {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   align-content: start;
   gap: 8px 14px;
 }
 
-.identity-devices .identity-profile-preferences__label {
+/* A row of checkboxes under a setting's label: Settings -> Appearance's Options menu buttons. */
+.setting > .setting-checks {
+  margin-top: 8px;
+}
+
+.setting-checks .identity-profile-preferences__label {
   flex-basis: 100%;
 }
 
-.identity-devices .account-edit__input-group {
+.identity-profile-preferences .identity-default-mode {
   display: block;
-  flex-basis: 100%;
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid hsl(var(--hsl-b3));
 }
 
-.identity-devices .account-edit__input-group > span {
+.identity-default-mode > span {
   display: block;
   margin-bottom: 6px;
 }
 
-.identity-devices label {
+.setting-checks label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: var(--fs-normal-2);
 }
 
-.identity-devices input {
+.setting-checks input {
   accent-color: hsl(var(--hsl-h1));
 }
 
@@ -2073,6 +2077,19 @@ html.sticky-section-tabs {
   overflow-x: auto;
   padding-top: 10px;
   padding-bottom: 10px;
+}
+
+/*
+ * The tabs start where the links band above and the sections below start their text. The
+ * sections' column is 20px wider than the page's, so it sits 10px further out until the window
+ * is too narrow for it, and the text inside it 10px further in: the gutter follows it, from 40px
+ * down to the page's 50px. A percentage in padding is of the window's width, scrollbar excepted.
+ */
+@media (min-width: 900px) {
+  .page-mode,
+  .profile-links {
+    --gutter: clamp(40px, 50px - (100% - var(--container)) / 2, 50px);
+  }
 }
 
 .page-mode__inner {
@@ -4149,7 +4166,8 @@ html.sticky-section-tabs {
 }
 
 .identity-link button,
-.profile-create-choice button {
+.profile-create-choice button,
+.setting-checks button {
   flex: none;
   padding: 6px 12px;
   border-radius: var(--radius-base);
@@ -4157,7 +4175,8 @@ html.sticky-section-tabs {
 }
 
 .identity-link button:hover:not(:disabled),
-.profile-create-choice button:hover:not(:disabled) {
+.profile-create-choice button:hover:not(:disabled),
+.setting-checks button:hover:not(:disabled) {
   background-color: hsl(var(--hsl-b2));
 }
 

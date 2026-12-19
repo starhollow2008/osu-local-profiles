@@ -647,7 +647,7 @@ internal static partial class Server
                     await IdentityLink(context, opts, id, body);
                     return;
                 case "refresh-profile":
-                    await IdentityRefreshProfile(context, opts, id);
+                    await IdentityRefreshProfile(context, opts, id, body);
                     return;
                 case "import":
                     await IdentityImport(context, opts, id, body);

@@ -101,9 +101,11 @@ internal static partial class Server
 
     private static readonly string[] ModeLabels = ["osu!", "osu!taiko", "osu!catch", "osu!mania"];
 
+    /// <summary>A linked account's public details, and when they were fetched (<c>fetchedAt</c>, ms).</summary>
     private static object LinkedProfile(OsuWebUser user) => new
     {
         user.Id,
+        FetchedAt = Js.Now(),
         user.IsOnline,
         user.JoinDate,
         user.LastVisit,
@@ -167,17 +169,31 @@ internal static partial class Server
         await Json(context, IdentityAnswer(opts, id, new { ok = true, user, failures, settings = Settings.SettingsStore.Get(db, id, fallbacks) }));
     }
 
-    /// <summary>Refresh the cached public profile details for an account already linked to this profile.</summary>
-    private static async Task IdentityRefreshProfile(HttpContext context, ServerOptions opts, long id)
+    /// <summary>How old a linked account's details may be before the profile page fetches them again.</summary>
+    internal const double LinkedProfileMaxAgeMs = 24 * 60 * 60 * 1000;
+
+    /// <summary>
+    /// Refresh the cached public profile details for an account already linked to this profile: on a
+    /// press, or with <c>auto</c> from the profile page, which asks osu! only when there are none or
+    /// they are over a day old.
+    /// </summary>
+    private static async Task IdentityRefreshProfile(HttpContext context, ServerOptions opts, long id, JsonElement body)
     {
         var db = opts.Db;
         var fallbacks = opts.Config.SettingsFallbacks();
         var current = Settings.SettingsStore.Get(db, id, fallbacks);
         if (current.LinkedUserId <= 0) throw new InvalidOperationException("link an osu! account first");
+        if (Js.Get(body, "auto") is { ValueKind: JsonValueKind.True } &&
+            Js.Get(current.LinkedProfile, "fetchedAt") is { ValueKind: JsonValueKind.Number } fetched &&
+            Js.Now() - fetched.GetDouble() < LinkedProfileMaxAgeMs)
+        {
+            await Json(context, IdentityAnswer(opts, id, new { ok = true, fetched = false, settings = current }));
+            return;
+        }
         var user = await opts.Osu.LookupUser(Js.NumberToString(current.LinkedUserId));
         Settings.SettingsStore.Update(db, id, JsonText.From(new { linkedUsername = user.Username, linkedProfile = LinkedProfile(user) }), fallbacks);
         opts.Events.Broadcast("identity", new { linked = user.Id });
-        await Json(context, IdentityAnswer(opts, id, new { ok = true, user, settings = Settings.SettingsStore.Get(db, id, fallbacks) }));
+        await Json(context, IdentityAnswer(opts, id, new { ok = true, fetched = true, user, settings = Settings.SettingsStore.Get(db, id, fallbacks) }));
     }
 
     /// <summary>
@@ -265,17 +281,8 @@ internal static partial class Server
         }
         if (Want("profileLinks", true))
         {
-            // These are public profile fields, stored as local overrides for this profile.
-            patch["profileLinks"] = new Dictionary<string, string?>
-            {
-                ["joinDate"] = user.JoinDate is { Length: >= 10 } joinDate ? joinDate[..10] : user.JoinDate,
-                ["location"] = user.Location,
-                ["interests"] = user.Interests,
-                ["occupation"] = user.Occupation,
-                ["twitter"] = user.Twitter,
-                ["discord"] = user.Discord,
-                ["website"] = user.Website,
-            };
+            // The account's own fields, saved above as linkedProfile: this profile's edits to them go.
+            patch["profileLinks"] = new Dictionary<string, string>();
             done.Add("profile links");
         }
         Settings.SettingsStore.Update(db, id, JsonText.From(patch), fallbacks);

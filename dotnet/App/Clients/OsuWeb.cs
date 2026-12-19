@@ -21,8 +21,6 @@ internal sealed class RequestGate(double intervalMs, Func<double>? now = null, F
     /// <summary>The turns already promised, so each waits for the one before it.</summary>
     private Task queue = Task.CompletedTask;
 
-    public static RequestGate Shared { get; } = new(1000);
-
     /// <summary>Run <paramref name="task"/> once its turn comes. Turns start the interval apart, in the order asked.</summary>
     public Task<T> Run<T>(Func<Task<T>> task)
     {
@@ -189,6 +187,9 @@ internal sealed class NoSuchUser(string message) : Exception(message);
 /// <summary>osu! still asked the app to slow down after it waited as long as osu! said.</summary>
 internal sealed class SlowDown() : Exception("osu! asked this app to slow down; try again in a few minutes");
 
+/// <summary>osu! answered that no beatmapset has this id: asking again won't change it.</summary>
+internal sealed class NoSuchBeatmapset() : InvalidOperationException("osu! has no beatmapset with that id");
+
 /// <summary>
 /// osu!'s public website, read with no credentials and no API: src/clients/osu-web.ts. Every
 /// request runs because a button was pressed (or after a play, for rank events), goes through one
@@ -220,7 +221,7 @@ internal sealed partial class OsuWeb
     /// <summary>The one the app uses: every request it makes to osu!, one a second at most.</summary>
     public static OsuWeb Shared { get; } = new(
         new SocketsHttpHandler { AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All },
-        RequestGate.Shared);
+        new RequestGate(1000));
 
     /// <summary>An answer, read as <c>fetch</c> leaves it: status, headers, and the body once asked for.</summary>
     internal sealed class Answer(HttpResponseMessage response)
@@ -547,7 +548,7 @@ internal sealed partial class OsuWeb
     {
         if (!IsWholePositive(beatmapsetId)) throw new InvalidOperationException("not a beatmapset id");
         var response = await Fetch($"https://osu.ppy.sh/beatmapsets/{Js.NumberToString(beatmapsetId)}", "text/html", "could not reach osu.ppy.sh");
-        if (response.Status == 404) throw new InvalidOperationException("osu! has no beatmapset with that id");
+        if (response.Status == 404) throw new NoSuchBeatmapset();
         if (!response.Ok) throw Answered(response.Status);
         return ExtractBeatmapset(await response.Text())
             ?? throw new InvalidOperationException("the beatmapset page was not in the shape expected; osu! may have changed it");

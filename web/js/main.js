@@ -20,6 +20,7 @@ import {
   playTimeStrings,
   setPpDecimals,
   shortDate,
+  fullDate,
   timeAgo,
 } from './format.js';
 import { hideTooltip } from './tooltip.js';
@@ -1266,81 +1267,116 @@ async function loadState() {
   }
 }
 
-/** osu-web's profile-page/links.tsx, using the public fields captured when this profile was linked. */
+/** The profile whose linked osu! details this page has already checked for age, so it asks once. */
+let linkedDetailsChecked = null;
+
+/**
+ * A linked profile's public osu! details, fetched when there are none or they are over a day old
+ * (the server decides, so several tabs still make one request). Nothing is shown while it runs.
+ */
+async function refreshLinkedDetails() {
+  if (isStatic || !profile || linkedDetailsChecked === profile.id) return;
+  linkedDetailsChecked = profile.id;
+  try {
+    const d = await postJson('/api/identity', { action: 'refresh-profile', auto: true }, 'could not refresh profile details');
+    if (d.fetched) await loadState();
+  } catch {
+    // Offline, or osu! unreachable: the band keeps what it has, and the next start tries again.
+  }
+}
+
+/** osu-web's profile-page/links.tsx, from the linked account's public details and this profile's edits. */
 function renderProfileLinks(user, linkedUserId = 0) {
   const root = $('profileLinks');
   if (!root) return;
   const custom = settings.profileLinks ?? {};
-  user = user && typeof user === 'object' ? { ...user } : {};
-  for (const key of ['playstyle', 'location', 'interests', 'occupation', 'twitter', 'discord', 'website']) {
+  const linked = Number(linkedUserId) > 0;
+  user = linked && user && typeof user === 'object' ? { ...user } : {};
+  if (linked) void refreshLinkedDetails();
+  // An edited field replaces osu!'s; an empty one hides it.
+  for (const key of ['location', 'interests', 'occupation', 'twitter', 'discord', 'website']) {
     if (Object.hasOwn(custom, key)) user[key] = custom[key];
   }
-  if (Object.keys(user).length === 0) {
-    if (Number(linkedUserId) > 0) {
-      const tagline = profile?.tagline
-        ? `<div class="profile-links__tagline profile-info__tagline">${escapeHtml(profile.tagline)}</div>`
-        : '';
-      root.innerHTML = `<div class="profile-links__row profile-links__row--0"><div class="profile-links__item"><span>${escapeHtml(t('profileLinks.notCached'))}</span><button class="profile-links__refresh" id="profileLinksRefresh" type="button">${escapeHtml(t('profileLinks.refresh'))}</button></div>${tagline}</div>`;
-      root.hidden = false;
-      $('profileLinksRefresh').onclick = async () => {
-        const button = $('profileLinksRefresh');
-        button.disabled = true;
-        button.textContent = t('profileLinks.refreshing');
-        try {
-          await postJson('/api/identity', { action: 'refresh-profile' }, 'could not refresh profile details');
-          await loadState();
-        } catch (err) {
-          button.disabled = false;
-          button.textContent = t('profileLinks.refresh');
-          toast(t('profileLinks.refreshFailed', { error: err.message }));
-        }
-      };
-      return;
-    }
-  }
+  const shown = (key) => custom[key] !== '';
 
-  const item = (icon, label, value, href = null, title = '') => {
+  const item = (icon, label, value, href = null) => {
     if (value == null || String(value).trim() === '') return '';
     const content = href
       ? `<a class="profile-links__value profile-links__value--link" href="${escapeHtml(href)}" target="_blank" rel="noreferrer noopener">${escapeHtml(value)}</a>`
       : `<span class="profile-links__value">${escapeHtml(value)}</span>`;
-    return `<div class="profile-links__item"><span class="profile-links__icon" title="${escapeHtml(title || label)}">${FA_PROFILE_LINK_ICONS[icon]}</span>${content}</div>`;
+    return `<div class="profile-links__item"><span class="profile-links__icon" title="${escapeHtml(label)}">${FA_PROFILE_LINK_ICONS[icon]}</span>${content}</div>`;
   };
-  const textItem = (label, value) => {
-    if (value == null || String(value).trim() === '') return '';
-    return `<div class="profile-links__item">${escapeHtml(label)} <span class="profile-links__value">${escapeHtml(value)}</span></div>`;
+  // osu-web's sentences: the value sits where its placeholder is, wherever the language puts it.
+  const sentence = (text, value) => {
+    const [before, after = ''] = text.split('\u0000');
+    return `<div class="profile-links__item">${escapeHtml(before)}${value}${escapeHtml(after)}</div>`;
   };
-  const countItem = (prefix, count, singular, plural, href) => {
-    if (count == null) return '';
-    const number = Number(count);
-    if (!Number.isFinite(number)) return '';
-    const countLabel = `${number.toLocaleString(currentLocale())} ${number === 1 ? singular : plural}`;
-    return `<div class="profile-links__item">${escapeHtml(prefix)} <a class="profile-links__value profile-links__value--link" href="${escapeHtml(href)}">${escapeHtml(countLabel)}</a></div>`;
+  const valueSpan = (text, title = '') =>
+    `<span class="profile-links__value"${title ? ` title="${escapeHtml(title)}"` : ''}>${escapeHtml(text)}</span>`;
+  const counted = (count, one, few, many) => {
+    const n = Number(count);
+    const form = new Intl.PluralRules(currentLocale()).select(n);
+    const text = form === 'one' ? one : form === 'few' ? (few ?? many) : many;
+    return text.replace('{count}', n.toLocaleString(currentLocale()));
   };
-  const date = (value) => {
-    if (!value) return '';
-    // A date input stores a calendar date, not a UTC instant. Parse it at noon so
-    // local time zones on either side of UTC keep the selected day when formatted.
+  const countLink = (count, href, pattern, one, few, many) => {
+    if (count == null || !Number.isFinite(Number(count))) return '';
+    const link = `<a class="profile-links__value profile-links__value--link" href="${escapeHtml(href)}" target="_blank" rel="noreferrer noopener">${escapeHtml(counted(count, one, few, many))}</a>`;
+    return sentence(pattern, link);
+  };
+  const calendarDate = (value) => {
+    if (!value) return null;
+    // A date input stores a calendar day, not an instant: read it at noon so every time zone keeps the day.
     const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
-    return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleDateString(currentLocale(), { year: 'numeric', month: 'short', day: 'numeric' });
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
   };
-  const trackingDate = profile?.trackingSince
-    ? new Date(profile.trackingSince).toISOString().slice(0, 10)
+
+  // Joined: osu!'s date, or the one written in Edit profile. An unlinked profile says when it was made.
+  let joined = '';
+  const joinDate = calendarDate(custom.joinDate ?? (linked ? user.joinDate : profile?.createdAt && new Date(profile.createdAt).toISOString()));
+  if (custom.joinDate !== '' && joinDate) {
+    const month = joinDate.toLocaleDateString(currentLocale(), { year: 'numeric', month: 'long' });
+    if (!linked) joined = sentence(t('profileLinks.createdAt', { date: '\u0000' }), valueSpan(month, joinDate.toLocaleDateString(currentLocale())));
+    else if (joinDate < new Date(Date.UTC(2008, 0, 1))) joined = sentence(t('profileLinks.firstMembers'), '');
+    else joined = sentence(t('profileLinks.joinedAt', { date: '\u0000' }), valueSpan(month, joinDate.toLocaleDateString(currentLocale())));
+  }
+
+  // Last seen: "Currently online" only while osu!'s answer is minutes old, as osu-web shows it live.
+  let lastSeen = '';
+  if (linked && shown('lastVisit')) {
+    const fetchedAt = Number(user.fetchedAt) || 0;
+    const fresh = Date.now() - fetchedAt < 10 * 60_000;
+    const visit = Date.parse(user.lastVisit ?? '') || (user.isOnline && fetchedAt ? fetchedAt : NaN);
+    if (user.isOnline && fresh) lastSeen = sentence(t('profileLinks.online'), '');
+    else if (Number.isFinite(visit)) lastSeen = sentence(t('profileLinks.lastVisit', { date: '\u0000' }), valueSpan(timeAgo(visit), fullDate(visit)));
+  }
+
+  const legacyDevices = custom.playstyle ? custom.playstyle.split(/,\s*/).map((value) => value.toLowerCase()) : null;
+  const devices = settings.profileDevices ?? legacyDevices ?? (linked ? user.playstyle : null);
+  const deviceNames = {
+    mouse: t('profileLinks.deviceMouse'),
+    keyboard: t('profileLinks.deviceKeyboard'),
+    tablet: t('profileLinks.deviceTablet'),
+    touch: t('profileLinks.deviceTouch'),
+  };
+  const playsWith = Array.isArray(devices) && devices.length
+    ? sentence(t('profileLinks.playsWith', { devices: '\u0000' }), valueSpan(devices.map((d) => deviceNames[d] ?? d).join(', ')))
     : '';
-  const legacyDevices = settings.profileLinks?.playstyle
-    ? settings.profileLinks.playstyle.split(/,\s*/).map((value) => value.toLowerCase())
-    : null;
-  const devices = settings.profileDevices ?? legacyDevices ?? user.playstyle;
-  const device = Array.isArray(devices)
-    ? devices.map((entry) => ({ mouse: t('profileEdit.deviceMouse'), keyboard: t('profileEdit.deviceKeyboard'), tablet: t('profileEdit.deviceTablet'), touch: t('profileEdit.deviceTouch') }[entry] ?? entry)).join(', ')
-    : devices;
+
+  const userId = encodeURIComponent(user.id ?? linkedUserId);
   const rows = [
     [
-      textItem(t('profileLinks.joined'), date(settings.profileLinks?.joinDate ?? user.joinDate ?? trackingDate)),
-      textItem(t('profileLinks.lastVisit'), user.isOnline ? t('profileLinks.online') : date(user.lastVisit)),
-      textItem(t('profileEdit.device'), device),
-      countItem(t('profileLinks.contributed'), user.postCount, t('profileLinks.forumPost'), t('profileLinks.forumPosts'), `https://osu.ppy.sh/users/${encodeURIComponent(user.id)}/posts`),
-      countItem(t('profileLinks.posted'), user.commentsCount, t('profileLinks.comment'), t('profileLinks.commentsPlural'), `https://osu.ppy.sh/users/${encodeURIComponent(user.id)}/comments`),
+      joined,
+      lastSeen,
+      playsWith,
+      linked && shown('posts')
+        ? countLink(user.postCount, `https://osu.ppy.sh/users/${userId}/posts`, t('profileLinks.postCount', { link: '\u0000' }),
+          t('profileLinks.postCountOne'), tOwn('profileLinks.postCountFew'), t('profileLinks.postCountMany'))
+        : '',
+      linked && shown('comments')
+        ? countLink(user.commentsCount, `https://osu.ppy.sh/comments?user_id=${userId}`, t('profileLinks.commentsCount', { link: '\u0000' }),
+          t('profileLinks.commentsCountOne'), tOwn('profileLinks.commentsCountFew'), t('profileLinks.commentsCountMany'))
+        : '',
     ],
     [
       item('mapMarker', t('profileLinks.location'), user.location),
@@ -1358,7 +1394,7 @@ function renderProfileLinks(user, linkedUserId = 0) {
     ? `<div class="profile-links__tagline profile-info__tagline">${escapeHtml(profile.tagline)}</div>`
     : '';
   const edit = !isStatic
-    ? `<div class="profile-links__edit"><button class="btn-circle btn-circle--page-toggle" id="profileLinksEdit" type="button" title="${escapeHtml(t('profileLinks.edit'))}" aria-label="${escapeHtml(t('profileLinks.edit'))}">${FA_PENCIL}</button></div>`
+    ? `<div class="profile-links__edit"><button class="btn-circle btn-circle--page-toggle" id="profileLinksEdit" type="button" title="${escapeHtml(t('profileEdit.editProfile'))}" aria-label="${escapeHtml(t('profileEdit.editProfile'))}">${FA_PENCIL}</button></div>`
     : '';
   if (tagline) {
     if (rows.length) rows[0].push(tagline);
@@ -1622,7 +1658,7 @@ function renderRecalcNotice(progress) {
   $('recalcFill').style.setProperty('--fill', `${progress.percent}%`);
 }
 
-$('recalcNotice').onclick = () => openSettings('calculator');
+$('recalcNotice').onclick = () => openSettings('scores', { section: 'ppCalculator' });
 
 /*
  * Profiles -> Import from osu! while it runs: a bar in its section, and in the cover's corner once
@@ -2976,6 +3012,22 @@ function renderIdentitySuggestions() {
   $('identityFound').innerHTML = bits.join('');
 }
 
+/** The Profile links fields in Edit profile, each kept only once it differs from what it would show anyway. */
+const LINK_FIELDS = ['joinDate', 'location', 'interests', 'occupation', 'twitter', 'discord', 'website'];
+
+/** What a Profile links field shows unedited: the linked account's, or for Joined the day an unlinked profile was made. */
+function linkFallback(key) {
+  if (Number(settings.linkedUserId) > 0) {
+    const value = settings.linkedProfile?.[key] ?? '';
+    return key === 'joinDate' ? String(value).slice(0, 10) : String(value);
+  }
+  return key === 'joinDate' && profile?.createdAt ? localDateTimeInput(profile.createdAt).slice(0, 10) : '';
+}
+
+function linkFallbackDevices() {
+  return Number(settings.linkedUserId) > 0 && Array.isArray(settings.linkedProfile?.playstyle) ? settings.linkedProfile.playstyle : [];
+}
+
 /** Edit profile, filled from the profile being tracked. */
 function renderProfileEdit() {
   editing = { id: profile?.id ?? null, name: profile?.name ?? null };
@@ -2987,19 +3039,18 @@ function renderProfileEdit() {
   const legacyDevices = settings.profileLinks?.playstyle
     ? settings.profileLinks.playstyle.split(/,\s*/).map((value) => value.toLowerCase())
     : null;
-  const devices = settings.profileDevices ?? legacyDevices ?? settings.linkedProfile?.playstyle ?? [];
+  const devices = settings.profileDevices ?? legacyDevices ?? linkFallbackDevices();
   for (const box of $('identityDevices').querySelectorAll('input[type="checkbox"]')) {
     box.checked = Array.isArray(devices) && devices.includes(box.value);
   }
   $('identityDefaultMode').value = String(settings.profileDefaultMode ?? mode ?? 0);
   $('identityDefaultMode').dataset.touched = 'false';
-  const trackingDate = profile?.trackingSince
-    ? new Date(profile.trackingSince).toISOString().slice(0, 10)
-    : '';
-  $('identityLink-joinDate').value = settings.profileLinks?.joinDate ?? settings.linkedProfile?.joinDate?.slice(0, 10) ?? trackingDate;
-  for (const key of ['location', 'interests', 'occupation', 'twitter', 'discord', 'website']) {
-    const field = $(`identityLink-${key}`);
-    if (field) field.value = settings.profileLinks?.[key] ?? settings.linkedProfile?.[key] ?? '';
+  const linked = Number(settings.linkedUserId) > 0;
+  $('identityLink-joinDateLabel').textContent = linked ? t('profileLinks.joined') : t('profileLinks.created');
+  for (const key of LINK_FIELDS) $(`identityLink-${key}`).value = settings.profileLinks?.[key] ?? linkFallback(key);
+  $('identityShow').hidden = !linked;
+  for (const box of $('identityShow').querySelectorAll('input[type="checkbox"]')) {
+    box.checked = settings.profileLinks?.[box.value] !== '';
   }
   identityHint('\u00a0');
   renderIdentityPreviews();
@@ -3060,12 +3111,22 @@ async function saveIdentity() {
   }
   const country = $('identityCountry').value.trim();
   const tagline = $('identityTagline').value.trim();
-  const profileDevices = [...$('identityDevices').querySelectorAll('input[type="checkbox"]:checked')].map((box) => box.value);
+  const checkedDevices = [...$('identityDevices').querySelectorAll('input[type="checkbox"]:checked')].map((box) => box.value);
+  const fallbackDevices = linkFallbackDevices();
+  // Unchanged from the linked account's, it keeps following them.
+  const profileDevices = checkedDevices.length === fallbackDevices.length && checkedDevices.every((d) => fallbackDevices.includes(d))
+    ? null
+    : checkedDevices;
   const profileDefaultMode = $('identityDefaultMode').dataset.touched === 'true' || settings.profileDefaultMode != null
     ? Number($('identityDefaultMode').value)
     : null;
-  const profileLinks = Object.fromEntries(['joinDate', 'location', 'interests', 'occupation', 'twitter', 'discord', 'website']
-    .map((key) => [key, $(`identityLink-${key}`).value.trim()]));
+  // Only what was changed is kept: the rest follows the linked account. A cleared field is hidden.
+  const profileLinks = Object.fromEntries(LINK_FIELDS
+    .map((key) => [key, $(`identityLink-${key}`).value.trim()])
+    .filter(([key, value]) => value !== linkFallback(key)));
+  for (const box of $('identityShow').querySelectorAll('input[type="checkbox"]')) {
+    if (!box.checked) profileLinks[box.value] = '';
+  }
 
   try {
     if (name !== profile?.name) await profileAction({ action: 'rename', id: profile.id, name });
@@ -3089,14 +3150,29 @@ async function saveIdentity() {
   }
 }
 
-for (const id of ['identityName', 'identityCountry', 'identityTagline', 'identityLink-joinDate', 'identityLink-location', 'identityLink-interests', 'identityLink-occupation', 'identityLink-twitter', 'identityLink-discord', 'identityLink-website']) {
+for (const id of ['identityName', 'identityCountry', 'identityTagline', ...LINK_FIELDS.map((key) => `identityLink-${key}`)]) {
   $(id).onchange = () => void saveIdentity();
 }
-$('identityDevices').addEventListener('change', (event) => {
-  if (event.target.id === 'identityDefaultMode') event.target.dataset.touched = 'true';
+$('identityDevices').addEventListener('change', () => void saveIdentity());
+$('identityShow').addEventListener('change', () => void saveIdentity());
+$('identityDefaultMode').addEventListener('change', (event) => {
+  event.target.dataset.touched = 'true';
   void saveIdentity();
 });
-$('identityDevices').addEventListener('submit', (event) => event.preventDefault());
+$('identityRefresh').onclick = async () => {
+  const button = $('identityRefresh');
+  button.disabled = true;
+  try {
+    await postJson('/api/identity', { action: 'refresh-profile' }, 'could not refresh profile details');
+    await loadState();
+    renderProfileEdit();
+    identityHint(t('common.saved'));
+  } catch (err) {
+    identityHint(t('profileLinks.refreshFailed', { error: err.message }), true);
+  } finally {
+    button.disabled = false;
+  }
+};
 
 /* --- images ------------------------------------------------------------- */
 
@@ -3202,8 +3278,8 @@ async function openImageCrop(file, kind) {
   cropSourceUrl = url;
   cropImageSize = { width: image.naturalWidth, height: image.naturalHeight };
   source.draggable = false;
-  // Start slightly zoomed in so even an image already close to 4:1 can be repositioned.
-  $('imageCropZoom').value = '1.25';
+  // The whole image fits at first, so Crop on a saved picture changes nothing until it is moved or zoomed.
+  $('imageCropZoom').value = '1';
   $('imageCropApply').disabled = false;
   const cropModal = $('imageCropModal');
   if (kind === 'cover' && profileEditOpen()) {
@@ -3326,9 +3402,10 @@ $('imageCropApply').onclick = async () => {
     const sourceWidth = frame.clientWidth / cropScale;
     const sourceHeight = frame.clientHeight / cropScale;
     context.drawImage($('imageCropSource'), sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, outputWidth, outputHeight);
-    const blob = await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error(t('common.uploadFailed'))), 'image/webp', 0.92));
-    const name = `${cropSourceFile.name.replace(/\.[^.]+$/, '')}-cropped.webp`;
-    const cropped = new File([blob], name, { type: 'image/webp' });
+    // PNG, so cropping again never loses detail.
+    const blob = await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error(t('common.uploadFailed'))), 'image/png'));
+    const name = `${cropSourceFile.name.replace(/\.[^.]+$/, '').replace(/-cropped$/, '')}-cropped.png`;
+    const cropped = new File([blob], name, { type: 'image/png' });
     closeImageCrop();
     await uploadIdentityImage(cropped, uploadKind);
   } catch (err) {
@@ -4168,14 +4245,7 @@ $('declinedList').onclick = async (e) => {
 
 /** The page Settings shows, kept while the page is open so the dialog reopens where it was left. */
 let settingsPage = 'profile';
-const SETTINGS_PAGES = ['profile', 'scores', 'appearance', 'tracking', 'share'];
-
-// Scores & pp owns the calculator settings as well: both control how a score is priced.
-const ppCalculatorSection = $('ppCalculator').closest('.settings-page');
-$('settingsPages').querySelector('[data-page="scores"]').append($('ppCalculator'));
-ppCalculatorSection.remove();
-const ppCalculatorHeading = $('ppCalculator').querySelector('.settings-page__title');
-ppCalculatorHeading.className = 'settings-group';
+const SETTINGS_PAGES = ['profile', 'scores', 'appearance', 'tracking', 'share', 'system'];
 
 /** The install's settings, from config.json: what the controls show, and what a failed save goes back to. */
 function fillInstallSettings() {
@@ -4197,7 +4267,7 @@ function fillInstallSettings() {
     ['backfillBehavior', 'backfillBehaviorSetting'],
     ['filterBehavior', 'filterBehaviorSetting'],
   ]) {
-    $(id).value = app.config?.[key] === 'settings' ? 'settings' : 'card';
+    $(id).checked = app.config?.[key] === 'settings';
   }
   $('lowerGradesSetting').value = ['off', 'always'].includes(app.config?.lowerGrades) ? app.config.lowerGrades : 'hover';
   const customName = app.config?.customFont ? app.config.customFontName ?? '' : '';
@@ -4235,36 +4305,8 @@ function renderSettingsNav() {
   $('navFilterMark').hidden = !filterNarrowing;
 }
 
-/** Keep related settings in one navigable page while preserving each section's existing controls. */
-let settingsSectionsMerged = false;
-function mergeSettingsSections() {
-  if (settingsSectionsMerged) return;
-  const groups = [
-    { page: 'tracking', sections: ['declined', 'removed'] },
-    { page: 'share', sections: ['system'] },
-  ];
-  for (const { page, sections } of groups) {
-    const target = $('settingsPages').querySelector(`[data-page="${page}"]`);
-    for (const name of sections) {
-      const section = $('settingsPages').querySelector(`[data-page="${name}"]`);
-      section.classList.remove('settings-page');
-      section.classList.add('settings-subsection');
-      section.removeAttribute('data-page');
-      section.hidden = false;
-      const heading = section.querySelector('.settings-page__title');
-      if (heading && name === 'system') heading.classList.replace('settings-page__title', 'settings-group');
-      target.append(section);
-    }
-  }
-  settingsSectionsMerged = true;
-}
-
 /** Each page fetches what it shows when it is shown, so a page nobody opens costs nothing. */
 function showSettingsPage(page) {
-  mergeSettingsSections();
-  if (page === 'calculator') page = 'scores';
-  if (page === 'removed' || page === 'declined') page = 'tracking';
-  if (page === 'system') page = 'share';
   settingsPage = SETTINGS_PAGES.includes(page) ? page : 'profile';
   if (settingsPage === 'profile') renderProfiles();
   for (const item of $('settingsNav').querySelectorAll('[data-settings-page]')) {
@@ -4287,10 +4329,10 @@ function showSettingsPage(page) {
   }
   if (settingsPage === 'share') {
     renderSharePage();
-    void loadStartup();
     void showDataFolder();
     void loadCloud();
   }
+  if (settingsPage === 'system') void loadStartup();
 }
 
 /**
@@ -4517,7 +4559,7 @@ for (const [key, id] of [
   ['backfillBehavior', 'backfillBehaviorSetting'],
   ['filterBehavior', 'filterBehaviorSetting'],
 ]) {
-  $(id).onchange = () => void saveInstallSetting({ [key]: $(id).value === 'settings' ? 'settings' : 'card' }, { redraw: false });
+  $(id).onchange = () => void saveInstallSetting({ [key]: $(id).checked ? 'settings' : 'card' }, { redraw: false });
 }
 
 // How many decimals pp is shown with (issue #42), from its arrows or typed. Applied before the
@@ -5374,7 +5416,7 @@ function renderProfiles() {
       // The only profile cannot be deleted: the app must always have somewhere to write.
       const canDelete = profiles.length > 1;
       const deleteLabel = canDelete ? t('profiles.delete') : t('profiles.onlyProfile');
-      return `<div class="profile-row${p.active ? ' profile-row--active' : ''}" data-profile-row="${p.id}"${p.active ? ' aria-current="true"' : ''}>
+      return `<div class="profile-row${p.active ? ' profile-row--active' : ''}"${p.active ? ' aria-current="true"' : ''}>
         ${profileMoveButtons(p, index)}
         ${p.active ? `<div class="profile-row__name">${escapeHtml(p.name)}<span class="profile-row__meta">${plays} &middot; ${escapeHtml(
             t('profiles.since', { date: since }),
@@ -5430,17 +5472,15 @@ $('profilesEdit').onclick = () => {
 };
 closeOnBackdrop($('profilesModal'), () => { $('profilesModal').hidden = true; });
 async function handleProfileListClick(e, list) {
+  // Each row's name switches to it; the arrows and the trash are buttons of their own.
   const button = e.target.closest('[data-act]');
-  const row = e.target.closest('[data-profile-row]');
-  if (!button && !row) return;
-  if (button && !['move', 'delete', 'switch'].includes(button.dataset.act)) return;
-  if (button && button.disabled) return;
-  const id = Number(button?.dataset.id ?? row.dataset.profileRow);
+  if (!button || button.disabled || !['move', 'delete', 'switch'].includes(button.dataset.act)) return;
+  const id = Number(button.dataset.id);
   const profile = profiles.find((p) => p.id === id);
   if (!profile) return;
 
   try {
-    if (button?.dataset.act === 'move') {
+    if (button.dataset.act === 'move') {
       const by = Number(button.dataset.by);
       await profileAction({ action: 'move', id, by });
       // The list is drawn again: focus stays on the arrow just used, or its pair at an end.
@@ -5449,7 +5489,7 @@ async function handleProfileListClick(e, list) {
       return;
     }
 
-    if (button?.dataset.act === 'switch' && !profile.active) {
+    if (button.dataset.act === 'switch' && !profile.active) {
       await profileAction({ action: 'switch', id });
       toast(t('profiles.nowTracking', { name: profile.name }));
       await Promise.all([loadState(), loadProfile()]);
@@ -5458,7 +5498,7 @@ async function handleProfileListClick(e, list) {
       return;
     }
 
-    if (button?.dataset.act === 'delete') {
+    if (button.dataset.act === 'delete') {
       const doomed = { name: profile.name, n: profile.scoreCount };
       const warning =
         profile.scoreCount > 0
@@ -6399,7 +6439,7 @@ async function savePpCalcClassic(on) {
 
 $('optPpCalc').onclick = () => {
   setMenuOpen(false);
-  if (app.config?.ppCalcBehavior === 'settings') openSettings('calculator', { section: 'settingsOpenPpCalculator' });
+  if (app.config?.ppCalcBehavior === 'settings') openSettings('scores', { section: 'settingsOpenPpCalculator' });
   else openPpCalculator(mode);
 };
 $('settingsOpenPpCalculator').onclick = () => openPpCalculator(mode);
@@ -6862,7 +6902,7 @@ if (driveReturn) {
   address.searchParams.delete('drive');
   address.searchParams.delete('reason');
   history.replaceState(history.state, '', address);
-  openSettings('system', { section: 'driveOption' });
+  openSettings('share', { section: 'driveOption' });
 }
 
 // A brand-new install is offered the account import once. Never on a shared copy, and never

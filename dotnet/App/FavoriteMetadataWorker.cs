@@ -4,7 +4,7 @@ using OsuLocalProfiles.Http;
 
 namespace OsuLocalProfiles;
 
-/// <summary>Drains the durable favorite metadata queue through the app-wide outbound request gate.</summary>
+/// <summary>Drains the durable favorite metadata queue, one beatmapset at a time through osu!'s request gate.</summary>
 internal sealed class FavoriteMetadataWorker(Database db, OsuWeb osu, LiveFeed events)
 {
     public async Task Run(CancellationToken stop)
@@ -43,8 +43,7 @@ internal sealed class FavoriteMetadataWorker(Database db, OsuWeb osu, LiveFeed e
                 }
                 catch (Exception e) when (e is not OutOfMemoryException)
                 {
-                    var permanent = e.Message == "osu! has no beatmapset with that id";
-                    Favorites.RetryMetadata(db, id.Value, e.Message, permanent);
+                    Favorites.RetryMetadata(db, id.Value, e.Message, permanent: e is NoSuchBeatmapset);
                 }
 
                 var counts = Favorites.MetadataQueueCounts(db);

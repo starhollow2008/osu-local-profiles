@@ -78,7 +78,7 @@ function cropper() {
         width: 0,
         height: 0,
         getContext: () => canvasContext,
-        toBlob: (callback: Function) => callback(new Blob(['cropped'], { type: 'image/webp' })),
+        toBlob: (callback: Function, type: string) => callback(new Blob(['cropped'], { type })),
       } : makeElement(tag),
     },
     URL: {
@@ -114,18 +114,18 @@ function cropper() {
   return { context, elements, frame, source, zoom, modal, apply, cancel, revoked, uploads, draws, get inlineCrop() { return inlineCrop; } };
 }
 
-test('opening a banner crop initializes the 4:1 frame, source and centered zoom', async () => {
+test('opening a banner crop fits the whole image in the 4:1 frame, centred, at zoom 1', async () => {
   const c = cropper();
   const file = new File(['image'], 'banner.png', { type: 'image/png' });
   await vm.runInNewContext('openImageCrop(testFile, "cover")', { ...c.context, testFile: file });
   assert.equal(c.modal.hidden, false);
   assert.equal(c.inlineCrop, true);
   assert.equal(c.source.src, 'blob:test-1');
-  assert.equal(c.source.style.width, '500px');
-  assert.equal(c.source.style.height, '375px');
-  assert.equal(c.source.style.left, '-50px');
-  assert.equal(c.source.style.top, '-137.5px');
-  assert.equal(c.zoom.value, '1.25');
+  assert.equal(c.source.style.width, '400px');
+  assert.equal(c.source.style.height, '300px');
+  assert.equal(c.source.style.left, '0px');
+  assert.equal(c.source.style.top, '-100px');
+  assert.equal(c.zoom.value, '1');
   assert.equal(c.apply.disabled, false);
   assert.equal(c.cancel.id, 'imageCropCancel');
 });
@@ -135,6 +135,8 @@ test('dragging repositions the banner and clamps it to cover the crop frame', as
   const file = new File(['image'], 'banner.png', { type: 'image/png' });
   c.context.testFile = file;
   await vm.runInNewContext('openImageCrop(testFile, "cover")', c.context);
+  c.zoom.value = '1.25';
+  c.zoom.oninput();
   let prevented = false;
   c.frame.dispatch('pointerdown', { button: 0, pointerId: 7, clientX: 100, clientY: 100, preventDefault() { prevented = true; } });
   c.frame.dispatch('pointermove', { pointerId: 7, clientX: 145, clientY: 130 });
@@ -169,7 +171,7 @@ test('zoom keeps the crop centered and cancel releases the source URL', async ()
   assert.equal(c.context.cropSourceFile, null);
 });
 
-test('crop and upload produces a 1600 by 400 WebP banner and closes the cropper', async () => {
+test('crop and upload produces a 1600 by 400 PNG banner and closes the cropper', async () => {
   const c = cropper();
   c.context.testFile = new File(['image'], 'banner.png', { type: 'image/png' });
   await vm.runInNewContext('openImageCrop(testFile, "cover")', c.context);
@@ -179,8 +181,8 @@ test('crop and upload produces a 1600 by 400 WebP banner and closes the cropper'
   assert.deepEqual(c.draws[0].slice(5), [0, 0, 1600, 400]);
   assert.equal(c.uploads.length, 1);
   assert.equal(c.uploads[0].kind, 'cover');
-  assert.equal(c.uploads[0].file.name, 'banner-cropped.webp');
-  assert.equal(c.uploads[0].file.type, 'image/webp');
+  assert.equal(c.uploads[0].file.name, 'banner-cropped.png');
+  assert.equal(c.uploads[0].file.type, 'image/png');
   assert.equal(c.modal.hidden, true);
   assert.equal(c.inlineCrop, false);
   assert.deepEqual(c.revoked, ['blob:test-1']);

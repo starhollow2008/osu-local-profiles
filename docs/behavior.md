@@ -21,11 +21,9 @@
 
 ## Outbound HTTP
 
-- Every runtime external HTTP request made through the app's shared clients uses one `RequestGate`.
-- Requests and each manually followed redirect hop enter one shared queue and start at least one second apart. The queue holds through response headers; streamed response bodies can continue while later requests take their scheduled turns. A 429 pauses later requests according to `Retry-After` (bounded to five minutes, or one minute when absent/invalid).
+- Every request the app makes to osu! goes through `OsuWeb`'s `RequestGate`: one at a time, each starting at least a second after the last, and each manually followed redirect hop takes a turn of its own. A 429 pauses later requests according to `Retry-After` (bounded to five minutes, or one minute when absent/invalid).
 - The gate does not blindly replay arbitrary requests. Callers retain responsibility for safe retries.
-- Loopback HTTP requests, including the app's own API and screenshot checks, bypass the external gate.
-- Runtime osu!, GitHub, Google Drive, updater, rank-data and developer rank-dump clients use the shared gate. Browser-native external image/audio/iframe loads, build-time scripts and test-only injected handlers are not controlled by this C# request gate.
+- GitHub Pages, Google Drive, the updater and data.ppy.sh each have their own client and never wait behind osu!, so a long upload or download can't hold up a lookup. Browser-native external image/audio/iframe loads and build-time scripts are not controlled by the app.
 
 ## Local Favorites panel on Local Profiles
 

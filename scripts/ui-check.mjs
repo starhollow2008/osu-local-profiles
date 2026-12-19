@@ -1074,7 +1074,7 @@ const toggle = await evaluate(`(async () => {
   const open = () => {
     document.getElementById('optionsBtn').click();
     document.getElementById('optSettings').click();
-    document.querySelector('#settingsNav [data-settings-page="share"]').click();
+    document.querySelector('#settingsNav [data-settings-page="system"]').click();
   };
   const box = () => document.getElementById('openBrowserSetting');
   const flip = (to) => {
@@ -1083,10 +1083,7 @@ const toggle = await evaluate(`(async () => {
   };
   const before = await state();
   open();
-  const system = box().closest('.settings-subsection');
-  const inSystem = !!system?.querySelector('.settings-group') &&
-    system.querySelector('.settings-group').textContent.trim() === 'System' &&
-    !!box().closest('.settings-page[data-page="share"]') && box().offsetParent !== null;
+  const inSystem = !!box().closest('.settings-page[data-page="system"]') && box().offsetParent !== null;
   const shownBefore = box().checked === before;
   flip(!before);
   await wait(1500);
@@ -1100,7 +1097,7 @@ const toggle = await evaluate(`(async () => {
   document.getElementById('settingsClose').click();
   return { inSystem, shownBefore, flipped: after === !before, shownAfter, restored };
 })()`);
-check('it is on Settings -> Share & export -> System', toggle.inSystem, true);
+check('it is on Settings -> System', toggle.inSystem, true);
 check('the box shows the saved setting', toggle.shownBefore, true);
 check('changing it saves the opposite, with no Save', toggle.flipped, true);
 check('and the box follows when the dialog is opened again', toggle.shownAfter, true);
@@ -1112,14 +1109,10 @@ const sharePage = "document.querySelector('#settingsModal [data-page=\"share\"]'
 check('it is a page of Settings', await evaluate(`!${sharePage}.hidden`), true);
 check('it is called Share & export', await evaluate(`${sharePage}.querySelector('.settings-page__title').textContent`), 'Share & export');
 check(
-  'exporting is on Share, and backing up is in its System subsection',
+  'Share & export has Share, Export and Back up, in that order',
   await evaluate(`(() => {
-    const page = ${sharePage};
-    const system = page.querySelector('.settings-subsection');
-    return page.contains(document.getElementById('shareExport')) &&
-      system?.querySelector('.settings-group')?.textContent.trim() === 'System' &&
-      system.contains(document.getElementById('shareBackup')) &&
-      system.contains(document.getElementById('shareRestore'));
+    const groups = [...${sharePage}.querySelectorAll('.settings-group')].map((h) => h.textContent.trim());
+    return JSON.stringify(groups) === JSON.stringify(['Share', 'Export', 'Back up']);
   })()`),
   true,
 );
@@ -1175,16 +1168,15 @@ await evaluate(
 );
 check('Escape closes Settings from it', await shown('settingsModal'), 'none');
 
-console.log('\nbacking up, in Settings -> Share & export -> System');
+console.log('\nbacking up, in Settings -> Share & export -> Back up');
 await openSettingsAt('share');
 check(
-  'backing up and restoring are in the System subsection',
+  'backing up and restoring are under Back up',
   await evaluate(`(() => {
     const page = document.querySelector('#settingsModal [data-page="share"]');
-    const system = page.querySelector('.settings-subsection');
-    return !page.hidden && system?.querySelector('.settings-group')?.textContent.trim() === 'System' &&
-      system.contains(document.getElementById('shareBackup')) &&
-      system.contains(document.getElementById('shareRestore'));
+    const heading = [...page.querySelectorAll('.settings-group')].find((h) => h.textContent.trim() === 'Back up');
+    const after = (id) => !!heading && !!(heading.compareDocumentPosition(document.getElementById(id)) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return !page.hidden && after('shareBackup') && after('shareRestore') && page.contains(document.getElementById('shareRestore'));
   })()`),
   true,
 );
@@ -2629,7 +2621,7 @@ check('it is called Settings', await evaluate("document.getElementById('settings
 check(
   'its sidebar has a page per topic',
   await evaluate("JSON.stringify([...document.querySelectorAll('#settingsNav [data-settings-page]')].map((b) => b.dataset.settingsPage))"),
-  JSON.stringify(['profile', 'scores', 'appearance', 'tracking', 'share']),
+  JSON.stringify(['profile', 'scores', 'appearance', 'tracking', 'share', 'system']),
 );
 check(
   'only the chosen page shows',
@@ -3956,9 +3948,13 @@ check(
   true,
 );
 check(
-  'eight grade counts',
-  await evaluate("document.querySelectorAll('#gradeCounts > .profile-rank-count__item').length"),
-  8,
+  'five grade counts, or eight with lower grades always shown',
+  await evaluate(`(async () => {
+    const lower = (await (await fetch('/api/state')).json()).app.config.lowerGrades;
+    const count = document.querySelectorAll('#gradeCounts > .profile-rank-count__item').length;
+    return count === (lower === 'always' ? 8 : 5);
+  })()`),
+  true,
 );
 check(
   'stats box filled in',
