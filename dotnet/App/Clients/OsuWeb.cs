@@ -105,7 +105,10 @@ internal sealed record OsuWebUser(
     string? Occupation = null,
     string? Twitter = null,
     string? Discord = null,
-    string? Website = null);
+    string? Website = null,
+    Dictionary<string, double?>? Statistics = null,
+    double? FollowerCount = null,
+    double? MappingFollowerCount = null);
 
 internal sealed record BeatmapsetDifficulty(double Id, string Mode, double Stars, string Version);
 
@@ -127,7 +130,8 @@ internal sealed record BeatmapsetDetails(
     double FavouriteCount,
     double PlayCount,
     string? Date,
-    List<BeatmapsetDifficulty> Difficulties);
+    List<BeatmapsetDifficulty> Difficulties,
+    string? Source = null);
 
 /// <summary>
 /// A score as osu! holds it, reduced to what a <c>scores</c> row needs: src/clients/osu-web.ts's
@@ -400,7 +404,20 @@ internal sealed partial class OsuWeb
             Str(Js.Get(user, "occupation")),
             Str(Js.Get(user, "twitter")),
             Str(Js.Get(user, "discord")),
-            Str(Js.Get(user, "website")));
+            Str(Js.Get(user, "website")),
+            ReadStatistics(Js.Get(user, "statistics")),
+            Num(Js.Get(user, "follower_count")),
+            Num(Js.Get(user, "mapping_follower_count")));
+    }
+
+    /// <summary>The profile's public statistics, including play time, scores and ranks.</summary>
+    private static Dictionary<string, double?> ReadStatistics(JsonElement? raw)
+    {
+        var result = new Dictionary<string, double?>(StringComparer.Ordinal);
+        if (raw is not { ValueKind: JsonValueKind.Object } stats) return result;
+        foreach (var key in new[] { "pp", "global_rank", "rank", "country_rank", "ranked_score", "hit_accuracy", "play_count", "total_score", "total_hits", "maximum_combo", "play_time", "replays_watched_by_others" })
+            result[key] = Num(Js.Get(stats, key));
+        return result;
     }
 
     /// <summary>Look up one osu! account, on an explicit press. Throws with a message worth showing.</summary>
@@ -495,7 +512,8 @@ internal sealed partial class OsuWeb
             Num(Js.Get(raw, "favourite_count")) ?? 0,
             Num(Js.Get(raw, "play_count")) ?? 0,
             date ?? Str(Js.Get(raw, "last_updated")),
-            difficulties);
+            difficulties,
+            Str(Js.Get(raw, "source")));
     }
 
     private static bool IsWholePositive(double n) => double.IsFinite(n) && n == Math.Floor(n) && n > 0;

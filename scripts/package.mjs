@@ -51,7 +51,13 @@ if (target !== hostRid) {
 // not by architecture, and want this rather than the whole RID.
 const hostOs = target.split('-')[0];
 
-const name = `osu-local-profiles-${pkg.version}-${target}`;
+const nameArg = process.argv.indexOf('--name');
+const name = nameArg >= 0
+  ? process.argv[nameArg + 1]
+  : `osu-local-profiles-${pkg.version}-${target}`;
+if (!name || path.basename(name) !== name || !/^[a-zA-Z0-9._-]+$/.test(name)) {
+  throw new Error('--name must be a non-empty folder name without path separators');
+}
 const distRoot = path.join(root, 'dist');
 const out = path.join(distRoot, name);
 

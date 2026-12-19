@@ -1686,35 +1686,114 @@ check(
 );
 
 /*
- * The app's own buttons (language, Options, Quit) are at the right end of the bar,
- * off the cover and ending where the banner pencil below them ends, and the menus they open
- * still land on top of the cover.
+ * Language and Quit remain in the navigation bar. The player account menu is a separate,
+ * topmost glass panel above the header, with its own dropdown.
  */
-console.log('\nthe app\'s buttons are in the bar');
+console.log('\nthe player panel sits above the navigation bar');
 const actions = JSON.parse(
   await evaluate(`(async () => {
     scrollTo(0, 0);
-    const ids = ['langBtn', 'optionsBtn', 'quitBtn'];
-    const pencil = document.getElementById('coverEdit').getBoundingClientRect();
+    const ids = ['langBtn', 'quitBtn'];
+    const panel = document.querySelector('.player-top-panel');
+    const panelBox = panel.getBoundingClientRect();
+    const headerBox = document.querySelector('.profile-info').getBoundingClientRect();
+    const navBarBox = document.querySelector('.header-v4__row--bar').getBoundingClientRect();
+    const panelStyle = getComputedStyle(panel);
+    const panelBackgroundStyle = getComputedStyle(panel, '::before');
+    const bottomInset = parseFloat(panelStyle.getPropertyValue('--player-panel-bottom-inset')) / 100 * panelBox.width;
+    const controlInset = parseFloat(panelStyle.getPropertyValue('--player-panel-control-inset')) / 100 * panelBox.width;
     const cover = document.getElementById('cover').getBoundingClientRect();
     const boxes = ids.map((id) => document.getElementById(id).getBoundingClientRect());
     document.getElementById('optionsBtn').click();
     await new Promise((r) => setTimeout(r, 50));
     const menu = document.getElementById('optionsMenu');
     const m = menu.getBoundingClientRect();
+    const triggerBox = document.getElementById('optionsBtn').getBoundingClientRect();
     const onTop = menu.contains(document.elementFromPoint(m.left + m.width / 2, cover.top + 10));
     document.getElementById('optionsBtn').click();
+    window.scrollTo(0, 220);
+    await new Promise((r) => setTimeout(r, 50));
+    const panelTopAfterScroll = panel.getBoundingClientRect().top;
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 50));
     return JSON.stringify({
       inBar: ids.every((id) => document.getElementById(id).closest('.header-v4__row--bar') !== null),
       aboveCover: boxes.every((b) => b.bottom <= cover.top),
-      rightEnd: Math.round(pencil.right - Math.max(...boxes.map((b) => b.right))),
+      panelAboveHeader: panelBox.bottom <= headerBox.top,
+      panelHasNoTopGap: Math.round(panelBox.top) === 0,
+      panelHeight: Math.round(panelBox.height),
+      panelToBandGap: Math.round(navBarBox.top - panelBox.bottom),
+      panelPosition: panelStyle.position,
+      panelTopAfterScroll,
+      panelBottomWidth: Math.round(panelBox.width - 2 * bottomInset),
+      panelBottomRatio: Number(((panelBox.width - 2 * bottomInset) / panelBox.width).toFixed(3)),
+      topPanelWidth: Math.round(panelBox.width),
+      navBarWidth: Math.round(navBarBox.width),
+      profileBandWidth: Math.round(headerBox.width),
+      panelBottomLeft: Math.round(panelBox.left + bottomInset),
+      profileBandLeft: Math.round(navBarBox.left),
+      panelRadius: panelStyle.borderBottomLeftRadius,
+      panelShape: panelBackgroundStyle.clipPath,
+      controlInset: Math.round(controlInset),
+      triggerRight: Math.round(triggerBox.right),
+      triggerBottom: Math.round(triggerBox.bottom),
+      panelRight: Math.round(panelBox.right),
+      panelBottom: Math.round(panelBox.bottom),
+      playerNameVisible: document.getElementById('optionsTriggerName').textContent.trim().length > 0,
+      playerNameFits: (() => {
+        const name = document.getElementById('optionsTriggerName').getBoundingClientRect();
+        const trigger = document.getElementById('optionsBtn').getBoundingClientRect();
+        return name.left >= trigger.left && name.right <= trigger.right + 1 && name.width > 0;
+      })(),
+      innerIsContentSized: (() => {
+        const inner = document.querySelector('.player-top-panel__inner').getBoundingClientRect();
+        return inner.width < panelBox.width * 0.3 && inner.right <= panelBox.right - controlInset + 1;
+      })(),
+      triggerIsContentSized: (() => {
+        return triggerBox.width <= 230 && triggerBox.width < panelBox.width * 0.3;
+      })(),
+      triggerFitsTaper: triggerBox.right <= panelBox.right - controlInset + 1 && triggerBox.bottom <= panelBox.bottom - 8,
+      nameBeforeAvatar: document.getElementById('optionsTriggerName').compareDocumentPosition(document.getElementById('optionsTriggerAvatar')) & Node.DOCUMENT_POSITION_FOLLOWING ? true : false,
+      triggerHasNoChevron: !document.querySelector('#optionsBtn .player-menu__trigger-chevron'),
+      menuNotClippedByPanel: panelStyle.clipPath === 'none' && m.height > 0,
+      panelHueLinked: (() => {
+        const root = document.documentElement;
+        const original = root.style.getPropertyValue('--base-hue-override');
+        const before = getComputedStyle(panel, '::before').backgroundColor;
+        root.style.setProperty('--base-hue-override', '210');
+        const after = getComputedStyle(panel, '::before').backgroundColor;
+        if (original) root.style.setProperty('--base-hue-override', original);
+        else root.style.removeProperty('--base-hue-override');
+        return before !== after;
+      })(),
       menuOverCover: m.bottom > cover.top && onTop,
     });
   })()`),
 );
-check('language, Options and Quit are in the bar', actions.inBar, true);
+console.log(`  geometry: ${JSON.stringify(actions)}`);
+check('language and Quit remain in the navigation bar', actions.inBar, true);
 check('and above the cover, not on it', actions.aboveCover, true);
-check('at the right end of the bar, level with the banner pencil', actions.rightEnd, 0);
+check('the player panel is a separate row above the header', actions.panelAboveHeader, true);
+check('the panel starts flush with the top of the page', actions.panelHasNoTopGap, true);
+check('the top panel matches the 97px polygon baseline', actions.panelHeight, 97);
+check('the top panel connects directly to the navigation band', actions.panelToBandGap, 0);
+check('the panel is in normal document flow, not fixed or sticky', ['relative', 'static'].includes(actions.panelPosition), true);
+check('the panel moves away with the page when scrolling down', actions.panelTopAfterScroll < -100, true);
+check('the lower flat section aligns with the band below', actions.panelBottomWidth, actions.navBarWidth);
+check('the lower flat section and band below share the same left edge', Math.abs(actions.panelBottomLeft - actions.profileBandLeft) <= 1, true);
+check('the top strip is 120% of the band below', Number((actions.topPanelWidth / actions.navBarWidth).toFixed(3)), 1.2);
+check('the nav band width is measured independently from the wider top strip', actions.navBarWidth < actions.topPanelWidth, true);
+check('the nav band keeps the existing 1000px page-column width', actions.navBarWidth, 1000);
+check('the lower edge uses a sharper custom width-linked contour', actions.panelShape.includes('polygon('), true);
+check('the active player name is visible in the panel', actions.playerNameVisible, true);
+check('the player name stays inside the trigger width', actions.playerNameFits, true);
+check('the inner wrapper hugs the account control instead of spanning the page', actions.innerIsContentSized, true);
+check('the account button is content-sized', actions.triggerIsContentSized, true);
+check("the player chooser stays inside the top band's curved boundary", actions.triggerFitsTaper, true);
+check('the name precedes the avatar in the trigger', actions.nameBeforeAvatar, true);
+check('the trigger has no dropdown chevron', actions.triggerHasNoChevron, true);
+check('the dropdown is not clipped by the panel silhouette', actions.menuNotClippedByPanel, true);
+check('the panel hue follows the profile hue selector value', actions.panelHueLinked, true);
 check('and the Options menu opens over the cover', actions.menuOverCover, true);
 
 /*

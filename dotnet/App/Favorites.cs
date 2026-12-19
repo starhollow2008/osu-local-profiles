@@ -109,6 +109,7 @@ internal static class Favorites
         Put("favouriteCount", Field("favouriteCount"));
         Put("playCount", Field("playCount"));
         Put("date", Field("date"));
+        Put("sourceText", Field("source"));
         var difficulties = new List<Dictionary<string, object?>>();
         if (Field("difficulties") is { ValueKind: JsonValueKind.Array } list)
         {
@@ -162,7 +163,7 @@ internal static class Favorites
     {
         var cached = db.Rows("""
             SELECT md5, beatmap_id, artist, title, artist_unicode, title_unicode,
-                   version, creator, status, osu_path
+                   version, creator, status, osu_path, source
               FROM beatmaps WHERE beatmapset_id = ?
             """, beatmapsetId);
 
@@ -209,6 +210,7 @@ internal static class Favorites
         var titleRow = cached.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Str("title")));
         var artistRow = cached.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Str("artist")));
         var mapperRow = cached.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Str("creator")));
+        var source = cached.Select(c => c.Str("source")).FirstOrDefault(s => !string.IsNullOrWhiteSpace(s));
         var names = titleRow is null ? null : Metadata.Names(titleRow);
         var status = cached.Select(c => c["status"]).OfType<long>().Select(code => StatusName.GetValueOrDefault(code)).FirstOrDefault(s => s is not null);
 
@@ -220,6 +222,7 @@ internal static class Favorites
             ["titleUnicode"] = names?.TitleUnicode,
             ["artistUnicode"] = names?.ArtistUnicode,
             ["creator"] = mapperRow?.Str("creator"),
+            ["sourceText"] = source,
             ["userId"] = null,
             ["status"] = status,
             ["nsfw"] = false,

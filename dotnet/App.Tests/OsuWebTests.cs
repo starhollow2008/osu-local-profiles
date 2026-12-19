@@ -154,7 +154,7 @@ public class OsuWebTests
     [Fact]
     public async Task A_lookup_says_what_went_wrong_in_words_worth_showing()
     {
-        var html = """<div data-initial-data="{&quot;user&quot;:{&quot;id&quot;:3119700,&quot;username&quot;:&quot;Tangy&quot;,&quot;profile_hue&quot;:42,&quot;country&quot;:{&quot;code&quot;:&quot;NZ&quot;},&quot;page&quot;:{&quot;raw&quot;:&quot;  &quot;},&quot;previous_usernames&quot;:[&quot;old&quot;,&quot;&quot;,5],&quot;is_online&quot;:true,&quot;join_date&quot;:&quot;2012-01-02T03:04:05Z&quot;,&quot;last_visit&quot;:&quot;2026-12-01T00:00:00Z&quot;,&quot;playstyle&quot;:[&quot;mouse&quot;,&quot;keyboard&quot;],&quot;post_count&quot;:12,&quot;comments_count&quot;:34,&quot;location&quot;:&quot;Auckland&quot;,&quot;interests&quot;:&quot;music&quot;,&quot;occupation&quot;:&quot;student&quot;,&quot;twitter&quot;:&quot;tangy&quot;,&quot;discord&quot;:&quot;tangy#1234&quot;,&quot;website&quot;:&quot;https://example.com&quot;}}"></div>""";
+        var html = """<div data-initial-data="{&quot;user&quot;:{&quot;id&quot;:3119700,&quot;username&quot;:&quot;Tangy&quot;,&quot;profile_hue&quot;:42,&quot;country&quot;:{&quot;code&quot;:&quot;NZ&quot;},&quot;page&quot;:{&quot;raw&quot;:&quot;  &quot;},&quot;previous_usernames&quot;:[&quot;old&quot;,&quot;&quot;,5],&quot;is_online&quot;:true,&quot;join_date&quot;:&quot;2012-01-02T03:04:05Z&quot;,&quot;last_visit&quot;:&quot;2026-12-01T00:00:00Z&quot;,&quot;playstyle&quot;:[&quot;mouse&quot;,&quot;keyboard&quot;],&quot;post_count&quot;:12,&quot;comments_count&quot;:34,&quot;location&quot;:&quot;Auckland&quot;,&quot;interests&quot;:&quot;music&quot;,&quot;occupation&quot;:&quot;student&quot;,&quot;twitter&quot;:&quot;tangy&quot;,&quot;discord&quot;:&quot;tangy#1234&quot;,&quot;website&quot;:&quot;https://example.com&quot;,&quot;follower_count&quot;:456,&quot;mapping_follower_count&quot;:78,&quot;statistics&quot;:{&quot;ranked_score&quot;:123456,&quot;hit_accuracy&quot;:98.76,&quot;play_count&quot;:789,&quot;total_score&quot;:987654,&quot;total_hits&quot;:4567,&quot;maximum_combo&quot;:1234,&quot;play_time&quot;:7654321,&quot;global_rank&quot;:321,&quot;rank&quot;:321,&quot;country_rank&quot;:12}}}"></div>""";
         var osu = new FakeOsu(url => url.EndsWith("/Tangy", StringComparison.Ordinal) ? FakeOsu.Answer(html)
             : url.EndsWith("/broken", StringComparison.Ordinal) ? FakeOsu.Answer("<html></html>")
             : FakeOsu.Answer("", HttpStatusCode.NotFound));
@@ -176,6 +176,14 @@ public class OsuWebTests
         Assert.Equal("tangy", user.Twitter);
         Assert.Equal("tangy#1234", user.Discord);
         Assert.Equal("https://example.com", user.Website);
+        Assert.Equal(123456, user.Statistics!["ranked_score"]);
+        Assert.Equal(98.76, user.Statistics["hit_accuracy"]);
+        Assert.Equal(7654321, user.Statistics["play_time"]);
+        Assert.Equal(321, user.Statistics["global_rank"]);
+        Assert.Equal(12, user.Statistics["country_rank"]);
+        Assert.Equal(321, user.Statistics["rank"]);
+        Assert.Equal(456, user.FollowerCount);
+        Assert.Equal(78, user.MappingFollowerCount);
         Assert.Equal("https://osu.ppy.sh/users/Tangy", osu.Asked[0]);
 
         Assert.Equal("osu! has no user called \"nobody\"", (await Assert.ThrowsAsync<NoSuchUser>(() => osu.Client().LookupUser("nobody"))).Message);
@@ -187,6 +195,14 @@ public class OsuWebTests
         var offline = new FakeOsu(_ => throw new HttpRequestException("no route")).Client();
         Assert.Equal("could not reach osu.ppy.sh -- check your connection, or type a name instead",
             (await Assert.ThrowsAsync<InvalidOperationException>(() => offline.LookupUser("Tangy"))).Message);
+    }
+
+    [Fact]
+    public void The_profile_statistics_include_replays_watched_by_others()
+    {
+        var html = """<div data-initial-data="{&quot;user&quot;:{&quot;id&quot;:42,&quot;username&quot;:&quot;player&quot;,&quot;statistics&quot;:{&quot;replays_watched_by_others&quot;:98765}}}"></div>""";
+        var user = OsuWeb.ExtractUser(html)!;
+        Assert.Equal(98765, user.Statistics!["replays_watched_by_others"]);
     }
 
     [Fact]
@@ -229,13 +245,13 @@ public class OsuWebTests
     {
         var set = OsuWeb.ExtractBeatmapset(BeatmapsetPage("""
             {"id":8495,"title":"So We Can Smile Tomorrow","artist":"Yumi Matsuzawa","creator":"ztrot","user_id":6347,
-             "status":"ranked","nsfw":false,"spotlight":true,"track_id":123,"video":true,"storyboard":false,
+             "status":"ranked","nsfw":false,"spotlight":true,"track_id":123,"video":true,"storyboard":false,"source":"Game",
              "favourite_count":19,"play_count":22968,"ranked_date":"2009-08-11T06:51:17Z","last_updated":"2009-08-11T06:13:25Z",
              "beatmaps":[{"id":34843,"mode":"osu","difficulty_rating":3.92933,"version":"GATE OPEN!!!!"},
                          {"id":1,"mode":"not-a-mode","difficulty_rating":1,"version":"dropped"}]}
             """))!;
         Assert.Equal(
-            """{"id":8495,"title":"So We Can Smile Tomorrow","artist":"Yumi Matsuzawa","titleUnicode":null,"artistUnicode":null,"creator":"ztrot","userId":6347,"status":"ranked","nsfw":false,"spotlight":true,"featuredArtist":true,"video":true,"storyboard":false,"favouriteCount":19,"playCount":22968,"date":"2009-08-11T06:51:17Z","difficulties":[{"id":34843,"mode":"osu","stars":3.92933,"version":"GATE OPEN!!!!"}]}""",
+            """{"id":8495,"title":"So We Can Smile Tomorrow","artist":"Yumi Matsuzawa","titleUnicode":null,"artistUnicode":null,"creator":"ztrot","userId":6347,"status":"ranked","nsfw":false,"spotlight":true,"featuredArtist":true,"video":true,"storyboard":false,"favouriteCount":19,"playCount":22968,"date":"2009-08-11T06:51:17Z","difficulties":[{"id":34843,"mode":"osu","stars":3.92933,"version":"GATE OPEN!!!!"}],"source":"Game"}""",
             JsonText.Stringify(set));
         Assert.Equal("2015-01-01T00:00:00Z", OsuWeb.ExtractBeatmapset(BeatmapsetPage(
             """{"id":1,"title":"t","artist":"a","status":"graveyard","last_updated":"2015-01-01T00:00:00Z","beatmaps":[]}"""))!.Date);

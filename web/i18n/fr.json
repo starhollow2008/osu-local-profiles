@@ -422,7 +422,7 @@
   "heading.pinnedScores": "Scores épinglés",
   "heading.removedScores": "Scores retirés",
   "identity.badCountry": "Enregistré – le pays n'était pas un code à deux lettres, il a donc été effacé.",
-  "identity.linkedTo": "Lié à <b>{name}</b> (#{id})",
+  "identity.linkedTo": "Lié à <b>{name}</b> (ID: {id})",
   "identity.needName": "Donne un nom au profil.",
   "identity.removed": "Retiré.",
   "identity.unlink": "Délier",

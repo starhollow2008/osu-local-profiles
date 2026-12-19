@@ -60,6 +60,47 @@ public class InstanceTests
     }
 
     [Fact]
+    public async Task A_second_start_finds_the_running_copy_even_when_its_configured_port_differs()
+    {
+        await WithServer(null, async port =>
+        {
+            var found = await Instance.FindRunningInstance(0, [new IPEndPoint(IPAddress.Loopback, port)]);
+            Assert.True(found.Running);
+            Assert.Equal("9.9.9", found.Version);
+            Assert.Equal(port, found.Port);
+        });
+    }
+
+    [Fact]
+    public async Task A_fresh_start_waits_for_an_existing_page_to_reconnect_before_opening_a_new_one()
+    {
+        await WithServer(null, async port =>
+        {
+            var reopen = Instance.ReopenPage(port, TimeSpan.FromSeconds(2));
+            await Task.Delay(150);
+
+            using var client = new HttpClient();
+            using var stream = await client.GetStreamAsync($"http://127.0.0.1:{port}/api/events");
+            using var reader = new StreamReader(stream);
+            Assert.Equal("retry: 2000", await reader.ReadLineAsync());
+            Assert.Equal("", await reader.ReadLineAsync());
+            Assert.True(await reopen.WaitAsync(TimeSpan.FromSeconds(3)));
+            Assert.Equal("event: reopen", await reader.ReadLineAsync());
+            Assert.Equal("data: {}", await reader.ReadLineAsync());
+            Assert.Equal("", await reader.ReadLineAsync());
+        });
+    }
+
+    [Fact]
+    public async Task A_fresh_start_still_opens_normally_when_no_page_reconnects()
+    {
+        await WithServer(null, async port =>
+        {
+            Assert.False(await Instance.ReopenPage(port, TimeSpan.FromMilliseconds(150)));
+        });
+    }
+
+    [Fact]
     public async Task Nothing_on_the_port_or_something_else_on_it_is_not_the_app()
     {
         var builder = WebApplication.CreateSlimBuilder();

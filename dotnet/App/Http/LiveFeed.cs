@@ -11,8 +11,8 @@ namespace OsuLocalProfiles.Http;
 /// </summary>
 /// <remarks>
 /// Each page has a queue of its own, written in the order events are broadcast, so a slow page
-/// never holds up the others and never sees two events out of order. The page keeps the stream
-/// open only while its tab is visible (web/js/main.js): a browser allows six connections per origin.
+/// never holds up the others and never sees two events out of order. The page keeps its stream
+/// open while backgrounded too, so a later server start can find and reload that tab.
 /// </remarks>
 internal sealed class LiveFeed
 {
@@ -28,6 +28,18 @@ internal sealed class LiveFeed
         get
         {
             lock (gate) return clients.Count;
+        }
+    }
+
+    /// <summary>Ask the focused Local Profiles tab to reload; returns whether a page is listening.</summary>
+    public bool RequestReopen()
+    {
+        lock (gate)
+        {
+            if (clients.Count == 0) return false;
+            var payload = $"event: reopen\ndata: {{}}\n\n";
+            foreach (var client in clients) client.Writer.TryWrite(payload);
+            return true;
         }
     }
 

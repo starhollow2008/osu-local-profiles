@@ -248,25 +248,10 @@
   margin-bottom: 10px;
 }
 
-/*
- * An icon font's glyphs are 1em. An inline svg has to be told, or it takes the default size.
- * Every `btn-circle--page-toggle` (the banner and me! pencils, the cover's chevron) is one size.
- */
-.btn-circle--page-toggle svg {
-  width: 1em;
-  height: 1em;
-}
-
 /* osu-web's cover toggle uses Font Awesome 5's 10.5x12 chevron-up glyph. */
 #coverToggle svg {
   width: 10.5px;
   height: 12px;
-}
-
-/* Font Awesome 5's `users` glyph is 1.25em wide, unlike the square pencil icons. */
-#detailToggle svg {
-  width: 1.25em;
-  height: 1em;
 }
 
 .profile-info__details {
@@ -712,7 +697,7 @@
   grid-column: 2;
 }
 
-/* The app's own buttons: language, Settings and Quit. Ours, not osu-web's. */
+/* The app's remaining navigation-bar buttons: language and Quit. The player menu is above it. */
 .header-v4__actions {
   grid-column: 3;
   display: flex;
@@ -1970,6 +1955,41 @@
   gap: 10px;
 }
 
+/* osu-web's user-action-button--profile-page, as read-only follower counters. */
+.profile-social-counts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.profile-social-counts[hidden] { display: none; }
+
+.profile-social-count {
+  min-width: 80px;
+  width: auto;
+  height: 40px;
+  padding: 10px;
+  border-radius: 10000px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: hsl(var(--hsl-b6));
+  color: hsl(var(--hsl-c1));
+  font-size: var(--fs-title-small);
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.profile-social-count .fas {
+  width: 16px;
+  flex: none;
+  text-align: center;
+}
+
+.profile-social-count .user-action-button__counter { padding-right: 0; }
+
 .profile-detail-bar__level {
   margin-left: auto;
   display: flex;
@@ -3213,6 +3233,177 @@ html.sticky-section-tabs {
   background-color: hsla(var(--hsl-b5), 0.9);
 }
 
+/* A distinct topmost player panel, tinted by the same live hue as the profile hue selector. */
+.player-top-panel {
+  /* The lower edge aligns with the band below; the upper strip is 120% of that band. */
+  --player-panel-bottom-inset: 8.333333%;
+  /* Keep the account control inside the taper even at its lower edge. */
+  --player-panel-control-inset: 8.5%;
+  /* The polygon's flat edge is at y=97px; end the row there so it meets the nav band. */
+  --player-panel-height: 97px;
+  position: relative;
+  z-index: 50;
+  width: min(120%, calc(var(--container) * 1.2));
+  height: var(--player-panel-height);
+  margin: 0 auto;
+  background: transparent;
+}
+
+.player-top-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border: 0;
+  pointer-events: none;
+  /* Match the hue selector handle exactly: one flat colour, live-linked to --base-hue. */
+  background: hsl(var(--base-hue), 80%, 60%);
+  clip-path: polygon(
+    40px 8px, calc(100% - 40px) 8px,
+    calc(100% - 28px) 9.1px, calc(100% - 22px) 12.5px,
+    calc(100% - 22px) 18.1px, calc(100% - 28px) 26px,
+    calc(100% - 53px) 76px,
+    calc(100% - 63.8px) 85.2px, calc(100% - 75.25px) 91.75px,
+    calc(100% - 87.3px) 95.8px, calc(100% - 100px) 97px,
+    100px 97px, 87.3px 95.8px, 75.25px 91.75px, 63.8px 85.2px,
+    53px 76px, 28px 26px,
+    22px 18.1px, 22px 12.5px, 28px 9.1px
+  );
+}
+
+.player-top-panel__inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: fit-content;
+  max-width: 100%;
+  height: 100%;
+  margin-left: auto;
+  margin-right: var(--player-panel-control-inset);
+  z-index: 1;
+  min-width: 0;
+  padding: 0;
+}
+
+/* The account control is right aligned and never wider than the space available in the strip. */
+.menu-wrap--player {
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  height: min(52px, calc(var(--player-panel-height) - 8px));
+}
+
+.menu-wrap--player > .player-menu__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: fit-content;
+  max-width: min(230px, calc(100vw - 24px));
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 2px 7px;
+  color: hsl(var(--hsl-c1));
+  background: hsla(var(--hsl-b6), 0.22);
+  border: 1px solid hsla(var(--hsl-c1), 0.72);
+  border-radius: 14px;
+  font-size: clamp(8px, 1.1vw, var(--fs-title-small));
+  line-height: 1.2;
+  text-shadow: 0 1px 3px hsla(var(--base-hue), 75%, 12%, 0.45);
+  box-shadow: inset 0 1px 2px hsla(var(--hsl-c1), 0.18), 0 1px 5px hsla(var(--base-hue), 70%, 12%, 0.22);
+}
+
+.menu-wrap--player > .player-menu__trigger:hover,
+.menu-wrap--player > .player-menu__trigger[aria-expanded="true"] {
+  background: hsla(var(--hsl-c1), 0.2);
+}
+
+.player-menu__trigger-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(144px, calc(100vw - 84px));
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-menu__trigger-avatar,
+.player-menu__avatar {
+  display: block;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: hsl(var(--hsl-b6));
+}
+
+.player-menu__trigger-avatar {
+  width: min(36px, calc(var(--player-panel-height) * 0.62));
+  height: min(36px, calc(var(--player-panel-height) * 0.62));
+  border: 2px solid hsla(var(--hsl-c1), 0.82);
+  box-shadow: 0 1px 6px hsla(var(--base-hue), 75%, 10%, 0.38);
+}
+
+.player-menu__avatar {
+  width: 38px;
+  height: 38px;
+}
+
+.player-menu__trigger-avatar > img,
+.player-menu__trigger-avatar > .avatar-guest,
+.player-menu__avatar > img,
+.player-menu__avatar > .avatar-guest {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.menu.player-menu {
+  top: calc(100% + 15px);
+  min-width: 254px;
+  padding: 9px;
+  color: hsl(var(--hsl-c1));
+  border: 1px solid hsla(var(--hsl-c1), 0.16);
+  border-radius: 27px;
+  background: linear-gradient(155deg, hsl(var(--hsl-b4)), hsl(var(--hsl-b6)));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), inset 0 1px 2px hsla(var(--hsl-c1), 0.12);
+  backdrop-filter: blur(18px);
+}
+
+.menu.player-menu button { color: hsl(var(--hsl-c1)); }
+.menu.player-menu button:hover { background: hsl(var(--hsl-b3)); }
+.menu.player-menu .sep { background: hsla(var(--hsl-c1), 0.13); }
+.menu.player-menu .menu__heading { color: hsl(var(--hsl-c2)); }
+
+.player-menu__identity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 52px;
+  padding: 5px 8px;
+}
+
+.player-menu__name {
+  min-width: 0;
+  overflow: hidden;
+  color: hsl(var(--hsl-c1));
+  font-size: var(--fs-title-small);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .player-top-panel__inner { margin-right: var(--player-panel-control-inset); padding: 0; }
+  .menu-wrap--player { width: fit-content; }
+  .menu-wrap--player > .player-menu__trigger { max-width: min(210px, calc(100vw - 16px)); }
+  .player-menu__trigger-name { max-width: min(140px, calc(100vw - 84px)); }
+  .menu.player-menu { min-width: min(254px, calc(100vw - 28px)); }
+}
+
 .menu {
   position: absolute;
   right: 0;
@@ -3877,6 +4068,8 @@ html.sticky-section-tabs {
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative;
+  flex: none;
   width: 30px;
   height: 30px;
   padding: 0;
@@ -3884,8 +4077,22 @@ html.sticky-section-tabs {
   background: hsl(var(--hsl-b2));
   color: hsl(var(--hsl-c1));
   font-size: 12px;
+  line-height: 1;
   box-shadow: none;
   transition: background-color 120ms;
+}
+
+/* The cover editor's inline pencil uses the same 1em glyph size as osu-web's icon controls. */
+#coverEdit svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+
+#aboutEditBtn svg {
+  display: block;
+  width: 1em;
+  height: 1em;
 }
 
 .btn-circle--page-toggle:hover {
@@ -6191,48 +6398,74 @@ html.sticky-section-tabs {
 .page-extra__beatmapsets {
   display: grid;
   gap: 10px;
+  align-items: start;
 }
 
 @media (min-width: 900px) {
   .page-extra__beatmapsets {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #section-beatmaps .page-extra__beatmapsets {
+    width: 900px;
+    max-width: 100%;
+    margin-inline: auto;
   }
 }
 
 .beatmapset-panel {
-  --info-bg: linear-gradient(0.25turn, hsl(var(--hsl-b2)), hsla(var(--hsl-b2), 0.8));
-  --menu-bg: hsl(var(--hsl-b3));
-  --menu-container-width: 10px;
+  --main-height: 100px;
+  --mobile-extra-bar-height: calc(var(--panel-height) - var(--main-height));
+  --panel-height: 120px;
+  --info-bg: transparent;
+  --menu-bg: transparent;
+  --menu-container-width: 0;
   --menu-opacity: 0;
   --play-bg: transparent;
   --play-icon-opacity: 0;
-  --play-width: 90px;
-  --stats-opacity: 0;
+  --play-width: 80px;
+  --source-display: flex;
+  --stats-grid-template: "hype nominations play-count favourite-count date" / auto auto auto auto auto;
+  --stats-opacity: 1;
   --transition: all 150ms ease-in-out;
 
   position: relative;
-  height: 100px;
+  height: var(--panel-height);
   min-width: 0;
+  align-self: start;
   border-radius: var(--radius-large);
   background-color: hsl(var(--hsl-b2));
   font-size: var(--fs-normal);
-  /* The page's 1.5 would make five rows taller than the card: title, artist, mapper, the
-     stats that appear on hover, and the difficulty row all have to fit in 100px. */
   line-height: 1.25;
   isolation: isolate;
 }
 
+@media (min-width: 900px) {
+  .beatmapset-panel {
+    --main-height: 100%;
+    --panel-height: 100px;
+    --info-bg: linear-gradient(0.25turn, hsl(var(--hsl-b2)), hsla(var(--hsl-b2), 0.8));
+    --menu-bg: hsl(var(--hsl-b3));
+    --menu-container-width: 10px;
+    --play-width: 90px;
+    --source-display: none;
+    --stats-opacity: 0;
+  }
+}
+
 /* The hover state, and the same while the difficulty popup is open under the card. */
 /* Keyboard focus counts as hover; a mouse click on play must not leave the card looking hovered. */
-.beatmapset-panel:hover,
-.beatmapset-panel:has(:focus-visible),
-.beatmapset-panel--popup-open {
-  --info-bg: linear-gradient(0.25turn, hsl(var(--hsl-b4)), hsla(var(--hsl-b4), 0.8));
-  --menu-opacity: 1;
-  --menu-container-width: 30px;
-  --play-bg: hsla(var(--hsl-b6), 0.8);
-  --play-icon-opacity: 1;
-  --stats-opacity: 1;
+@media (min-width: 900px) {
+  .beatmapset-panel:hover,
+  .beatmapset-panel:has(:focus-visible),
+  .beatmapset-panel--popup-open {
+    --info-bg: linear-gradient(0.25turn, hsl(var(--hsl-b4)), hsla(var(--hsl-b4), 0.8));
+    --menu-opacity: 1;
+    --menu-container-width: 30px;
+    --play-bg: hsla(var(--hsl-b6), 0.8);
+    --play-icon-opacity: 1;
+    --stats-opacity: 1;
+  }
 }
 
 /*
@@ -6245,14 +6478,49 @@ html.sticky-section-tabs {
   --play-icon-opacity: 1;
 }
 
-/* A touchscreen cannot hover, so the menu and the play button there are always showing. */
-@media (hover: none) {
-  .beatmapset-panel {
+/* osu-web's mobile expansion reveals the play controls, menu and stats together. */
+@media (max-width: 899px) {
+  .beatmapset-panel--mobile-expanded {
     --menu-opacity: 1;
     --menu-container-width: 30px;
+    --play-bg: hsla(var(--hsl-b6), 0.8);
     --play-icon-opacity: 1;
     --stats-opacity: 1;
   }
+
+}
+
+.beatmapset-panel__mobile-expand {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  height: var(--mobile-extra-bar-height);
+  padding-right: 10px;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--hsl-c2));
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.beatmapset-panel__mobile-expand-icon {
+  display: flex;
+  width: 12px;
+  height: 12px;
+}
+
+.beatmapset-panel__mobile-expand-icon--up { display: none; }
+
+.beatmapset-panel--mobile-expanded .beatmapset-panel__mobile-expand-icon--down { display: none; }
+.beatmapset-panel--mobile-expanded .beatmapset-panel__mobile-expand-icon--up { display: flex; }
+
+@media (min-width: 900px) {
+  .beatmapset-panel__mobile-expand { display: none; }
 }
 
 /* While the popup is open, square off the card's bottom corners so the two read as one. */
@@ -6264,16 +6532,42 @@ html.sticky-section-tabs {
 .beatmapset-panel__cover-container {
   position: absolute;
   inset: 0;
+  height: var(--main-height);
   display: flex;
   border-radius: inherit;
   overflow: hidden;
+  pointer-events: none;
+}
+
+.beatmapset-panel__cover-container::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: block;
+  width: calc(100% - var(--play-width));
+  height: 100%;
+  border-radius: calc(var(--radius-large) - 1px);
+  background-color: hsl(var(--hsl-b3));
+}
+
+@media (min-width: 900px) {
+  .beatmapset-panel__cover-container {
+    pointer-events: auto;
+  }
+
+  .beatmapset-panel__cover-container::after {
+    display: none;
+  }
 }
 
 .beatmapset-panel__cover-col {
   position: relative;
+  --border-radius: 0;
 }
 
 .beatmapset-panel__cover-col--play {
+  --border-radius: var(--radius-large) 0 0 var(--radius-large);
   width: calc(var(--play-width) + 10px);
   flex: none;
 }
@@ -6288,15 +6582,30 @@ html.sticky-section-tabs {
  * screen wants it, as osu-web's `image-set` does.
  */
 .beatmapset-cover {
+  --bg-default: linear-gradient(135deg, hsl(var(--hsl-b4)), hsl(var(--hsl-b6)));
+  position: relative;
+  width: 45px;
+  height: 30px;
+  border-radius: var(--border-radius, 6px);
+  flex: none;
+  background-image: var(--bg-default);
+  background-position: center;
+  background-size: cover;
+  vertical-align: middle;
+}
+
+.beatmapset-cover--full {
   position: absolute;
   inset: 0;
-  background-color: hsl(var(--hsl-b3));
+  width: 100%;
+  height: 100%;
 }
 
 .beatmapset-cover::before {
   content: "";
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   background-image: image-set(var(--bg) 1x, var(--bg-2x, var(--bg)) 2x);
   background-position: center;
   background-size: cover;
@@ -6306,7 +6615,7 @@ html.sticky-section-tabs {
   position: relative;
   display: flex;
   width: 100%;
-  height: 100%;
+  height: var(--main-height);
   pointer-events: none;
 }
 
@@ -6429,6 +6738,7 @@ html.sticky-section-tabs {
 }
 
 .beatmapset-panel__info {
+  position: relative;
   flex: 1;
   min-width: 10px;
   display: flex;
@@ -6444,6 +6754,8 @@ html.sticky-section-tabs {
   display: flex;
   align-items: baseline;
   min-width: 0;
+  padding: 0;
+  margin: 0;
 }
 
 .beatmapset-panel__info-row--title {
@@ -6464,8 +6776,17 @@ html.sticky-section-tabs {
   font-weight: 600;
 }
 
+.beatmapset-panel__info-row--source {
+  display: var(--source-display);
+  color: hsl(var(--hsl-c2));
+  font-weight: 700;
+}
+
+.beatmapset-panel__info-row--source::after { content: "\a0"; }
+
 .beatmapset-panel__info-row--stats {
-  display: flex;
+  display: grid;
+  grid-template: var(--stats-grid-template);
   width: max-content;
   max-width: 100%;
   overflow: hidden;
@@ -6481,6 +6802,18 @@ html.sticky-section-tabs {
   color: #fff;
   text-decoration: none;
   pointer-events: auto;
+}
+
+@media (max-width: 899px) {
+  .beatmapset-panel__info-row--extra {
+    position: absolute;
+    left: calc(var(--play-width) * -1);
+    top: 100%;
+    height: var(--mobile-extra-bar-height);
+    width: calc(100% + var(--play-width) + 6px);
+    padding: 0 30px 0 5px;
+    pointer-events: none;
+  }
 }
 
 .beatmapset-panel__main-link,
@@ -6513,6 +6846,10 @@ html.sticky-section-tabs {
   margin-right: 10px;
   pointer-events: auto;
 }
+
+.beatmapset-panel__stats-item--play-count { grid-area: play-count; }
+.beatmapset-panel__stats-item--favourite-count { grid-area: favourite-count; }
+.beatmapset-panel__stats-item--date { grid-area: date; }
 
 .beatmapset-panel__stats-item-icon {
   display: flex;
@@ -6728,6 +7065,11 @@ a.beatmapset-badge--spotlight:hover {
 
 .beatmaps-popup-item:hover .beatmaps-popup-item__version {
   text-decoration: underline;
+}
+
+/* Only the difficulty name is a text link on hover; keep the mode glyph and star pill clean. */
+.beatmaps-popup-item:hover {
+  text-decoration: none;
 }
 
 .beatmaps-popup-item__icon {

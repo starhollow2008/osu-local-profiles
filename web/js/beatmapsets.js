@@ -94,6 +94,8 @@ const ICON = {
   star: svg('<path d="m8 1.2 2 4.4 4.8.5-3.6 3.2 1 4.7L8 11.6 3.8 14l1-4.7L1.2 6.1 6 5.6z" fill="currentColor"/>'),
   play: svg('<circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M6.5 5v6l4.5-3z" fill="hsl(var(--hsl-b2))"/>'),
   check: svg('<circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m4.8 8.2 2.2 2.2 4.2-4.4" fill="none" stroke="hsl(var(--hsl-b2))" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
+  chevronDown: svg('<path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
+  chevronUp: svg('<path d="m3 10 5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
   // The preview button's two faces; CSS shows one or the other from the card's audio state.
   playTriangle: svg('<path d="M4 2.2v11.6c0 .8.9 1.3 1.6.9l9-5.8a1 1 0 0 0 0-1.8l-9-5.8C4.9.9 4 1.4 4 2.2z" fill="currentColor"/>'),
   pause: svg('<rect x="3" y="2" width="3.6" height="12" rx="1" fill="currentColor"/><rect x="9.4" y="2" width="3.6" height="12" rx="1" fill="currentColor"/>'),
@@ -151,8 +153,10 @@ export function groupDifficulties(difficulties) {
 }
 
 const setUrl = (id) => `https://osu.ppy.sh/beatmapsets/${id}`;
+// All osu! destinations from Favorite Beatmaps share one browser tab.
+const TRACKER_TARGET = 'LocalProfiles';
 const external = (href, cls, inner, title = '') =>
-  `<a class="${cls}" href="${escapeHtml(href)}" target="_blank" rel="noreferrer noopener"${
+  `<a class="${cls}" href="${escapeHtml(href)}" target="${TRACKER_TARGET}" data-tracker-link${
     title ? ` title="${escapeHtml(title)}"` : ''
   }>${inner}</a>`;
 
@@ -172,7 +176,7 @@ function dot(d) {
 export function beatmapsetCard(card) {
   const url = setUrl(card.id);
   const cover = (size) =>
-    `--bg: url('${coverUrl(card.id, size)}'); --bg-2x: url('${coverUrl(card.id, `${size}@2x`)}')`;
+    `--bg-default: linear-gradient(135deg, hsl(var(--hsl-b4)), hsl(var(--hsl-b6))); --bg: url('${coverUrl(card.id, size)}'); --bg-2x: url('${coverUrl(card.id, `${size}@2x`)}')`;
 
   const groups = groupDifficulties(card.difficulties);
   // osu-web switches to a count once a set has more than twelve difficulties.
@@ -196,15 +200,15 @@ export function beatmapsetCard(card) {
 
   const stats = [
     card.playCount != null
-      ? `<div class="beatmapset-panel__stats-item" title="Playcount: ${fmt(card.playCount)}">
+      ? `<div class="beatmapset-panel__stats-item beatmapset-panel__stats-item--play-count" title="Playcount: ${fmt(card.playCount)}">
           <span class="beatmapset-panel__stats-item-icon">${ICON.play}</span><span>${suffixed(card.playCount)}</span></div>`
       : '',
     card.favouriteCount != null
-      ? `<div class="beatmapset-panel__stats-item" title="Favourites: ${fmt(card.favouriteCount)}">
+      ? `<div class="beatmapset-panel__stats-item beatmapset-panel__stats-item--favourite-count" title="Favourites: ${fmt(card.favouriteCount)}">
           <span class="beatmapset-panel__stats-item-icon">${ICON.heart}</span><span>${suffixed(card.favouriteCount)}</span></div>`
       : '',
     card.date
-      ? `<div class="beatmapset-panel__stats-item" title="${escapeHtml(new Date(card.date).toLocaleString())}">
+      ? `<div class="beatmapset-panel__stats-item beatmapset-panel__stats-item--date" title="${escapeHtml(new Date(card.date).toLocaleString())}">
           <span class="beatmapset-panel__stats-item-icon">${ICON.check}</span><span>${escapeHtml(shortDate(Date.parse(card.date)))}</span></div>`
       : '',
   ].join('');
@@ -221,7 +225,7 @@ export function beatmapsetCard(card) {
       : '';
 
   return `<div class="beatmapset-panel${card.source === 'local' ? ' beatmapset-panel--local' : ''}" data-set-id="${card.id}"${local}>
-  <a class="beatmapset-panel__cover-container" href="${url}" target="_blank" rel="noreferrer noopener" tabindex="-1" aria-hidden="true">
+  <a class="beatmapset-panel__cover-container" href="${url}" target="${TRACKER_TARGET}" data-tracker-link tabindex="-1" aria-hidden="true">
     <div class="beatmapset-panel__cover-col beatmapset-panel__cover-col--play">
       <div class="beatmapset-cover beatmapset-cover--full" style="${cover('list')}"></div>
     </div>
@@ -245,12 +249,13 @@ export function beatmapsetCard(card) {
           ${card.featuredArtist ? badge('featured_artist', t('beatmap.featuredArtist')) : ''}
         </div>
       </div>` : ''}
+      <div class="beatmapset-panel__info-row beatmapset-panel__info-row--source"><div class="u-ellipsis">${escapeHtml(card.sourceText ?? '')}</div></div>
       ${mapper ? `<div class="beatmapset-panel__info-row beatmapset-panel__info-row--mapper">
         <div class="u-ellipsis">${mapper ? t('beatmap.mappedBy', { mapper }) : '&nbsp;'}</div>
       </div>` : ''}
       <div class="beatmapset-panel__info-row beatmapset-panel__info-row--stats">${stats}</div>
       <a class="beatmapset-panel__info-row beatmapset-panel__info-row--extra" href="${url}"
-         target="_blank" rel="noreferrer noopener" data-beatmaps-popup="${card.id}">
+         target="${TRACKER_TARGET}" data-tracker-link data-beatmaps-popup="${card.id}">
         ${status}${dots}
       </a>
     </div>
@@ -262,6 +267,10 @@ export function beatmapsetCard(card) {
       </div>
     </div>
   </div>
+  <button type="button" class="beatmapset-panel__mobile-expand" data-mobile-expand aria-expanded="false" aria-label="Expand beatmapset details">
+    <span class="beatmapset-panel__mobile-expand-icon beatmapset-panel__mobile-expand-icon--down">${ICON.chevronDown}</span>
+    <span class="beatmapset-panel__mobile-expand-icon beatmapset-panel__mobile-expand-icon--up">${ICON.chevronUp}</span>
+  </button>
 </div>`;
 }
 
@@ -315,7 +324,7 @@ export function beatmapsPopupContent(card) {
       ([mode, list]) => `<div class="beatmaps-popup__group">${list
         .map((d) => {
           const href = d.id ? `https://osu.ppy.sh/beatmaps/${d.id}` : `https://osu.ppy.sh/beatmapsets/${card.id}`;
-          return `<a class="beatmaps-popup-item" href="${href}" target="_blank" rel="noreferrer noopener">
+          return `<a class="beatmaps-popup-item" href="${href}" target="LocalProfiles" data-tracker-link>
             <span class="beatmaps-popup-item__icon" title="${escapeHtml(MODE_NAME[mode])}">${MODE_ICON[mode]}</span>
             ${difficultyBadge(d.stars)}
             <span class="beatmaps-popup-item__version u-ellipsis">${escapeHtml(d.version)}</span>

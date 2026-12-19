@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.NetworkInformation;
 using System.Text;
 using System.Text.Json;
 
@@ -47,6 +49,71 @@ internal static class Instance
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
         {
             return (false, null);
+        }
+    }
+
+    /// <summary>
+    /// Find this app even when another profile/install has configured a different port. Check the
+    /// requested port first, then only ports with a loopback listener; this avoids probing an
+    /// arbitrary range and still lets separate launchers converge on the already-running page.
+    /// </summary>
+    public static async Task<(bool Running, string? Version, int Port)> FindRunningInstance(
+        int preferredPort, IEnumerable<IPEndPoint>? activeListeners = null)
+    {
+        var preferred = await RunningInstance(preferredPort);
+        if (preferred.Running) return (true, preferred.Version, preferredPort);
+
+        int[] ports;
+        try
+        {
+            ports = (activeListeners ?? IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners())
+                .Where(endpoint => IPAddress.IsLoopback(endpoint.Address))
+                .Select(endpoint => endpoint.Port)
+                .Where(port => port != preferredPort)
+                .Distinct()
+                .Order()
+                .ToArray();
+        }
+        catch (NetworkInformationException)
+        {
+            return (false, null, 0);
+        }
+
+        foreach (var port in ports)
+        {
+            var found = await RunningInstance(port, TimeSpan.FromMilliseconds(300));
+            if (found.Running) return (true, found.Version, port);
+        }
+        return (false, null, 0);
+    }
+
+    /// <summary>
+    /// Ask an existing page to reload. On a fresh server start, an old tab may still be reconnecting
+    /// its EventSource, so <paramref name="waitForPage"/> gives it time to come back before the
+    /// caller decides to open a new browser tab.
+    /// </summary>
+    public static async Task<bool> ReopenPage(int port, TimeSpan? waitForPage = null)
+    {
+        var timer = Stopwatch.StartNew();
+        try
+        {
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            do
+            {
+                using var content = new StringContent("{}");
+                using var response = await client.PostAsync($"http://localhost:{port}/api/browser/reopen", content);
+                if (!response.IsSuccessStatusCode) return false;
+                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                if (Js.Get(doc.RootElement, "notified") is { ValueKind: JsonValueKind.True }) return true;
+                if (waitForPage is not { } wait || timer.Elapsed >= wait) return false;
+                var remainingMs = (wait - timer.Elapsed).TotalMilliseconds;
+                if (remainingMs <= 0) return false;
+                await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1, Math.Min(100, remainingMs))));
+            } while (true);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            return false;
         }
     }
 

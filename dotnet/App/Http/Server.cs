@@ -286,6 +286,19 @@ internal static partial class Server
             return;
         }
 
+        // A second launcher asks the already-open page to reload instead of opening another tab.
+        if (pathname == "/api/browser/reopen" && method == "POST")
+        {
+            var origin = request.Headers.Origin is { Count: > 0 } o ? o.ToString() : null;
+            if (!IsOwnPage(origin, context.Connection.LocalPort))
+            {
+                await Json(context, new { error = "only the launcher or this app's own page can reopen it" }, 403);
+                return;
+            }
+            await Json(context, new { notified = opts.Events.RequestReopen() });
+            return;
+        }
+
         /*
          * Quit, from the page. Answered first and stopped after, so the page hears that it worked.
          * Refused for another website's page: one line of script there must not stop the app.

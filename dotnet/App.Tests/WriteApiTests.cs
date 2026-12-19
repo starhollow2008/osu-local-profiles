@@ -862,6 +862,35 @@ public sealed class WriteApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_second_start_asks_the_open_page_to_reload()
+    {
+        using var stream = await client.GetStreamAsync("/api/events");
+        using var reader = new StreamReader(stream);
+        Assert.Equal("retry: 2000", await reader.ReadLineAsync());
+        Assert.Equal("", await reader.ReadLineAsync());
+        while (opts.Events.Listeners == 0) await Task.Delay(10);
+
+        var (status, body) = await Post("/api/browser/reopen", new { });
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.True(body.GetProperty("notified").GetBoolean());
+        Assert.Equal("event: reopen", await reader.ReadLineAsync());
+        Assert.Equal("data: {}", await reader.ReadLineAsync());
+        Assert.Equal("", await reader.ReadLineAsync());
+    }
+
+    [Fact]
+    public async Task A_different_website_cannot_request_a_page_reload()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/browser/reopen")
+        {
+            Content = new StringContent("{}", Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("Origin", "https://example.com");
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task An_upload_that_is_not_a_replay_is_refused_and_nothing_is_kept()
     {
         var (status, body) = await client.PostAsync("/api/replays", new ByteArrayContent(Encoding.ASCII.GetBytes("definitely not a replay")))
