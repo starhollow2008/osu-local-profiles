@@ -125,7 +125,7 @@ export function rankChart(input, { startAt = null } = {}) {
     points = [{
       ...first,
       at: minX,
-      title: '<strong>Before recorded rank history</strong>',
+      title: `<strong>${escapeHtml(t('chart.beforeRecordedRankHistory'))}</strong>`,
       sub: daysAgoLabel(minX),
     }, ...points];
   }
@@ -140,7 +140,7 @@ export function rankChart(input, { startAt = null } = {}) {
     y: spanY > 0 ? 6 + ((Math.log(p.rank) - lo) / spanY) * 88 : 50,
     // Matches osu-web's `<strong>Global Ranking</strong> #123`. Built only from numbers
     // this app computed, so there is nothing here that needs escaping.
-    title: `<strong>Global Ranking</strong> #${fmt(p.rank)}`,
+    title: p.title ?? `<strong>Global Ranking</strong> #${fmt(p.rank)}`,
     sub: daysAgoLabel(p.at),
   }));
 

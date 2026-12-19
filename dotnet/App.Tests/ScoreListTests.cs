@@ -278,9 +278,17 @@ public sealed class ScoreListTests : IDisposable
         Score("aaa", 300, mods: """[{"acronym":"HD"},{"acronym":"DT"}]""", grade: "SH", client: "stable");
         Score("bbb", 200, mods: "not json", grade: "A");
         var choices = Stats.ScoreListChoices(h.Db, h.ProfileId, 0);
-        Assert.Equal(["DT", "HD"], choices.Mods);
+        Assert.Equal(["DT", "HD", "CL"], choices.Mods);
         Assert.Equal(["SH", "A"], choices.Grades);
         Assert.Equal(["lazer", "stable"], choices.Clients);
+    }
+
+    [Fact]
+    public void Classic_is_not_offered_when_every_visible_score_is_lazer_scored()
+    {
+        Score("aaa", 300, mods: """[{"acronym":"HD"}]""", client: "lazer");
+        var choices = Stats.ScoreListChoices(h.Db, h.ProfileId, 0);
+        Assert.Equal(["HD"], choices.Mods);
     }
 
     [Fact]

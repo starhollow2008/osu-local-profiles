@@ -11,13 +11,22 @@ namespace OsuLocalProfiles.Http;
 /// </summary>
 /// <remarks>
 /// Each page has a queue of its own, written in the order events are broadcast, so a slow page
-/// never holds up the others and never sees two events out of order. The page keeps its stream
-/// open while backgrounded too, so a later server start can find and reload that tab.
+/// never holds up the others and never sees two events out of order. Visible pages own the stream;
+/// the page relays launcher reopen requests to background tabs over browser cross-tab messaging.
 /// </remarks>
 internal sealed class LiveFeed
 {
     private readonly object gate = new();
     private readonly List<Channel<string>> clients = [];
+    private readonly TimeSpan reopenTimeout;
+    private PendingReopen? pendingReopen;
+    private readonly Queue<string> completedReopens = new();
+    private readonly HashSet<string> completedReopenIds = [];
+
+    private sealed record PendingReopen(string Id, TaskCompletionSource<bool> Completion);
+
+    public LiveFeed(TimeSpan? reopenTimeout = null) =>
+        this.reopenTimeout = reopenTimeout ?? TimeSpan.FromMilliseconds(1500);
 
     /// <summary>How often a comment is sent to an idle stream, so nothing between gives up on it.</summary>
     public static readonly TimeSpan PingEvery = TimeSpan.FromSeconds(20);
@@ -31,16 +40,52 @@ internal sealed class LiveFeed
         }
     }
 
-    /// <summary>Ask the focused Local Profiles tab to reload; returns whether a page is listening.</summary>
-    public bool RequestReopen()
+    /// <summary>Ask a visible page to relay a reload and wait until that page acknowledges it.</summary>
+    public Task<bool> RequestReopenAsync()
     {
+        PendingReopen pending;
+        var created = false;
         lock (gate)
         {
-            if (clients.Count == 0) return false;
-            var payload = $"event: reopen\ndata: {{}}\n\n";
+            if (pendingReopen is not null) return pendingReopen.Completion.Task;
+            if (clients.Count == 0) return Task.FromResult(false);
+            pending = new PendingReopen(Guid.NewGuid().ToString("N"), new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously));
+            pendingReopen = pending;
+            var payload = $"event: reopen\ndata: {{\"id\":\"{pending.Id}\"}}\n\n";
             foreach (var client in clients) client.Writer.TryWrite(payload);
-            return true;
+            created = true;
         }
+        if (created) _ = ExpireReopenAsync(pending);
+        return pending.Completion.Task;
+    }
+
+    /// <summary>Complete the matching request; recent duplicate acks are idempotent and cannot complete a newer request.</summary>
+    public bool AcknowledgeReopen(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return false;
+        PendingReopen? pending;
+        lock (gate)
+        {
+            if (completedReopenIds.Contains(id)) return true;
+            pending = pendingReopen;
+            if (pending is null || !string.Equals(pending.Id, id, StringComparison.Ordinal)) return false;
+            pendingReopen = null;
+            completedReopenIds.Add(id);
+            completedReopens.Enqueue(id);
+            if (completedReopens.Count > 32) completedReopenIds.Remove(completedReopens.Dequeue());
+        }
+        return pending.Completion.TrySetResult(true);
+    }
+
+    private async Task ExpireReopenAsync(PendingReopen pending)
+    {
+        await Task.Delay(reopenTimeout).ConfigureAwait(false);
+        lock (gate)
+        {
+            if (!ReferenceEquals(pendingReopen, pending)) return;
+            pendingReopen = null;
+        }
+        pending.Completion.TrySetResult(false);
     }
 
     /// <summary>One event to every open page, its data written as <c>JSON.stringify</c> writes it.</summary>

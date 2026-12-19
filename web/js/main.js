@@ -41,6 +41,7 @@ import {
   saveScoreImage,
 } from './score-share.js';
 import { closeOnBackdrop, downloadBlob, hint, postJson, toast } from './ui.js';
+import { createLiveFeed } from './live-feed.js';
 import {
   DEFAULT_LOCALE,
   availableLocales,
@@ -785,20 +786,20 @@ function renderRank(data) {
     else el.style.removeProperty('--colour');
     el.textContent = shownRank ? `#${fmt(shownRank)}` : '-';
     el.title = Number.isFinite(importedGlobalRank) && importedGlobalRank > 0 && shownRank === importedGlobalRank
-      ? 'Global rank reported by osu! in the imported profile snapshot.'
+      ? t('rank.sourceOsuGlobal')
       : title;
   }
   for (const el of [$('countryRank'), $('v2CountryRank')]) {
     if (!el) continue;
     el.textContent = countryRank ? `#${fmt(countryRank)}` : '-';
-    el.title = countryRank ? 'Country rank reported by osu! in the imported profile snapshot.' : t('countryRank.title');
+    el.title = countryRank ? t('rank.sourceOsuCountry') : t('countryRank.title');
   }
   $('countryRankBox').hidden = app.config?.showCountryRank === false || !countryRank;
   // The Scores view's copy, left out when there is no rank to give.
   $('scoreListRank').hidden = !shownRank;
   $('scoreListRank').textContent = shownRank ? t('scoreList.rankGlobal', { rank: fmt(shownRank) }) : '';
   $('scoreListRank').title = Number.isFinite(importedGlobalRank) && importedGlobalRank > 0 && shownRank === importedGlobalRank
-    ? 'Global rank reported by osu! in the imported profile snapshot.'
+    ? t('rank.sourceOsuGlobal')
     : (shownRank ? title : '');
 }
 
@@ -1149,13 +1150,17 @@ async function loadProfile() {
     showMore('mostPlayed', data.mostPlayed.length, shown.mostPlayed, mostPlayedTotal, settings.showMoreAll);
 
   const recentTotal = totalFor('recent', data.recent);
+  const recentRepresented = data.recent.reduce((total, row) => {
+    if (row.kind !== 'incomplete') return total + 1;
+    return total + (row.ids?.length || row.attempts || 1);
+  }, 0);
   $('recentCount').textContent = fmt(recentTotal);
   $('recentPlays').innerHTML =
     playList(data.recent, {
       actions: true,
       ...looks,
       empty: t('empty.goSetAPlay'),
-    }) + showMore('recent', data.recent.length, shown.recent, recentTotal, settings.showMoreAll);
+    }) + showMore('recent', data.recent.length, shown.recent, recentTotal, settings.showMoreAll, recentRepresented);
 
   // Favorite Beatmaps. An empty list is just the heading and its 0, as on osu!.
   favoriteSetIds = new Set(data.favoriteIds ?? []);
@@ -3101,17 +3106,17 @@ function renderProfileSocialCounts() {
   const root = $('profileSocialCounts');
   if (!root) return;
   const user = settings.linkedProfile ?? {};
-  const counter = (enabled, value, label, icon) => {
+  const counter = (enabled, value, label, accessibleLabel, icon) => {
     const count = Number(value);
     if (!enabled || value == null || !Number.isFinite(count)) return '';
-    return `<div class="user-action-button user-action-button--profile-page profile-social-count" title="${label}" aria-label="${label}: ${fmt(count)}">
+    return `<div class="user-action-button user-action-button--profile-page profile-social-count" title="${label}" aria-label="${accessibleLabel}">
       <span class="user-action-button__icon-container">${icon}</span>
       <span class="user-action-button__counter">${fmt(count)}</span>
     </div>`;
   };
   root.innerHTML =
-    counter(settings.showFollowers === true, user.followerCount, 'Followers', '<i class="fas fa-user-plus" aria-hidden="true"></i>') +
-    counter(settings.showMappingFollowers === true, user.mappingFollowerCount, 'Mapping followers', '<i class="fas fa-bell" aria-hidden="true"></i>');
+    counter(settings.showFollowers === true, user.followerCount, t('profile.followers'), t('profile.followersAccessible', { count: fmt(user.followerCount) }), '<i class="fas fa-user-plus" aria-hidden="true"></i>') +
+    counter(settings.showMappingFollowers === true, user.mappingFollowerCount, t('profile.mappingFollowers'), t('profile.mappingFollowersAccessible', { count: fmt(user.mappingFollowerCount) }), '<i class="fas fa-bell" aria-hidden="true"></i>');
   root.hidden = root.innerHTML === '';
 }
 
@@ -3673,11 +3678,11 @@ $('importLookup').onclick = async () => {
     importUser = user;
     $('importQuery').value = user.username;
     const globalRank = Number(user.statistics?.global_rank ?? user.statistics?.rank);
-    const rankLabel = Number.isFinite(globalRank) && globalRank > 0 ? `#${fmt(globalRank)}` : 'Unranked';
+    const rankLabel = Number.isFinite(globalRank) && globalRank > 0 ? `#${fmt(globalRank)}` : t('import.unranked');
     const socialCounts = [
-      user.followerCount != null && Number.isFinite(Number(user.followerCount)) ? `${fmt(user.followerCount)} Followers` : null,
-      user.mappingFollowerCount != null && Number.isFinite(Number(user.mappingFollowerCount)) ? `${fmt(user.mappingFollowerCount)} Mapping followers` : null,
-      user.statistics?.replays_watched_by_others != null && Number.isFinite(Number(user.statistics.replays_watched_by_others)) ? `${fmt(user.statistics.replays_watched_by_others)} Replays watched` : null,
+      user.followerCount != null && Number.isFinite(Number(user.followerCount)) ? t('import.previewFollowers', { count: fmt(user.followerCount) }) : null,
+      user.mappingFollowerCount != null && Number.isFinite(Number(user.mappingFollowerCount)) ? t('import.previewMappingFollowers', { count: fmt(user.mappingFollowerCount) }) : null,
+      user.statistics?.replays_watched_by_others != null && Number.isFinite(Number(user.statistics.replays_watched_by_others)) ? t('import.previewReplaysWatched', { count: fmt(user.statistics.replays_watched_by_others) }) : null,
     ].filter(Boolean).join(' · ');
     // Shown before anything is copied: one press to look, another to import.
     $('importFound').innerHTML = `<div class="identity-candidate">
@@ -6678,47 +6683,35 @@ $('resetConfirm').onclick = async () => {
 };
 
 /* ------------------------------------------------------------------- SSE */
-
-/*
- * One EventSource per tab. Keep it open while this tab is backgrounded too: the launcher needs
- * to be able to find and reload this page when start.bat is run again. Closing it on
- * visibilitychange made the launcher think no page was open and launch a duplicate tab.
- */
 const handlers = {};
 const on = (type, fn) => {
   handlers[type] = fn;
 };
 
-let es = null;
+const liveFeed = createLiveFeed({
+  document,
+  window,
+  handlers,
+  shouldConnect: () => !quitHere,
+  onReopen: () => window.location.reload(),
+  onError: () => {
+    if (!document.hidden) showStopped(false);
+  },
+  onOpen: (_event, reconnected) => {
+    const wasStopped = !$('stoppedNotice').hidden;
+    $('stoppedNotice').hidden = true;
+    // The initial page boot already loaded both endpoints. A later successful SSE connection
+    // must catch up on events missed while this tab was hidden or disconnected.
+    if (reconnected || wasStopped) void Promise.all([loadState(), loadProfile()]);
+  },
+});
 
 function openEvents() {
-  if (es || quitHere) return;
-  es = new EventSource('/api/events');
-  for (const [type, fn] of Object.entries(handlers)) es.addEventListener(type, fn);
-  // The launcher uses the server to find this page again. Do not require focus here: running
-  // start.bat gives its console focus, but the Local Profiles tab is still the page to reload.
-  es.addEventListener('reopen', () => {
-    window.location.reload();
-  });
-  /*
-   * The stream is the first thing to notice the app going -- quit from its tray icon, or
-   * restarting for an update. EventSource retries on its own, so the notice goes as soon as a
-   * retry connects, and the page re-reads whatever changed while it was away.
-   */
-  es.addEventListener('error', () => {
-    if (!document.hidden) showStopped(false);
-  });
-  es.addEventListener('open', () => {
-    if ($('stoppedNotice').hidden) return;
-    $('stoppedNotice').hidden = true;
-    loadState();
-    loadProfile();
-  });
+  liveFeed.open();
 }
 
 function closeEvents() {
-  es?.close();
-  es = null;
+  liveFeed.close();
 }
 /**
  * A play declined for another profile ticked Track: said with that profile's name, since it was
@@ -7097,7 +7090,7 @@ if (!isStatic && settings.trackingFilter?.enabled && settings.trackingFilter?.fr
 
 openEvents();
 
-/* A hidden tab keeps its stream so a second launcher invocation can still find it. */
+/* A hidden tab closes its stream and receives launcher reopen requests from the visible tab. */
 window.addEventListener('pagehide', closeEvents);
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) {

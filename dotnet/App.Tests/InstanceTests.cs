@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -84,10 +85,17 @@ public class InstanceTests
             using var reader = new StreamReader(stream);
             Assert.Equal("retry: 2000", await reader.ReadLineAsync());
             Assert.Equal("", await reader.ReadLineAsync());
-            Assert.True(await reopen.WaitAsync(TimeSpan.FromSeconds(3)));
             Assert.Equal("event: reopen", await reader.ReadLineAsync());
-            Assert.Equal("data: {}", await reader.ReadLineAsync());
-            Assert.Equal("", await reader.ReadLineAsync());
+            var data = await reader.ReadLineAsync();
+            var id = JsonDocument.Parse(data!["data: ".Length..]).RootElement.GetProperty("id").GetString();
+            using var ackRequest = new HttpRequestMessage(HttpMethod.Post, $"http://127.0.0.1:{port}/api/browser/reopen/ack")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new { id }), Encoding.UTF8, "application/json"),
+            };
+            ackRequest.Headers.Add("Origin", $"http://127.0.0.1:{port}");
+            using var ack = await client.SendAsync(ackRequest);
+            Assert.Equal(HttpStatusCode.OK, ack.StatusCode);
+            Assert.True(await reopen.WaitAsync(TimeSpan.FromSeconds(3)));
         });
     }
 

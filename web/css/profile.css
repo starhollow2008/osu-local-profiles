@@ -3251,6 +3251,8 @@ html.sticky-section-tabs {
 .player-top-panel {
   /* The account control's right edge must stay inside the slant at its lower edge. */
   --player-panel-control-inset: calc(5.9% + 14px);
+  /* The flat lower edge is inset equally on both sides: 83.333334% of the 120% panel. */
+  --player-panel-bottom-inset: 8.333333%;
   /* Pinned, as the page scrolls: the polygon's top edge is 8px down, so it sits 8px up. */
   position: sticky;
   top: calc(var(--player-panel-pinned) - var(--player-panel-height));
@@ -3281,8 +3283,12 @@ html.sticky-section-tabs {
     34px 8px, calc(100% - 34px) 8px,
     calc(100% - 30px) 8.7px, calc(100% - 24.7px) 14.1px,
     calc(100% - 24.7px) 21.7px, calc(100% - 26.8px) 25px,
-    91.666667% 97px, 91.666667% 97px, 91.666667% 97px,
-    8.333333% 97px, 8.333333% 97px, 8.333333% 97px,
+    calc(100% - var(--player-panel-bottom-inset)) 97px,
+    calc(100% - var(--player-panel-bottom-inset)) 97px,
+    calc(100% - var(--player-panel-bottom-inset)) 97px,
+    var(--player-panel-bottom-inset) 97px,
+    var(--player-panel-bottom-inset) 97px,
+    var(--player-panel-bottom-inset) 97px,
     26.8px 25px, 24.7px 21.7px, 24.7px 14.1px, 30px 8.7px
   );
 }
@@ -3294,8 +3300,12 @@ html.sticky-section-tabs {
     34px 10px, calc(100% - 34px) 10px,
     calc(100% - 30.8px) 10.5px, calc(100% - 26.5px) 14.8px,
     calc(100% - 26.5px) 21px, calc(100% - 28.2px) 23.6px,
-    calc(91.666667% - 2.5px) 97px, calc(91.666667% - 2.5px) 97px, calc(91.666667% - 2.5px) 97px,
-    calc(8.333333% + 2.5px) 97px, calc(8.333333% + 2.5px) 97px, calc(8.333333% + 2.5px) 97px,
+    calc(100% - var(--player-panel-bottom-inset) - 2.5px) 97px,
+    calc(100% - var(--player-panel-bottom-inset) - 2.5px) 97px,
+    calc(100% - var(--player-panel-bottom-inset) - 2.5px) 97px,
+    calc(var(--player-panel-bottom-inset) + 2.5px) 97px,
+    calc(var(--player-panel-bottom-inset) + 2.5px) 97px,
+    calc(var(--player-panel-bottom-inset) + 2.5px) 97px,
     28.2px 23.6px, 26.5px 21px, 26.5px 14.8px, 30.8px 10.5px
   );
 }

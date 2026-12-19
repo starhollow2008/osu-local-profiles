@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -295,7 +296,24 @@ internal static partial class Server
                 await Json(context, new { error = "only the launcher or this app's own page can reopen it" }, 403);
                 return;
             }
-            await Json(context, new { notified = opts.Events.RequestReopen() });
+            await Json(context, new { notified = await opts.Events.RequestReopenAsync() });
+            return;
+        }
+
+        // The visible page acknowledges only after it has relayed the request to its other tabs.
+        if (pathname == "/api/browser/reopen/ack" && method == "POST")
+        {
+            var origin = request.Headers.Origin is { Count: > 0 } o ? o.ToString() : null;
+            if (string.IsNullOrWhiteSpace(origin) || !IsOwnPage(origin, context.Connection.LocalPort))
+            {
+                await Json(context, new { error = "only this app's own page can acknowledge a reload" }, 403);
+                return;
+            }
+            using var body = await JsonDocument.ParseAsync(request.Body);
+            var id = body.RootElement.ValueKind == JsonValueKind.Object
+                && body.RootElement.TryGetProperty("id", out var value)
+                && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+            await Json(context, new { acknowledged = opts.Events.AcknowledgeReopen(id) });
             return;
         }
 

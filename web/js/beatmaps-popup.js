@@ -2,6 +2,7 @@
  * The difficulty popup under a Favorite Beatmaps card.
  */
 import { beatmapsPopupContent } from './beatmapsets.js';
+import { t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,7 +20,7 @@ export function setPopupCards(list) {
   cards = new Map(list.map((c) => [c.id, c]));
   expandedPanel?.classList.remove('beatmapset-panel--mobile-expanded');
   expandedPanel?.querySelector('[data-mobile-expand]')?.setAttribute('aria-expanded', 'false');
-  expandedPanel?.querySelector('[data-mobile-expand]')?.setAttribute('aria-label', 'Expand beatmapset details');
+  expandedPanel?.querySelector('[data-mobile-expand]')?.setAttribute('aria-label', t('beatmapset.expandDetails'));
   expandedPanel = null;
   hideBeatmapsPopup();
 }
@@ -110,18 +111,18 @@ document.addEventListener('click', (e) => {
     if (expandedPanel && expandedPanel !== panel) {
       expandedPanel.classList.remove('beatmapset-panel--mobile-expanded');
       expandedPanel.querySelector('[data-mobile-expand]')?.setAttribute('aria-expanded', 'false');
-      expandedPanel.querySelector('[data-mobile-expand]')?.setAttribute('aria-label', 'Expand beatmapset details');
+      expandedPanel.querySelector('[data-mobile-expand]')?.setAttribute('aria-label', t('beatmapset.expandDetails'));
     }
     panel.classList.toggle('beatmapset-panel--mobile-expanded', expand);
     toggle.setAttribute('aria-expanded', String(expand));
-    toggle.setAttribute('aria-label', expand ? 'Collapse beatmapset details' : 'Expand beatmapset details');
+    toggle.setAttribute('aria-label', expand ? t('beatmapset.collapseDetails') : t('beatmapset.expandDetails'));
     expandedPanel = expand ? panel : null;
     return;
   }
   if (expandedPanel && !expandedPanel.contains(e.target)) {
     expandedPanel.classList.remove('beatmapset-panel--mobile-expanded');
     expandedPanel.querySelector('[data-mobile-expand]')?.setAttribute('aria-expanded', 'false');
-    expandedPanel.querySelector('[data-mobile-expand]')?.setAttribute('aria-label', 'Expand beatmapset details');
+    expandedPanel.querySelector('[data-mobile-expand]')?.setAttribute('aria-label', t('beatmapset.expandDetails'));
     expandedPanel = null;
   }
 });

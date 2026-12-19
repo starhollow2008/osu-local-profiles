@@ -200,11 +200,11 @@ export function beatmapsetCard(card) {
 
   const stats = [
     card.playCount != null
-      ? `<div class="beatmapset-panel__stats-item beatmapset-panel__stats-item--play-count" title="Playcount: ${fmt(card.playCount)}">
+      ? `<div class="beatmapset-panel__stats-item beatmapset-panel__stats-item--play-count" title="${escapeHtml(t('beatmapset.playcountTitle', { count: fmt(card.playCount) }))}">
           <span class="beatmapset-panel__stats-item-icon">${ICON.play}</span><span>${suffixed(card.playCount)}</span></div>`
       : '',
     card.favouriteCount != null
-      ? `<div class="beatmapset-panel__stats-item beatmapset-panel__stats-item--favourite-count" title="Favourites: ${fmt(card.favouriteCount)}">
+      ? `<div class="beatmapset-panel__stats-item beatmapset-panel__stats-item--favourite-count" title="${escapeHtml(t('beatmapset.favouritesTitle', { count: fmt(card.favouriteCount) }))}">
           <span class="beatmapset-panel__stats-item-icon">${ICON.heart}</span><span>${suffixed(card.favouriteCount)}</span></div>`
       : '',
     card.date
@@ -267,7 +267,7 @@ export function beatmapsetCard(card) {
       </div>
     </div>
   </div>
-  <button type="button" class="beatmapset-panel__mobile-expand" data-mobile-expand aria-expanded="false" aria-label="Expand beatmapset details">
+  <button type="button" class="beatmapset-panel__mobile-expand" data-mobile-expand aria-expanded="false" aria-label="${escapeHtml(t('beatmapset.expandDetails'))}">
     <span class="beatmapset-panel__mobile-expand-icon beatmapset-panel__mobile-expand-icon--down">${ICON.chevronDown}</span>
     <span class="beatmapset-panel__mobile-expand-icon beatmapset-panel__mobile-expand-icon--up">${ICON.chevronUp}</span>
   </button>
