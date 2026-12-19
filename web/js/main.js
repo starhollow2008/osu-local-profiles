@@ -1519,6 +1519,19 @@ function applyStickySectionTabs(config) {
   document.documentElement.classList.toggle('sticky-section-tabs', config?.stickySectionTabs === true);
 }
 
+// The top panel is compact once the page has scrolled, and back to full at the top. The two
+// thresholds differ so it never flickers on the edge.
+const playerTopPanel = document.querySelector('.player-top-panel');
+if (playerTopPanel) {
+  const syncPlayerTopPanel = () => {
+    const compact = playerTopPanel.classList.contains('is-compact');
+    if (!compact && window.scrollY > 24) playerTopPanel.classList.add('is-compact');
+    else if (compact && window.scrollY < 8) playerTopPanel.classList.remove('is-compact');
+  };
+  window.addEventListener('scroll', syncPlayerTopPanel, { passive: true });
+  syncPlayerTopPanel();
+}
+
 // Their height, so that while they are kept at the top a jump to a section lands below them.
 // Hidden, on the Scores page, is 0.
 const sectionTabs = document.querySelector('.page-mode');

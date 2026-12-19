@@ -2081,12 +2081,12 @@
  * (50). Their height is measured by web/js/main.js, so a jump to a section lands below them.
  */
 html.sticky-section-tabs {
-  scroll-padding-top: calc(var(--section-tabs-height, 0px) + 10px);
+  scroll-padding-top: calc(var(--player-panel-compact) + var(--section-tabs-height, 0px) + 10px);
 }
 
 .sticky-section-tabs .page-mode {
   position: sticky;
-  top: 0;
+  top: var(--player-panel-compact);
   z-index: 41;
 }
 
@@ -3233,42 +3233,109 @@ html.sticky-section-tabs {
   background-color: hsla(var(--hsl-b5), 0.9);
 }
 
-/* A distinct topmost player panel, tinted by the same live hue as the profile hue selector. */
-.player-top-panel {
-  /* The lower edge aligns with the band below; the upper strip is 120% of that band. */
-  --player-panel-bottom-inset: 8.333333%;
-  /* Keep the account control inside the taper even at its lower edge. */
-  --player-panel-control-inset: 8.5%;
-  /* The polygon's flat edge is at y=97px; end the row there so it meets the nav band. */
+/*
+ * A distinct topmost player panel, tinted by the same live hue as the profile hue selector.
+ * Symmetric: both ends slant in and are rounded the same at the top. It is 120% of the nav band
+ * below it, centred on it, and the slants end in sharp corners exactly on the band's own top
+ * corners (8.333333% of the panel is 10% of the band), so the two read as one shape. The border
+ * is the outer polygon (::before), the body the inner one (::after), inset 2px at the sides
+ * and top and none at the bottom, where it meets the band. It stays pinned at the top as the page scrolls.
+ */
+/* The polygon's flat edge is at y=97px; the row ends there so it meets the nav band. */
+:root {
   --player-panel-height: 97px;
-  position: relative;
+  --player-panel-pinned: 89px;
+  --player-panel-compact: 62px;
+}
+
+.player-top-panel {
+  /* The account control's right edge must stay inside the slant at its lower edge. */
+  --player-panel-control-inset: calc(5.9% + 14px);
+  /* Pinned, as the page scrolls: the polygon's top edge is 8px down, so it sits 8px up. */
+  position: sticky;
+  top: calc(var(--player-panel-pinned) - var(--player-panel-height));
   z-index: 50;
   width: min(120%, calc(var(--container) * 1.2));
   height: var(--player-panel-height);
-  margin: 0 auto;
+  /* Centred over the band even where the panel is wider than the page. */
+  margin: 0 0 0 calc(50% - min(60%, calc(var(--container) * 0.6)));
   background: transparent;
+  /* Compact, the shape is shorter than the row: the strip below it must not block the page. */
+  pointer-events: none;
 }
 
-.player-top-panel::before {
+.player-top-panel::before,
+.player-top-panel::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 0;
-  border: 0;
   pointer-events: none;
-  /* Match the hue selector handle exactly: one flat colour, live-linked to --base-hue. */
-  background: hsl(var(--base-hue), 80%, 60%);
+  transition: clip-path 0.28s ease;
+}
+
+.player-top-panel::before {
+  /* The border: the theme's light accent. */
+  background: hsla(var(--hsl-h1), 0.85);
   clip-path: polygon(
-    40px 8px, calc(100% - 40px) 8px,
-    calc(100% - 28px) 9.1px, calc(100% - 22px) 12.5px,
-    calc(100% - 22px) 18.1px, calc(100% - 28px) 26px,
-    calc(100% - 53px) 76px,
-    calc(100% - 63.8px) 85.2px, calc(100% - 75.25px) 91.75px,
-    calc(100% - 87.3px) 95.8px, calc(100% - 100px) 97px,
-    100px 97px, 87.3px 95.8px, 75.25px 91.75px, 63.8px 85.2px,
-    53px 76px, 28px 26px,
-    22px 18.1px, 22px 12.5px, 28px 9.1px
+    34px 8px, calc(100% - 34px) 8px,
+    calc(100% - 30px) 8.7px, calc(100% - 24.7px) 14.1px,
+    calc(100% - 24.7px) 21.7px, calc(100% - 26.8px) 25px,
+    91.666667% 97px, 91.666667% 97px, 91.666667% 97px,
+    8.333333% 97px, 8.333333% 97px, 8.333333% 97px,
+    26.8px 25px, 24.7px 21.7px, 24.7px 14.1px, 30px 8.7px
   );
+}
+
+.player-top-panel::after {
+  /* Starts at the hue selector handle's colour, live-linked to --base-hue. */
+  background: linear-gradient(180deg, hsl(var(--base-hue), 80%, 60%) 0%, hsl(var(--hsl-h2)) 62%, hsl(var(--hsl-d4)) 100%);
+  clip-path: polygon(
+    34px 10px, calc(100% - 34px) 10px,
+    calc(100% - 30.8px) 10.5px, calc(100% - 26.5px) 14.8px,
+    calc(100% - 26.5px) 21px, calc(100% - 28.2px) 23.6px,
+    calc(91.666667% - 2.5px) 97px, calc(91.666667% - 2.5px) 97px, calc(91.666667% - 2.5px) 97px,
+    calc(8.333333% + 2.5px) 97px, calc(8.333333% + 2.5px) 97px, calc(8.333333% + 2.5px) 97px,
+    28.2px 23.6px, 26.5px 21px, 26.5px 14.8px, 30.8px 10.5px
+  );
+}
+
+/* Compact: set by web/js/main.js once the page has scrolled. 62px tall, from the window's top. */
+.player-top-panel.is-compact::before {
+  clip-path: polygon(
+    34px 8px, calc(100% - 34px) 8px,
+    calc(100% - 28.7px) 9.6px, calc(100% - 25px) 13.9px,
+    calc(100% - 24.2px) 19.4px, calc(100% - 26.6px) 24.6px,
+    calc(94.75% + 8px) 63px, 94.75% 68.25px, calc(94.75% - 8px) 70px,
+    calc(5.25% + 8px) 70px, 5.25% 68.25px, calc(5.25% - 8px) 63px,
+    26.6px 24.6px, 24.2px 19.4px, 25px 13.9px, 28.7px 9.6px
+  );
+}
+
+.player-top-panel.is-compact::after {
+  clip-path: polygon(
+    34px 10px, calc(100% - 34px) 10px,
+    calc(100% - 29.8px) 11.3px, calc(100% - 26.8px) 14.7px,
+    calc(100% - 26.2px) 19.2px, calc(100% - 28.1px) 23.3px,
+    calc(94.75% + 5.5px) 61px, calc(94.75% - 2.5px) 66.5px, calc(94.75% - 8px) 68px,
+    calc(5.25% + 8px) 68px, calc(5.25% + 2.5px) 66.5px, calc(5.25% - 5.5px) 61px,
+    28.1px 23.3px, 26.2px 19.2px, 26.8px 14.7px, 29.8px 11.3px
+  );
+}
+
+.player-top-panel__inner {
+  transition: transform 0.28s ease;
+}
+
+.player-top-panel.is-compact .player-top-panel__inner {
+  /* Centred in the 62px shape, which starts 8px into the 97px row. */
+  transform: translateY(-9.5px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-top-panel::before,
+  .player-top-panel::after,
+  .player-top-panel__inner { transition: none; }
 }
 
 .player-top-panel__inner {
@@ -3288,6 +3355,7 @@ html.sticky-section-tabs {
 
 /* The account control is right aligned and never wider than the space available in the strip. */
 .menu-wrap--player {
+  pointer-events: auto;
   width: fit-content;
   max-width: 100%;
   min-width: 0;
