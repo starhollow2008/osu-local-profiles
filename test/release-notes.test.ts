@@ -161,6 +161,11 @@ test('a contribution ends its line by @name in #n, as GitHub writes one', () => 
     'Your other names (#4) by @someone in #6',
   );
   assert.match(headline(`**${'a '.repeat(100)}** By @someone in ${pull(7)}.`), /\.\.\. by @someone in #7$/);
+  // One that came in no pull request names only its author.
+  assert.equal(
+    headline('**Record plays to several profiles.** Tick Track. By [@b-c](https://github.com/b-c).'),
+    'Record plays to several profiles by @b-c',
+  );
   // A "by" that names nobody is part of the change.
   assert.equal(headline('**Sorted by date in the list.** Newest first.'), 'Sorted by date in the list.');
 });

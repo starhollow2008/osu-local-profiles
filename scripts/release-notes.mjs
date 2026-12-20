@@ -160,11 +160,11 @@ const CHANGE = String.raw`\[#\d+\]\(https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/(?:
 
 /**
  * A contribution closing an entry: `By [@name](https://github.com/name) in [#17](<pull link>).`,
- * people and pull requests each joined with commas and "and". The release page ends the line
- * with it as `by @name in #17`.
+ * people and pull requests each joined with commas and "and", or `By [@name](...).` for one that
+ * came in no pull request. The release page ends the line with it as `by @name in #17`.
  */
 const BY = new RegExp(
-  String.raw`\s*[Bb]y (${MENTION}(?:(?:, and |, | and )${MENTION})*) in (${CHANGE}(?:(?:, and |, | and )${CHANGE})*)\.?$`,
+  String.raw`\s*[Bb]y (${MENTION}(?:(?:, and |, | and )${MENTION})*)(?: in (${CHANGE}(?:(?:, and |, | and )${CHANGE})*))?\.?$`,
 );
 
 /** Names or numbers as a sentence lists them: `a`, `a and b`, `a, b and c`. */
@@ -191,7 +191,8 @@ export function headline(entry) {
   const by = BY.exec(whole);
   if (by) {
     const line = headline(whole.slice(0, by.index)).replace(/(?<!\.)\.$/, '');
-    return `${line} by ${listed(by[1].match(/@[\w-]+/g))} in ${listed(by[2].match(/#\d+/g))}`;
+    const pulls = by[2] ? ` in ${listed(by[2].match(/#\d+/g))}` : '';
+    return `${line} by ${listed(by[1].match(/@[\w-]+/g))}${pulls}`;
   }
   const credit = CREDIT.exec(whole);
   let text = credit ? whole.slice(0, credit.index) : whole;

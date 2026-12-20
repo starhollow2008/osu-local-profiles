@@ -44,7 +44,8 @@ lead (at most eight), a link to the full entry, and which download is which. The
 lines as its patch notes. So write each bold lead to say what changed on its own. Put
 `<!-- important -->` on its own line in a version's section to mark a release everyone should have.
 Credit a contribution by ending its entry `By [@name](https://github.com/name) in [#17](<pull link>).`:
-its line ends `by @name in #17`, as GitHub's own release notes do. An entry that ends
+its line ends `by @name in #17`, as GitHub's own release notes do. One that came in no pull request
+ends `By [@name](https://github.com/name).` and its line `by @name`. An entry that ends
 `Reported in [#4](<issue link>).` keeps `(#4)` on its line. The release page links both, and the app
 links the numbers. Older entries end `Thanks to [@name](https://github.com/name).` and still read.
 
