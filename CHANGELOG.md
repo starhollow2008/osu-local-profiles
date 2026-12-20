@@ -2,21 +2,22 @@
 
 ## 1.39.0
 
-- **Import more of your osu! profile.** Import from osu! can bring in your public statistics,
-  followers, mapping followers and replays watched, alongside mapped beatmaps. Choose which
-  statistics to show, and whether to refresh them automatically.
+- **A linked profile shows its osu! followers and replays watched.** Followers and mapper's
+  followers sit in the level bar, as on osu!, and Replays Watched by Others fills its row in the
+  stats. They come with the linked account's details, and each can be hidden in **Settings →
+  Profile**. Play counts, pp and ranks stay this profile's own.
+  By [@starhollow2008](https://github.com/starhollow2008) in [#71](https://github.com/jonathant09/osu-local-profiles/pull/71).
 
-- **Your rank history starts at your profile's join date.** The chart fills the time before its
-  first recorded rank with that earliest rank, so the line covers the account's lifetime.
+- **Beatmapset cards show where a set is from, and open up on a phone.** A card shows the set's
+  source, and on a narrow window it expands to show its plays, favourites, date and buttons.
+  By [@starhollow2008](https://github.com/starhollow2008) in [#71](https://github.com/jonathant09/osu-local-profiles/pull/71).
 
-- **Starting the app finds its open page.** It can find an existing instance on another port and
-  ask its open pages, including background tabs, to reload.
+- **The mod filter offers Classic** when your scores include osu!stable or McOsu plays, which are
+  shown with it.
+  By [@starhollow2008](https://github.com/starhollow2008) in [#71](https://github.com/jonathant09/osu-local-profiles/pull/71).
 
-- **The player menu stays at the top as you scroll.** Its dedicated bar compacts as you move down
-  the profile.
-
-- **Beatmapsets are easier to browse.** Cards show where each beatmapset came from and can expand
-  on mobile, alongside refinements to profile, beatmapset and rank-chart layouts.
+- **Show more in Recent Plays no longer stops early** when retries are collapsed into one row.
+  By [@starhollow2008](https://github.com/starhollow2008) in [#71](https://github.com/jonathant09/osu-local-profiles/pull/71).
 
 ## 1.38.1
 

@@ -248,10 +248,25 @@
   margin-bottom: 10px;
 }
 
+/*
+ * An icon font's glyphs are 1em. An inline svg has to be told, or it takes the default size.
+ * Every `btn-circle--page-toggle` (the banner and me! pencils, the cover's chevron) is one size.
+ */
+.btn-circle--page-toggle svg {
+  width: 1em;
+  height: 1em;
+}
+
 /* osu-web's cover toggle uses Font Awesome 5's 10.5x12 chevron-up glyph. */
 #coverToggle svg {
   width: 10.5px;
   height: 12px;
+}
+
+/* Font Awesome 5's `users` glyph is 1.25em wide, unlike the square pencil icons. */
+#detailToggle svg {
+  width: 1.25em;
+  height: 1em;
 }
 
 .profile-info__details {
@@ -697,7 +712,7 @@
   grid-column: 2;
 }
 
-/* The app's remaining navigation-bar buttons: language and Quit. The player menu is above it. */
+/* The app's own buttons: language, Settings and Quit. Ours, not osu-web's. */
 .header-v4__actions {
   grid-column: 3;
   display: flex;
@@ -1963,8 +1978,6 @@
   gap: 10px;
 }
 
-.profile-social-counts[hidden] { display: none; }
-
 .profile-social-count {
   min-width: 80px;
   width: auto;
@@ -1982,10 +1995,11 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-.profile-social-count .fas {
-  width: 16px;
+/* Font Awesome's user-plus is 1.25em wide; the narrower bell is centred in the same box. */
+.profile-social-count svg {
+  width: 1.25em;
+  height: 1em;
   flex: none;
-  text-align: center;
 }
 
 .profile-social-count .user-action-button__counter { padding-right: 0; }
@@ -2081,12 +2095,12 @@
  * (50). Their height is measured by web/js/main.js, so a jump to a section lands below them.
  */
 html.sticky-section-tabs {
-  scroll-padding-top: calc(var(--player-panel-compact) + var(--section-tabs-height, 0px) + 10px);
+  scroll-padding-top: calc(var(--section-tabs-height, 0px) + 10px);
 }
 
 .sticky-section-tabs .page-mode {
   position: sticky;
-  top: var(--player-panel-compact);
+  top: 0;
   z-index: 41;
 }
 
@@ -3233,241 +3247,6 @@ html.sticky-section-tabs {
   background-color: hsla(var(--hsl-b5), 0.9);
 }
 
-/*
- * A distinct topmost player panel, tinted by the same live hue as the profile hue selector.
- * Symmetric: both ends slant in and are rounded the same at the top. It is 120% of the nav band
- * below it, centred on it, and the slants end in sharp corners exactly on the band's own top
- * corners (8.333333% of the panel is 10% of the band), so the two read as one shape. The border
- * is the outer polygon (::before), the body the inner one (::after), inset 2px at the sides
- * and top and none at the bottom, where it meets the band. It stays pinned at the top as the page scrolls.
- */
-/* The polygon's flat edge is at y=97px; the row ends there so it meets the nav band. */
-:root {
-  --player-panel-height: 97px;
-  --player-panel-pinned: 89px;
-  --player-panel-compact: 62px;
-}
-
-.player-top-panel {
-  /* The flat lower edge is inset equally on both sides: 83.333334% of the 120% panel. */
-  --player-panel-bottom-inset: 8.333333%;
-  /* Align the account control's right edge with the lower band edge. */
-  --player-panel-control-inset: var(--player-panel-bottom-inset);
-  /* Pinned, as the page scrolls: the polygon's top edge is 8px down, so it sits 8px up. */
-  position: sticky;
-  top: calc(var(--player-panel-pinned) - var(--player-panel-height));
-  z-index: 50;
-  width: min(120%, calc(var(--container) * 1.2));
-  height: var(--player-panel-height);
-  /* Centred over the band even where the panel is wider than the page. */
-  margin: 0 0 0 calc(50% - min(60%, calc(var(--container) * 0.6)));
-  background: transparent;
-  /* Compact, the shape is shorter than the row: the strip below it must not block the page. */
-  pointer-events: none;
-}
-
-.player-top-panel::before,
-.player-top-panel::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  /* Keep the silhouette static and animate its vertical scale instead of
-     interpolating a long polygon path on every scroll-state change. */
-  transition: transform 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.player-top-panel::before {
-  /* The border: the theme's light accent. */
-  background: hsla(var(--hsl-h1), 0.85);
-  clip-path: polygon(
-    34px 8px, calc(100% - 34px) 8px,
-    calc(100% - 30px) 8.7px, calc(100% - 24.7px) 14.1px,
-    calc(100% - 24.7px) 21.7px, calc(100% - 26.8px) 25px,
-    calc(100% - var(--player-panel-bottom-inset)) 97px,
-    calc(100% - var(--player-panel-bottom-inset)) 97px,
-    calc(100% - var(--player-panel-bottom-inset)) 97px,
-    var(--player-panel-bottom-inset) 97px,
-    var(--player-panel-bottom-inset) 97px,
-    var(--player-panel-bottom-inset) 97px,
-    26.8px 25px, 24.7px 21.7px, 24.7px 14.1px, 30px 8.7px
-  );
-}
-
-.player-top-panel::after {
-  /* Starts at the hue selector handle's colour, live-linked to --base-hue. */
-  background: linear-gradient(180deg, hsl(var(--base-hue), 80%, 60%) 0%, hsl(var(--hsl-h2)) 62%, hsl(var(--hsl-d4)) 100%);
-  clip-path: polygon(
-    34px 10px, calc(100% - 34px) 10px,
-    calc(100% - 30.8px) 10.5px, calc(100% - 26.5px) 14.8px,
-    calc(100% - 26.5px) 21px, calc(100% - 28.2px) 23.6px,
-    calc(100% - var(--player-panel-bottom-inset) - 2.5px) 97px,
-    calc(100% - var(--player-panel-bottom-inset) - 2.5px) 97px,
-    calc(100% - var(--player-panel-bottom-inset) - 2.5px) 97px,
-    calc(var(--player-panel-bottom-inset) + 2.5px) 97px,
-    calc(var(--player-panel-bottom-inset) + 2.5px) 97px,
-    calc(var(--player-panel-bottom-inset) + 2.5px) 97px,
-    28.2px 23.6px, 26.5px 21px, 26.5px 14.8px, 30.8px 10.5px
-  );
-}
-
-/* Compact: scale around each layer's top edge, keeping it anchored while
-   shrinking the 97px silhouette to the compact 62px footprint. */
-.player-top-panel::before { transform-origin: 50% 8px; }
-.player-top-panel::after { transform-origin: 50% 10px; }
-.player-top-panel.is-compact::before { transform: scaleY(0.6966); }
-.player-top-panel.is-compact::after { transform: scaleY(0.6667); }
-
-.player-top-panel__inner {
-  transition: transform 0.28s ease;
-}
-
-.player-top-panel.is-compact .player-top-panel__inner {
-  /* Centred in the 62px shape, which starts 8px into the 97px row. */
-  transform: translateY(-9.5px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .player-top-panel::before,
-  .player-top-panel::after,
-  .player-top-panel__inner { transition: none; }
-}
-
-.player-top-panel__inner {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  width: fit-content;
-  max-width: 100%;
-  height: 100%;
-  margin-left: auto;
-  margin-right: var(--player-panel-control-inset);
-  z-index: 1;
-  min-width: 0;
-  padding: 0;
-}
-
-/* The account control is right aligned and never wider than the space available in the strip. */
-.menu-wrap--player {
-  pointer-events: auto;
-  width: fit-content;
-  max-width: 100%;
-  min-width: 0;
-  height: min(52px, calc(var(--player-panel-height) - 8px));
-}
-
-.menu-wrap--player > .player-menu__trigger {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  width: fit-content;
-  max-width: min(230px, calc(100vw - 24px));
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-  padding: 2px 7px;
-  color: hsl(var(--hsl-c1));
-  background: hsla(var(--hsl-b6), 0.22);
-  border: 1px solid hsla(var(--hsl-c1), 0.72);
-  border-radius: 14px;
-  font-size: clamp(8px, 1.1vw, var(--fs-title-small));
-  line-height: 1.2;
-  text-shadow: 0 1px 3px hsla(var(--base-hue), 75%, 12%, 0.45);
-  box-shadow: inset 0 1px 2px hsla(var(--hsl-c1), 0.18), 0 1px 5px hsla(var(--base-hue), 70%, 12%, 0.22);
-}
-
-.menu-wrap--player > .player-menu__trigger:hover,
-.menu-wrap--player > .player-menu__trigger[aria-expanded="true"] {
-  background: hsla(var(--hsl-c1), 0.2);
-}
-
-.player-menu__trigger-name {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: min(144px, calc(100vw - 84px));
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.player-menu__trigger-avatar,
-.player-menu__avatar {
-  display: block;
-  flex: none;
-  overflow: hidden;
-  border-radius: 50%;
-  background-color: hsl(var(--hsl-b6));
-}
-
-.player-menu__trigger-avatar {
-  width: min(36px, calc(var(--player-panel-height) * 0.62));
-  height: min(36px, calc(var(--player-panel-height) * 0.62));
-  border: 2px solid hsla(var(--hsl-c1), 0.82);
-  box-shadow: 0 1px 6px hsla(var(--base-hue), 75%, 10%, 0.38);
-}
-
-.player-menu__avatar {
-  width: 38px;
-  height: 38px;
-}
-
-.player-menu__trigger-avatar > img,
-.player-menu__trigger-avatar > .avatar-guest,
-.player-menu__avatar > img,
-.player-menu__avatar > .avatar-guest {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.menu.player-menu {
-  top: calc(100% + 15px);
-  min-width: 254px;
-  padding: 9px;
-  color: hsl(var(--hsl-c1));
-  border: 1px solid hsla(var(--hsl-c1), 0.16);
-  border-radius: 27px;
-  background: linear-gradient(155deg, hsl(var(--hsl-b4)), hsl(var(--hsl-b6)));
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), inset 0 1px 2px hsla(var(--hsl-c1), 0.12);
-  backdrop-filter: blur(18px);
-}
-
-.menu.player-menu button { color: hsl(var(--hsl-c1)); }
-.menu.player-menu button:hover { background: hsl(var(--hsl-b3)); }
-.menu.player-menu .sep { background: hsla(var(--hsl-c1), 0.13); }
-.menu.player-menu .menu__heading { color: hsl(var(--hsl-c2)); }
-
-.player-menu__identity {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-height: 52px;
-  padding: 5px 8px;
-}
-
-.player-menu__name {
-  min-width: 0;
-  overflow: hidden;
-  color: hsl(var(--hsl-c1));
-  font-size: var(--fs-title-small);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (max-width: 600px) {
-  .player-top-panel__inner { margin-right: var(--player-panel-control-inset); padding: 0; }
-  .menu-wrap--player { width: fit-content; }
-  .menu-wrap--player > .player-menu__trigger { max-width: min(210px, calc(100vw - 16px)); }
-  .player-menu__trigger-name { max-width: min(140px, calc(100vw - 84px)); }
-  .menu.player-menu { min-width: min(254px, calc(100vw - 28px)); }
-}
-
 .menu {
   position: absolute;
   right: 0;
@@ -4132,8 +3911,6 @@ html.sticky-section-tabs {
   display: flex;
   align-items: center;
   justify-content: center;
-  position: relative;
-  flex: none;
   width: 30px;
   height: 30px;
   padding: 0;
@@ -4141,22 +3918,8 @@ html.sticky-section-tabs {
   background: hsl(var(--hsl-b2));
   color: hsl(var(--hsl-c1));
   font-size: 12px;
-  line-height: 1;
   box-shadow: none;
   transition: background-color 120ms;
-}
-
-/* The cover editor's inline pencil uses the same 1em glyph size as osu-web's icon controls. */
-#coverEdit svg {
-  display: block;
-  width: 1em;
-  height: 1em;
-}
-
-#aboutEditBtn svg {
-  display: block;
-  width: 1em;
-  height: 1em;
 }
 
 .btn-circle--page-toggle:hover {

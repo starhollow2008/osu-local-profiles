@@ -30,17 +30,6 @@ let popupTimer = null;
 /** What the pending timer will do, so a countdown to close is not restarted by every move. */
 let popupPending = null;
 
-// Keep every Favorite Beatmaps destination in one reusable tab. Clear its opener
-// immediately after opening so the external page cannot navigate this app.
-document.addEventListener('click', (e) => {
-  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  const link = e.target.closest?.('a[data-tracker-link]');
-  if (!link) return;
-  e.preventDefault();
-  const tab = window.open(link.href, 'LocalProfiles');
-  if (tab) tab.opener = null;
-});
-
 function hideBeatmapsPopup() {
   clearTimeout(popupTimer);
   popupTimer = null;

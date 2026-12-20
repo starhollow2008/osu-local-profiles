@@ -65,11 +65,16 @@ public class SettingsTests
             lastVisit = "",
             posts = "12",
             comments = "",
+            followers = "",
+            mappingFollowers = "999",
+            replaysWatched = "",
         })));
         // A field left out follows the linked account, so it is not stored at all.
-        Assert.Equal(["comments", "lastVisit", "location"], saved.ProfileLinks.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["comments", "followers", "lastVisit", "location", "replaysWatched"], saved.ProfileLinks.Keys.Order(StringComparer.Ordinal));
         Assert.Equal("", saved.ProfileLinks["lastVisit"]);
         Assert.Equal("", saved.ProfileLinks["comments"]);
+        Assert.Equal("", saved.ProfileLinks["followers"]);
+        Assert.Equal("", saved.ProfileLinks["replaysWatched"]);
     }
 
     [Fact]

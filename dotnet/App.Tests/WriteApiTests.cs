@@ -42,7 +42,7 @@ public sealed class WriteApiTests : IAsyncLifetime
         (opts, client) = await Start(data.Db);
     }
 
-    private async Task<(ServerOptions, HttpClient)> Start(Database db, TimeSpan? reopenTimeout = null)
+    private async Task<(ServerOptions, HttpClient)> Start(Database db)
     {
         var paths = new AppPaths(install);
         var config = AppConfig.Load(paths.DataDir);
@@ -54,7 +54,6 @@ public sealed class WriteApiTests : IAsyncLifetime
             Config = config,
             Port = 0,
             Tracker = tracker,
-            Events = new LiveFeed(reopenTimeout),
             Osu = (osu ??= new FakeOsu(url => osuAnswers(url))).Client(),
             Folders = new OsuFolders(config, OsuFolders.SaveInto(paths.DataDir), [], new DiscoveryResult([], [], false), Path.Combine(paths.DataDir, "mcosu")),
         };
@@ -863,116 +862,32 @@ public sealed class WriteApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_second_start_waits_for_the_matching_visible_page_acknowledgement()
+    public async Task A_linked_profile_keeps_the_accounts_own_counts_and_none_of_its_play_figures()
     {
-        // This test deliberately performs several HTTP round trips between the first and last
-        // acknowledgement. Give that sequence room even on a busy CI runner; the separate timeout
-        // test below covers the launcher's short fallback deadline.
-        client.Dispose();
-        (opts, client) = await Start(data.Db, TimeSpan.FromSeconds(10));
-        using var stream = await client.GetStreamAsync("/api/events");
-        using var reader = new StreamReader(stream);
-        Assert.Equal("retry: 2000", await reader.ReadLineAsync());
-        Assert.Equal("", await reader.ReadLineAsync());
-        while (opts.Events.Listeners == 0) await Task.Delay(10);
-
-        var first = client.PostAsync("/api/browser/reopen", new StringContent("{}", Encoding.UTF8, "application/json"));
-        var second = client.PostAsync("/api/browser/reopen", new StringContent("{}", Encoding.UTF8, "application/json"));
-        Assert.Equal("event: reopen", await reader.ReadLineAsync());
-        var eventDataLine = await reader.ReadLineAsync();
-        Assert.StartsWith("data: {\"id\":\"", eventDataLine);
-        var id = JsonDocument.Parse(eventDataLine!["data: ".Length..]).RootElement.GetProperty("id").GetString()!;
-        Assert.Equal("", await reader.ReadLineAsync());
-
-        var (wrongStatus, wrong) = await PostAck(new { id = "stale-id" });
-        Assert.Equal(HttpStatusCode.OK, wrongStatus);
-        Assert.False(wrong.GetProperty("acknowledged").GetBoolean());
-        var (ackStatus, ack) = await PostAck(new { id });
-        Assert.Equal(HttpStatusCode.OK, ackStatus);
-        Assert.True(ack.GetProperty("acknowledged").GetBoolean());
-        var (duplicateStatus, duplicate) = await PostAck(new { id });
-        Assert.Equal(HttpStatusCode.OK, duplicateStatus);
-        Assert.True(duplicate.GetProperty("acknowledged").GetBoolean());
-
-        foreach (var responseTask in new[] { first, second })
+        const string user = """{"id":42,"username":"player","follower_count":114,"mapping_follower_count":2,"statistics":{"pp":7380.08,"play_count":108451,"global_rank":32720,"replays_watched_by_others":239}}""";
+        osuAnswers = _ => FakeOsu.Answer($"<div data-initial-data=\"{WebUtility.HtmlEncode($$"""{"user":{{user}}}""")}\"></div>");
+        // A copy saved a minute ago, before the counts were kept: it is fetched once all the same.
+        OsuLocalProfiles.Settings.SettingsStore.Update(data.Db, data.ProfileId, JsonText.From(new
         {
-            using var response = await responseTask;
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            Assert.True(body.RootElement.GetProperty("notified").GetBoolean());
-        }
+            linkedUserId = 42,
+            linkedUsername = "player",
+            linkedProfile = new { id = 42, fetchedAt = Js.Now() - 60_000 },
+        }));
+        var (status, body) = await Post("/api/identity", new { action = "refresh-profile", auto = true });
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.True(body.GetProperty("fetched").GetBoolean());
+        var linked = body.GetProperty("settings").GetProperty("linkedProfile");
+        Assert.Equal(114, linked.GetProperty("followerCount").GetDouble());
+        Assert.Equal(2, linked.GetProperty("mappingFollowerCount").GetDouble());
+        Assert.Equal(239, linked.GetProperty("replaysWatchedByOthers").GetDouble());
+        // osu!'s pp, rank and play count are never kept: the profile's own are worked out from its plays.
+        Assert.False(linked.TryGetProperty("statistics", out _));
 
-        var third = client.PostAsync("/api/browser/reopen", new StringContent("{}", Encoding.UTF8, "application/json"));
-        Assert.Equal("event: reopen", await reader.ReadLineAsync());
-        var nextData = await reader.ReadLineAsync();
-        var nextId = JsonDocument.Parse(nextData!["data: ".Length..]).RootElement.GetProperty("id").GetString()!;
-        Assert.NotEqual(id, nextId);
-        var (staleStatus, stale) = await PostAck(new { id });
-        Assert.Equal(HttpStatusCode.OK, staleStatus);
-        Assert.True(stale.GetProperty("acknowledged").GetBoolean()); // idempotent duplicate; must not complete the new request.
-        Assert.False(third.IsCompleted);
-        var (_, nextAck) = await PostAck(new { id = nextId });
-        Assert.True(nextAck.GetProperty("acknowledged").GetBoolean());
-        using var thirdResponse = await third;
-        using var thirdBody = JsonDocument.Parse(await thirdResponse.Content.ReadAsStringAsync());
-        Assert.True(thirdBody.RootElement.GetProperty("notified").GetBoolean());
-        var (_, noPendingAck) = await PostAck(new { id = "no-pending-request" });
-        Assert.False(noPendingAck.GetProperty("acknowledged").GetBoolean());
-    }
-
-    private async Task<(HttpStatusCode Status, JsonElement Body)> PostAck(object body)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/browser/reopen/ack")
-        {
-            Content = new StringContent(JsonText.Stringify(body), Encoding.UTF8, "application/json"),
-        };
-        request.Headers.Add("Origin", client.BaseAddress!.GetLeftPart(UriPartial.Authority));
-        using var response = await client.SendAsync(request);
-        return (response.StatusCode, JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone());
-    }
-
-    [Fact]
-    public async Task An_unacknowledged_reopen_times_out_as_not_notified_for_launcher_fallback()
-    {
-        client.Dispose();
-        (opts, client) = await Start(data.Db, TimeSpan.FromMilliseconds(120));
-        using var stream = await client.GetStreamAsync("/api/events");
-        using var reader = new StreamReader(stream);
-        Assert.Equal("retry: 2000", await reader.ReadLineAsync());
-        Assert.Equal("", await reader.ReadLineAsync());
-        while (opts.Events.Listeners == 0) await Task.Delay(10);
-
-        // This is the launcher's signal to open a fresh page instead of assuming delivery.
-        Assert.False(await Instance.ReopenPage(client.BaseAddress!.Port));
-        Assert.Equal("event: reopen", await reader.ReadLineAsync());
-        Assert.StartsWith("data: {\"id\":", await reader.ReadLineAsync());
-    }
-
-    [Fact]
-    public async Task A_different_website_cannot_request_a_page_reload()
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/browser/reopen")
-        {
-            Content = new StringContent("{}", Encoding.UTF8, "application/json"),
-        };
-        request.Headers.Add("Origin", "https://example.com");
-        using var response = await client.SendAsync(request);
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-
-        using var ack = new HttpRequestMessage(HttpMethod.Post, "/api/browser/reopen/ack")
-        {
-            Content = new StringContent("{\"id\":\"forged\"}", Encoding.UTF8, "application/json"),
-        };
-        ack.Headers.Add("Origin", "https://example.com");
-        using var ackResponse = await client.SendAsync(ack);
-        Assert.Equal(HttpStatusCode.Forbidden, ackResponse.StatusCode);
-
-        using var missingOrigin = new HttpRequestMessage(HttpMethod.Post, "/api/browser/reopen/ack")
-        {
-            Content = new StringContent("{\"id\":\"forged\"}", Encoding.UTF8, "application/json"),
-        };
-        using var missingOriginResponse = await client.SendAsync(missingOrigin);
-        Assert.Equal(HttpStatusCode.Forbidden, missingOriginResponse.StatusCode);
+        // Now that the copy has them, the next page load within the day asks osu! nothing.
+        var asked = osu!.Asked.Count;
+        var (_, again) = await Post("/api/identity", new { action = "refresh-profile", auto = true });
+        Assert.False(again.GetProperty("fetched").GetBoolean());
+        Assert.Equal(asked, osu.Asked.Count);
     }
 
     [Fact]

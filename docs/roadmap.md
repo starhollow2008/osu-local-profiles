@@ -100,6 +100,7 @@ does not have to make it again.
 | 5.86 | Scores: every score, sorted, filtered and exported        | done   |
 | 5.87 | First Place Ranks                                         | done   |
 | 5.88 | Torii's and Ritsu's mods                                  | done   |
+| 5.89 | Watch profiles: an osu! account, read only                | todo   |
 
 ## Constraints on every item
 
@@ -1918,3 +1919,29 @@ locations. Torii and Ritsu can also use lazer's own folder in place.
 
 `dotnet/App/Clients/Torii.cs`, `web/js/torii-mods.js`, `web/js/client-mods.js`; tests in
 `ToriiTests`, `test/badges.test.ts` and `test/client-mods.test.ts`.
+
+## 5.89 - Watch profiles: an osu! account, read only
+
+**Status:** todo. Decided in the review of [#71](https://github.com/jonathant09/osu-local-profiles/pull/71), which showed osu!'s statistics in place of a profile's own.
+
+A profile kind of its own that shows an osu! account as osu! has it (pp, ranks, play count, play
+time, rank history) and records nothing. Every profile today is local: its figures are worked out
+from the plays it tracked, including unranked beatmaps, unranked mods and other clients, so osu!'s
+figures and its own can never be mixed on one page.
+
+### Decisions
+
+- **A watch profile never records plays.** It is never in Track, never takes an import of scores,
+  and its page is osu!'s figures only.
+- **A linked profile stays local.** Linking only adds the account's own details. Updating the app
+  never turns an existing profile, linked or not, into a watch profile.
+- **What a linked profile may show from osu!: counts of the account that nothing played here
+  changes.** Followers, mapper's followers and replays watched by others (1.39.0), with the join
+  date, last visit, playstyle, posts and comments already in Profile links. Never pp, global or
+  country rank, ranked or total score, accuracy, play count, play time, hits, max combo, grades,
+  level, rank history or first places: those are the profile's own.
+- **A local profile may copy from a watch profile once**, at its start or when asked, as Import
+  from osu! does today, never kept in step with it.
+- **Not decided: how often a watch profile asks osu!.** AGENTS.md allows no polling; a linked
+  profile's details are fetched once a day. Something like "when its page is opened and the copy is
+  older than an hour, and on Refresh" would keep to one request at a time through `OsuWeb`'s gate.

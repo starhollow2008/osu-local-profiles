@@ -41,7 +41,6 @@ import {
   saveScoreImage,
 } from './score-share.js';
 import { closeOnBackdrop, downloadBlob, hint, postJson, toast } from './ui.js';
-import { createLiveFeed } from './live-feed.js';
 import {
   DEFAULT_LOCALE,
   availableLocales,
@@ -346,13 +345,6 @@ function renderIdentity() {
   $('avatar').innerHTML = profile.avatarUrl
     ? `<img src="${escapeHtml(assetUrl(profile.avatarUrl))}" alt="${escapeHtml(profile.name)}">`
     : guestAvatar(profile.name);
-  const menuAvatar = profile.avatarUrl
-    ? `<img src="${escapeHtml(assetUrl(profile.avatarUrl))}" alt="">`
-    : guestAvatar(profile.name);
-  $('optionsTriggerAvatar').innerHTML = menuAvatar;
-  $('optionsTriggerName').textContent = profile.name;
-  $('optionsMenuAvatar').innerHTML = menuAvatar;
-  $('optionsMenuName').textContent = profile.name;
   // The Scores view says whose scores they are, as the profile's header does.
   $('scoreListAvatar').innerHTML = $('avatar').innerHTML;
   $('scoreListName').textContent = profile.name;
@@ -645,22 +637,7 @@ for (const id of ['modes', 'modesMobile']) {
  * is the whole profile's, as osu!'s is, so it does not move when the mode tab does.
  */
 function renderStats(next, medalTotal, imported) {
-  stats = { ...next };
-  const osuStats = settings?.useOsuProfileStats === true && navigator.onLine && localStorage.getItem('osuStatsOffline') !== '1'
-    ? settings.linkedProfile?.statistics
-    : null;
-  if (osuStats && typeof osuStats === 'object') {
-    if (osuStats.ranked_score != null && Number.isFinite(Number(osuStats.ranked_score))) stats.rankedScore = Number(osuStats.ranked_score);
-    if (osuStats.hit_accuracy != null && Number.isFinite(Number(osuStats.hit_accuracy))) stats.accuracy = Number(osuStats.hit_accuracy) / 100;
-    if (osuStats.play_count != null && Number.isFinite(Number(osuStats.play_count))) stats.playcount = Number(osuStats.play_count);
-    if (osuStats.total_score != null && Number.isFinite(Number(osuStats.total_score))) stats.totalScore = Number(osuStats.total_score);
-    if (osuStats.total_hits != null && Number.isFinite(Number(osuStats.total_hits))) stats.totalHits = Number(osuStats.total_hits);
-    if (osuStats.maximum_combo != null && Number.isFinite(Number(osuStats.maximum_combo))) stats.maxCombo = Number(osuStats.maximum_combo);
-    if (osuStats.play_time != null && Number.isFinite(Number(osuStats.play_time))) {
-      stats.playTime = Number(osuStats.play_time);
-      stats.hitsPerPlay = stats.playcount > 0 ? stats.totalHits / stats.playcount : 0;
-    }
-  }
+  stats = next;
   $('medalTotal').textContent = fmt(medalTotal ?? 0);
   $('totalPp').textContent = fmtPp(stats.totalPp);
   /*
@@ -710,15 +687,12 @@ function renderStats(next, medalTotal, imported) {
   /*
    * osu-web's stats box (stats.tsx), minus play time, which it also leaves out: Total Play Time
    * is under the chart. Show more details has no row under its chart, so its box has play time
-   * as a row of its own, after the play count. Replays watched comes from the explicitly
-   * imported linked-profile statistic and remains available offline.
+   * as a row of its own, after the play count. Replays watched is the linked osu! account's
+   * count, which nothing played here changes, and a dash without one.
    */
-  const replaysWatched = settings?.showReplaysWatchedByOthers === true
-    ? settings.linkedProfile?.statistics?.replays_watched_by_others
+  const replaysWatched = Number(settings?.linkedUserId) > 0 && settings.profileLinks?.replaysWatched !== ''
+    ? settings.linkedProfile?.replaysWatchedByOthers
     : null;
-  const replaysWatchedValue = replaysWatched != null && Number.isFinite(Number(replaysWatched))
-    ? fmt(replaysWatched)
-    : '-';
   const entries = (withPlayTime) => [
     [t('stats.rankedScore'), fmt(stats.rankedScore)],
     [t('stats.hitAccuracy'), pct(stats.accuracy)],
@@ -728,7 +702,7 @@ function renderStats(next, medalTotal, imported) {
     [t('stats.totalHits'), fmt(stats.totalHits)],
     [t('stats.hitsPerPlay'), fmt(stats.hitsPerPlay)],
     [t('stats.maximumCombo'), `${fmt(stats.maxCombo)}x`],
-    [t('stats.replaysWatched'), replaysWatchedValue],
+    [t('stats.replaysWatched'), replaysWatched != null && Number.isFinite(Number(replaysWatched)) ? fmt(replaysWatched) : '-'],
   ];
   const statsBox = (rows) => rows
     .map(
@@ -754,14 +728,8 @@ function renderStats(next, medalTotal, imported) {
  * number would be worse than an honest dash.
  */
 function renderRank(data) {
-  const osuStats = settings?.useOsuProfileStats === true && navigator.onLine && localStorage.getItem('osuStatsOffline') !== '1'
-    ? settings.linkedProfile?.statistics
-    : null;
-  const importedGlobalRank = Number(osuStats?.global_rank ?? osuStats?.rank);
-  const shownRank = Number.isFinite(importedGlobalRank) && importedGlobalRank > 0 ? importedGlobalRank : data.rank?.rank;
-  const countryRank = Number(osuStats?.country_rank) > 0 ? Number(osuStats.country_rank) : null;
   // osu-web's tier colour (issue #30): always in Show more details, and in the first view when Settings asks.
-  const rankedTier = shownRank ? rankTier(shownRank, data.rankSource?.players) : null;
+  const rankedTier = data.rank ? rankTier(data.rank.rank, data.rankSource?.players) : null;
   const title = data.rank
     ? t('rank.estimatedFrom', { dump: data.rankSource?.dump ?? data.rank.dump }) +
       (data.rankSource
@@ -784,23 +752,13 @@ function renderRank(data) {
     if (tier) el.classList.add(`rank-value--${tier}`);
     if (tier) el.style.setProperty('--colour', `var(--level-tier-${tier})`);
     else el.style.removeProperty('--colour');
-    el.textContent = shownRank ? `#${fmt(shownRank)}` : '-';
-    el.title = Number.isFinite(importedGlobalRank) && importedGlobalRank > 0 && shownRank === importedGlobalRank
-      ? t('rank.sourceOsuGlobal')
-      : title;
+    el.textContent = data.rank ? `#${fmt(data.rank.rank)}` : '-';
+    el.title = title;
   }
-  for (const el of [$('countryRank'), $('v2CountryRank')]) {
-    if (!el) continue;
-    el.textContent = countryRank ? `#${fmt(countryRank)}` : '-';
-    el.title = countryRank ? t('rank.sourceOsuCountry') : t('countryRank.title');
-  }
-  $('countryRankBox').hidden = app.config?.showCountryRank === false || !countryRank;
   // The Scores view's copy, left out when there is no rank to give.
-  $('scoreListRank').hidden = !shownRank;
-  $('scoreListRank').textContent = shownRank ? t('scoreList.rankGlobal', { rank: fmt(shownRank) }) : '';
-  $('scoreListRank').title = Number.isFinite(importedGlobalRank) && importedGlobalRank > 0 && shownRank === importedGlobalRank
-    ? t('rank.sourceOsuGlobal')
-    : (shownRank ? title : '');
+  $('scoreListRank').hidden = !data.rank;
+  $('scoreListRank').textContent = data.rank ? t('scoreList.rankGlobal', { rank: fmt(data.rank.rank) }) : '';
+  $('scoreListRank').title = data.rank ? title : '';
 }
 
 /* ------------------------------------------------------ more details */
@@ -1074,19 +1032,8 @@ async function loadProfile() {
 
   // osu-web charts global rank; fall back to pp when no rank curve exists for this mode.
   const rankPoints = (data.rankHistory ?? []).filter((p) => p.rank != null);
-  // Match the Created/Joined date shown in Profile links, including an edited date.
-  const linked = Number(settings.linkedUserId) > 0;
-  const createdOrJoined = settings.profileLinks?.joinDate ??
-    (linked ? settings.linkedProfile?.joinDate : profile?.createdAt);
-  const rankStartAt = createdOrJoined
-    ? (typeof createdOrJoined === 'number'
-      ? createdOrJoined
-      : Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(createdOrJoined)
-        ? `${createdOrJoined}T12:00:00`
-        : createdOrJoined))
-    : null;
   const detailChart = rankPoints.length
-    ? rankChart(rankPoints, { startAt: Number.isFinite(rankStartAt) ? rankStartAt : null })
+    ? rankChart(rankPoints)
     : ppChart(
         data.ppHistory,
         data.stats.playcount > 0 ? t('chart.noRankedPlays') : t('chart.unranked'),
@@ -1339,18 +1286,9 @@ async function refreshLinkedDetails() {
   if (isStatic || !profile || linkedDetailsChecked === profile.id) return;
   linkedDetailsChecked = profile.id;
   try {
-    const d = await postJson('/api/identity', {
-      action: 'refresh-profile',
-      auto: true,
-      refreshStats: localStorage.getItem('autoUpdateOsuStats') === '1',
-    }, 'could not refresh profile details');
-    if (d.fetched) {
-      localStorage.removeItem('osuStatsOffline');
-      await loadState();
-    }
+    const d = await postJson('/api/identity', { action: 'refresh-profile', auto: true }, 'could not refresh profile details');
+    if (d.fetched) await loadState();
   } catch {
-    localStorage.setItem('osuStatsOffline', '1');
-    if (settings?.useOsuProfileStats === true) await loadProfile();
     // Offline, or osu! unreachable: the band keeps what it has, and the next start tries again.
   }
 }
@@ -1522,19 +1460,6 @@ watchJudgements();
 /** Settings -> Appearance: the section links kept at the top as the page scrolls (#57), off by default. */
 function applyStickySectionTabs(config) {
   document.documentElement.classList.toggle('sticky-section-tabs', config?.stickySectionTabs === true);
-}
-
-// The top panel is compact once the page has scrolled, and back to full at the top. The two
-// thresholds differ so it never flickers on the edge.
-const playerTopPanel = document.querySelector('.player-top-panel');
-if (playerTopPanel) {
-  const syncPlayerTopPanel = () => {
-    const compact = playerTopPanel.classList.contains('is-compact');
-    if (!compact && window.scrollY > 24) playerTopPanel.classList.add('is-compact');
-    else if (compact && window.scrollY < 8) playerTopPanel.classList.remove('is-compact');
-  };
-  window.addEventListener('scroll', syncPlayerTopPanel, { passive: true });
-  syncPlayerTopPanel();
 }
 
 // Their height, so that while they are kept at the top a jump to a section lands below them.
@@ -3101,22 +3026,26 @@ function renderIdentitySuggestions() {
   $('identityFound').innerHTML = bits.join('');
 }
 
-/** osu-web's profile detail-bar counters, displayed without the follow actions. */
+/* Font Awesome Free 5.15.4's `user-plus` and `bell` (solid), as osu-web's: CC BY 4.0, see THIRD-PARTY-NOTICES.md. */
+const FOLLOWERS_ICON = '<svg viewBox="0 0 640 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M624 208h-64v-64c0-8.8-7.2-16-16-16h-32c-8.8 0-16 7.2-16 16v64h-64c-8.8 0-16 7.2-16 16v32c0 8.8 7.2 16 16 16h64v64c0 8.8 7.2 16 16 16h32c8.8 0 16-7.2 16-16v-64h64c8.8 0 16-7.2 16-16v-32c0-8.8-7.2-16-16-16zm-400 48c70.7 0 128-57.3 128-128S294.7 0 224 0 96 57.3 96 128s57.3 128 128 128zm89.6 32h-16.7c-22.2 10.2-46.9 16-72.9 16s-50.6-5.8-72.9-16h-16.7C60.2 288 0 348.2 0 422.4V464c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48v-41.6c0-74.2-60.2-134.4-134.4-134.4z"/></svg>';
+const MAPPING_FOLLOWERS_ICON = '<svg viewBox="0 0 448 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M224 512c35.32 0 63.97-28.65 63.97-64H160.03c0 35.35 28.65 64 63.97 64zm215.39-149.71c-19.32-20.76-55.47-51.99-55.47-154.29 0-77.7-54.48-139.9-127.94-155.16V32c0-17.67-14.32-32-31.98-32s-31.98 14.33-31.98 32v20.84C118.56 68.1 64.08 130.3 64.08 208c0 102.3-36.15 133.53-55.47 154.29-6 6.45-8.66 14.16-8.61 21.71.11 16.4 12.98 32 32.1 32h383.8c19.12 0 32-15.6 32.1-32 .05-7.55-2.61-15.27-8.61-21.71z"/></svg>';
+
+/** osu-web's follower counters in the detail bar, without the follow buttons, for a linked profile. */
 function renderProfileSocialCounts() {
   const root = $('profileSocialCounts');
-  if (!root) return;
+  const linked = Number(settings.linkedUserId) > 0;
   const user = settings.linkedProfile ?? {};
-  const counter = (enabled, value, label, accessibleLabel, icon) => {
+  const counter = (key, value, label, accessibleLabel, icon) => {
     const count = Number(value);
-    if (!enabled || value == null || !Number.isFinite(count)) return '';
-    return `<div class="user-action-button user-action-button--profile-page profile-social-count" title="${label}" aria-label="${accessibleLabel}">
+    if (!linked || settings.profileLinks?.[key] === '' || value == null || !Number.isFinite(count)) return '';
+    return `<div class="user-action-button user-action-button--profile-page profile-social-count" title="${escapeHtml(label)}" aria-label="${escapeHtml(accessibleLabel)}">
       <span class="user-action-button__icon-container">${icon}</span>
       <span class="user-action-button__counter">${fmt(count)}</span>
     </div>`;
   };
   root.innerHTML =
-    counter(settings.showFollowers === true, user.followerCount, t('profile.followers'), t('profile.followersAccessible', { count: fmt(user.followerCount) }), '<i class="fas fa-user-plus" aria-hidden="true"></i>') +
-    counter(settings.showMappingFollowers === true, user.mappingFollowerCount, t('profile.mappingFollowers'), t('profile.mappingFollowersAccessible', { count: fmt(user.mappingFollowerCount) }), '<i class="fas fa-bell" aria-hidden="true"></i>');
+    counter('followers', user.followerCount, t('profile.followers'), t('profile.followersAccessible', { count: fmt(user.followerCount) }), FOLLOWERS_ICON) +
+    counter('mappingFollowers', user.mappingFollowerCount, t('profile.mappingFollowers'), t('profile.mappingFollowersAccessible', { count: fmt(user.mappingFollowerCount) }), MAPPING_FOLLOWERS_ICON);
   root.hidden = root.innerHTML === '';
 }
 
@@ -3562,11 +3491,11 @@ async function uploadIdentityImage(file, kind) {
  */
 const IMPORT_DEFAULTS = {
   avatar: true, cover: true, country: true, aboutMe: true, profileHue: true, profileLinks: true, mappedBeatmaps: false,
-  profileStats: false, followers: false, mappingFollowers: false, replaysWatchedByOthers: false, favorites: false, bestPerformances: false, pinnedScores: false, firstPlaces: false, medals: false,
+  favorites: false, bestPerformances: false, pinnedScores: false, firstPlaces: false, medals: false,
 };
 const IMPORT_FAVORITES_ONLY = {
   avatar: false, cover: false, country: false, aboutMe: false, profileHue: false, profileLinks: false, mappedBeatmaps: false,
-  profileStats: false, followers: false, mappingFollowers: false, replaysWatchedByOthers: false, favorites: true, bestPerformances: false, pinnedScores: false, firstPlaces: false, medals: false,
+  favorites: true, bestPerformances: false, pinnedScores: false, firstPlaces: false, medals: false,
 };
 
 const importHint = (message, isError) => hint('importHint', message, isError);
@@ -3624,7 +3553,6 @@ function resetImport({ favoritesOnly = false } = {}) {
   for (const box of $('importSection').querySelectorAll('[data-import]')) box.checked = choices[box.dataset.import];
   $('importProfileName').textContent = profile?.name ?? 'this profile';
   $('importQuery').value = '';
-  $('autoUpdateOsuStats').checked = localStorage.getItem('autoUpdateOsuStats') === '1';
   importUser = null;
   $('importFound').innerHTML = '';
   importHint('\u00a0');
@@ -3756,11 +3684,6 @@ $('importGo').onclick = async () => {
     renderImportNote();
   }
 };
-
-$('autoUpdateOsuStats').checked = localStorage.getItem('autoUpdateOsuStats') === '1';
-$('autoUpdateOsuStats').addEventListener('change', () => {
-  localStorage.setItem('autoUpdateOsuStats', $('autoUpdateOsuStats').checked ? '1' : '0');
-});
 
 /* --- the one-time welcome ----------------------------------------------- */
 
@@ -6683,35 +6606,44 @@ $('resetConfirm').onclick = async () => {
 };
 
 /* ------------------------------------------------------------------- SSE */
+
+/*
+ * One EventSource per tab, and a browser allows only six connections to an origin at once
+ * (HTTP/1.1). A stream held open by every tab therefore spends the whole budget: at six tabs
+ * nothing is left for the page itself, and a reload hangs forever with no error to show for
+ * it. So only a *visible* tab keeps its stream; a hidden one gives the connection back and
+ * picks a fresh one up when it returns, reloading to cover whatever it missed meanwhile.
+ */
 const handlers = {};
 const on = (type, fn) => {
   handlers[type] = fn;
 };
 
-const liveFeed = createLiveFeed({
-  document,
-  window,
-  handlers,
-  shouldConnect: () => !quitHere,
-  onReopen: () => window.location.reload(),
-  onError: () => {
-    if (!document.hidden) showStopped(false);
-  },
-  onOpen: (_event, reconnected) => {
-    const wasStopped = !$('stoppedNotice').hidden;
-    $('stoppedNotice').hidden = true;
-    // The initial page boot already loaded both endpoints. A later successful SSE connection
-    // must catch up on events missed while this tab was hidden or disconnected.
-    if (reconnected || wasStopped) void Promise.all([loadState(), loadProfile()]);
-  },
-});
+let es = null;
 
 function openEvents() {
-  liveFeed.open();
+  if (es || quitHere) return;
+  es = new EventSource('/api/events');
+  for (const [type, fn] of Object.entries(handlers)) es.addEventListener(type, fn);
+  /*
+   * The stream is the first thing to notice the app going -- quit from its tray icon, or
+   * restarting for an update. EventSource retries on its own, so the notice goes as soon as a
+   * retry connects, and the page re-reads whatever changed while it was away.
+   */
+  es.addEventListener('error', () => {
+    if (!document.hidden) showStopped(false);
+  });
+  es.addEventListener('open', () => {
+    if ($('stoppedNotice').hidden) return;
+    $('stoppedNotice').hidden = true;
+    loadState();
+    loadProfile();
+  });
 }
 
 function closeEvents() {
-  liveFeed.close();
+  es?.close();
+  es = null;
 }
 /**
  * A play declined for another profile ticked Track: said with that profile's name, since it was
@@ -7090,14 +7022,24 @@ if (!isStatic && settings.trackingFilter?.enabled && settings.trackingFilter?.fr
 
 openEvents();
 
-/* A hidden tab closes its stream and receives launcher reopen requests from the visible tab. */
+/*
+ * `visibilitychange` covers a background tab, `pagehide` a tab being navigated away or put
+ * into the back/forward cache -- neither releases the connection on its own.
+ */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    closeEvents();
+    return;
+  }
+  openEvents();
+  // Events that arrived while the stream was shut are simply gone; re-read rather than
+  // leave the tab showing whatever it had when it was hidden.
+  loadState();
+  loadProfile();
+});
 window.addEventListener('pagehide', closeEvents);
 window.addEventListener('pageshow', (e) => {
-  if (e.persisted) {
-    openEvents();
-    loadState();
-    loadProfile();
-  }
+  if (e.persisted) openEvents();
 });
 
 setInterval(loadState, 15000);

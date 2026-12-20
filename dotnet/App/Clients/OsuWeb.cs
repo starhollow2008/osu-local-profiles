@@ -410,12 +410,16 @@ internal sealed partial class OsuWeb
             Num(Js.Get(user, "mapping_follower_count")));
     }
 
-    /// <summary>The profile's public statistics, including play time, scores and ranks.</summary>
+    /// <summary>
+    /// The few public statistics the app reads: the rank shown when looking an account up, and replays
+    /// watched by others, a count of the osu! account that nothing played here changes. Play counts,
+    /// scores and ranks are this profile's own, worked out from its plays, never osu!'s.
+    /// </summary>
     private static Dictionary<string, double?> ReadStatistics(JsonElement? raw)
     {
         var result = new Dictionary<string, double?>(StringComparer.Ordinal);
         if (raw is not { ValueKind: JsonValueKind.Object } stats) return result;
-        foreach (var key in new[] { "pp", "global_rank", "rank", "country_rank", "ranked_score", "hit_accuracy", "play_count", "total_score", "total_hits", "maximum_combo", "play_time", "replays_watched_by_others" })
+        foreach (var key in new[] { "global_rank", "rank", "replays_watched_by_others" })
             result[key] = Num(Js.Get(stats, key));
         return result;
     }

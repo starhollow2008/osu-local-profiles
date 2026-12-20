@@ -176,12 +176,11 @@ public class OsuWebTests
         Assert.Equal("tangy", user.Twitter);
         Assert.Equal("tangy#1234", user.Discord);
         Assert.Equal("https://example.com", user.Website);
-        Assert.Equal(123456, user.Statistics!["ranked_score"]);
-        Assert.Equal(98.76, user.Statistics["hit_accuracy"]);
-        Assert.Equal(7654321, user.Statistics["play_time"]);
-        Assert.Equal(321, user.Statistics["global_rank"]);
-        Assert.Equal(12, user.Statistics["country_rank"]);
+        // Only what the app shows is read: the lookup"s rank, never this profile"s figures.
+        Assert.Equal(321, user.Statistics!["global_rank"]);
         Assert.Equal(321, user.Statistics["rank"]);
+        Assert.False(user.Statistics.ContainsKey("ranked_score"));
+        Assert.False(user.Statistics.ContainsKey("play_count"));
         Assert.Equal(456, user.FollowerCount);
         Assert.Equal(78, user.MappingFollowerCount);
         Assert.Equal("https://osu.ppy.sh/users/Tangy", osu.Asked[0]);
