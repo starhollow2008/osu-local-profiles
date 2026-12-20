@@ -2,6 +2,79 @@
 
 ## 1.39.0
 
+- **Rankings: your profiles on one leaderboard, and their scores side by side.** The new
+  rankings tab lists every profile as osu-web's performance ranking, each a link to its scores.
+  Scores can list several profiles at once, with a Player column,
+  and Export writes them together with a Profile column.
+  By [@starhollow2008](https://github.com/starhollow2008) in [#69](https://github.com/jonathant09/osu-local-profiles/pull/69).
+
+- **Record each play to several profiles.** Tick **Track** beside a profile in Profiles and your
+  plays are recorded to it as well as the profile in view, each through its own tracking filter.
+  Import scores and dropped replays fill every ticked profile too.
+  By [@cooperative3035](https://github.com/cooperative3035).
+
+- **osu!stable's fails, quits, retries and ranked status are tracked while it runs.** The app
+  reads them from the game as overlay tools do, on Windows. A beatmap's ranked status now applies
+  the unranked-beatmap settings without lazer, and an attempt you don't pass is recorded as an
+  unfinished play. **Settings → Tracking → Read osu!stable while it runs**, on by default.
+
+- **osu!stable's slider breaks are counted while it is played.** View Details shows them beside
+  the misses. Scores imported from replays have none, since a replay doesn't record them.
+
+- **Global rank estimates keep themselves current.** When data.ppy.sh publishes newer ranking
+  data, the app builds new rank curves from a few MB of it, at most once a day. It can be turned
+  off in **Settings → System → Update global rank estimates**.
+
+- **Host your profile on GitHub Pages, and back it up to Google Drive.** **Settings → Share &
+  export** can publish the web page copy to a public repository on your GitHub account, again
+  after each new score if you like, and upload a backup to Google Drive when you quit, at most
+  once a day, keeping the last 3.
+
+- **Profile links under the level bar, as on osu!.** Joined, last seen, plays with, forum posts
+  and comments, location, interests and the rest. A linked profile's come from osu!, refreshed
+  once a day, and each can be changed or hidden in **Settings → Profile**.
+  By [@starhollow2008](https://github.com/starhollow2008) in [#70](https://github.com/jonathant09/osu-local-profiles/pull/70).
+
+- **Import from osu! brings in the account's own beatmaps.** Its Ranked, Loved, Guest
+  Participation, Pending, Graveyarded and Nominated beatmaps are listed in the Beatmaps section.
+  By [@starhollow2008](https://github.com/starhollow2008) in [#70](https://github.com/jonathant09/osu-local-profiles/pull/70).
+
+- **Crop a profile picture or banner before uploading it.** Animated images are uploaded as they
+  are.
+  By [@starhollow2008](https://github.com/starhollow2008) in [#70](https://github.com/jonathant09/osu-local-profiles/pull/70).
+
+- **Favourites can be added in batches** by the osu-local-favorites userscript, and the details
+  of any favourite missing them are filled in one at a time in the background.
+  By [@starhollow2008](https://github.com/starhollow2008) in [#70](https://github.com/jonathant09/osu-local-profiles/pull/70).
+
+- **The Options menu's buttons can open their page in Settings** instead of a card, set in
+  **Settings → Appearance**, which can also keep the section links at the top while you scroll.
+  Profiles can be managed from **Settings → Profile**.
+  By [@starhollow2008](https://github.com/starhollow2008) in [#70](https://github.com/jonathant09/osu-local-profiles/pull/70).
+
+- **neomod's fails, quits and retries are tracked** once you turn on its hidden
+  `save_failed_scores`: type `save_failed_scores 1` in neomod's console.
+
+- **Reorder profiles** with the up and down arrows at the start of each row in Profiles.
+
+- **Mania difficulties show their key count.** A mania play's difficulty reads `[4K] NM`, as on
+  osu!.
+
+- **rosu-pp's reworks from 2024 on price custom rates and Difficulty Adjust.** Such plays were
+  refused and kept no pp.
+
+- **A rate osu! can't play gets no pp from osu!'s calculator.** A 3x play was priced as 2x, since
+  osu! clamps Double Time there; a rosu-pp rework from 2024 on prices it as played.
+
+- **Notifications that arrive together stack** instead of replacing each other, so a new score's
+  isn't hidden by the medals it unlocked.
+
+- **Versions before 1.33.0 can no longer update in the app.** Download this release by hand.
+  Each package is about 7 MB smaller on Windows without the old update files.
+
+- **Smaller fixes:** score rows with a beatmap background keep their menu button on a wide page,
+  the Quit menu is as wide as its items, and a profile with no country shows a placeholder flag.
+
 - **A linked profile shows its osu! followers and replays watched.** Followers and mapper's
   followers sit in the level bar, as on osu!, and Replays Watched by Others fills its row in the
   stats. They come with the linked account's details, and each can be hidden in **Settings →
