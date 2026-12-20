@@ -226,8 +226,9 @@ internal static partial class Stats
     };
 
     /// <summary>
-    /// The mods (Classic aside, which no row stores), grades and clients among a mode's visible
-    /// scores: what the filters offer, so none of them can only ever find nothing.
+    /// The mods, grades and clients among a mode's visible scores: what the filters offer, so
+    /// none of them can only ever find nothing. Classic is added for stable-scored clients,
+    /// because <see cref="Mods.WithClassicMod"/> adds it to each displayed row.
     /// </summary>
     public static ScoreListChoices ScoreListChoices(Database db, long profileId, double mode)
     {
@@ -236,11 +237,12 @@ internal static partial class Stats
               FROM scores s, json_each({ModsJson}) j
              WHERE s.profile_id = ? AND s.mode = ? AND {Eligibility.VisibleSql()} AND acronym IS NOT NULL
             """, r => r.GetValue(0) as string, profileId, mode).OfType<string>().ToList();
-        mods = [.. mods.OrderBy(m => Array.IndexOf(ModOrder, m) is var i && i >= 0 ? i : ModOrder.Length).ThenBy(m => m, StringComparer.Ordinal)];
         var grades = db.All($"SELECT DISTINCT s.grade FROM scores s WHERE s.profile_id = ? AND s.mode = ? AND {Eligibility.VisibleSql()}",
             r => r.GetValue(0) as string, profileId, mode).OfType<string>().ToList();
         var clients = db.All($"SELECT DISTINCT s.client FROM scores s WHERE s.profile_id = ? AND s.mode = ? AND {Eligibility.VisibleSql()} ORDER BY s.client",
             r => r.GetValue(0) as string, profileId, mode).OfType<string>().ToList();
+        if (clients.Any(Mods.ScoredAsStable) && !mods.Contains("CL", StringComparer.Ordinal)) mods.Add("CL");
+        mods = [.. mods.OrderBy(m => Array.IndexOf(ModOrder, m) is var i && i >= 0 ? i : ModOrder.Length).ThenBy(m => m, StringComparer.Ordinal)];
         return new ScoreListChoices(mods,
             [.. ScoreListView.GradeNames.Where(grades.Contains)],
             clients);

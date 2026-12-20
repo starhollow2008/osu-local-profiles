@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -56,6 +57,54 @@ public class InstanceTests
             var found = await Instance.RunningInstance(port);
             Assert.True(found.Running);
             Assert.Equal("9.9.9", found.Version);
+        });
+    }
+
+    [Fact]
+    public async Task A_second_start_finds_the_running_copy_even_when_its_configured_port_differs()
+    {
+        await WithServer(null, async port =>
+        {
+            var found = await Instance.FindRunningInstance(0, [new IPEndPoint(IPAddress.Loopback, port)]);
+            Assert.True(found.Running);
+            Assert.Equal("9.9.9", found.Version);
+            Assert.Equal(port, found.Port);
+        });
+    }
+
+    [Fact]
+    public async Task A_fresh_start_waits_for_an_existing_page_to_reconnect_before_opening_a_new_one()
+    {
+        await WithServer(null, async port =>
+        {
+            var reopen = Instance.ReopenPage(port, TimeSpan.FromSeconds(2));
+            await Task.Delay(150);
+
+            using var client = new HttpClient();
+            using var stream = await client.GetStreamAsync($"http://127.0.0.1:{port}/api/events");
+            using var reader = new StreamReader(stream);
+            Assert.Equal("retry: 2000", await reader.ReadLineAsync());
+            Assert.Equal("", await reader.ReadLineAsync());
+            Assert.Equal("event: reopen", await reader.ReadLineAsync());
+            var data = await reader.ReadLineAsync();
+            var id = JsonDocument.Parse(data!["data: ".Length..]).RootElement.GetProperty("id").GetString();
+            using var ackRequest = new HttpRequestMessage(HttpMethod.Post, $"http://127.0.0.1:{port}/api/browser/reopen/ack")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new { id }), Encoding.UTF8, "application/json"),
+            };
+            ackRequest.Headers.Add("Origin", $"http://127.0.0.1:{port}");
+            using var ack = await client.SendAsync(ackRequest);
+            Assert.Equal(HttpStatusCode.OK, ack.StatusCode);
+            Assert.True(await reopen.WaitAsync(TimeSpan.FromSeconds(3)));
+        });
+    }
+
+    [Fact]
+    public async Task A_fresh_start_still_opens_normally_when_no_page_reconnects()
+    {
+        await WithServer(null, async port =>
+        {
+            Assert.False(await Instance.ReopenPage(port, TimeSpan.FromMilliseconds(150)));
         });
     }
 

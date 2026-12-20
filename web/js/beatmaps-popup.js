@@ -2,6 +2,7 @@
  * The difficulty popup under a Favorite Beatmaps card.
  */
 import { beatmapsPopupContent } from './beatmapsets.js';
+import { t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -12,10 +13,15 @@ const $ = (id) => document.getElementById(id);
  */
 /** The Favorite Beatmaps cards on the page, by set id, for the popup to read from. */
 let cards = new Map();
+let expandedPanel = null;
 
 /** Called with each render of Favorite Beatmaps; any open popup belongs to the old cards. */
 export function setPopupCards(list) {
   cards = new Map(list.map((c) => [c.id, c]));
+  expandedPanel?.classList.remove('beatmapset-panel--mobile-expanded');
+  expandedPanel?.querySelector('[data-mobile-expand]')?.setAttribute('aria-expanded', 'false');
+  expandedPanel?.querySelector('[data-mobile-expand]')?.setAttribute('aria-label', t('beatmapset.expandDetails'));
+  expandedPanel = null;
   hideBeatmapsPopup();
 }
 
@@ -23,6 +29,17 @@ let popupFor = null;
 let popupTimer = null;
 /** What the pending timer will do, so a countdown to close is not restarted by every move. */
 let popupPending = null;
+
+// Keep every Favorite Beatmaps destination in one reusable tab. Clear its opener
+// immediately after opening so the external page cannot navigate this app.
+document.addEventListener('click', (e) => {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const link = e.target.closest?.('a[data-tracker-link]');
+  if (!link) return;
+  e.preventDefault();
+  const tab = window.open(link.href, 'LocalProfiles');
+  if (tab) tab.opener = null;
+});
 
 function hideBeatmapsPopup() {
   clearTimeout(popupTimer);
@@ -84,3 +101,28 @@ document.addEventListener('mouseover', (e) => {
   else if (popupPending !== null) cancelPopupTimer();
 });
 window.addEventListener('resize', hideBeatmapsPopup);
+
+/* osu-web's mobile-expand control: reveal the play controls, menu and stats on demand. */
+document.addEventListener('click', (e) => {
+  const toggle = e.target.closest?.('[data-mobile-expand]');
+  if (toggle) {
+    const panel = toggle.closest('.beatmapset-panel');
+    const expand = !panel.classList.contains('beatmapset-panel--mobile-expanded');
+    if (expandedPanel && expandedPanel !== panel) {
+      expandedPanel.classList.remove('beatmapset-panel--mobile-expanded');
+      expandedPanel.querySelector('[data-mobile-expand]')?.setAttribute('aria-expanded', 'false');
+      expandedPanel.querySelector('[data-mobile-expand]')?.setAttribute('aria-label', t('beatmapset.expandDetails'));
+    }
+    panel.classList.toggle('beatmapset-panel--mobile-expanded', expand);
+    toggle.setAttribute('aria-expanded', String(expand));
+    toggle.setAttribute('aria-label', expand ? t('beatmapset.collapseDetails') : t('beatmapset.expandDetails'));
+    expandedPanel = expand ? panel : null;
+    return;
+  }
+  if (expandedPanel && !expandedPanel.contains(e.target)) {
+    expandedPanel.classList.remove('beatmapset-panel--mobile-expanded');
+    expandedPanel.querySelector('[data-mobile-expand]')?.setAttribute('aria-expanded', 'false');
+    expandedPanel.querySelector('[data-mobile-expand]')?.setAttribute('aria-label', t('beatmapset.expandDetails'));
+    expandedPanel = null;
+  }
+});

@@ -31,7 +31,7 @@ internal sealed class ProfileCache(Database db)
 }
 
 internal sealed record Aggregates(
-    ProfileStats Stats, MedalSummary Medals, int MedalTotal, HistoryResult History, double RecentTotal, double MostPlayedCount);
+    ProfileStats Stats, MedalSummary Medals, int MedalTotal, HistoryResult History, double MostPlayedCount);
 
 /// <summary>The profile page's one big read: <c>/api/profile</c> in src/http/server.ts.</summary>
 internal static class ProfileApi
@@ -80,10 +80,13 @@ internal static class ProfileApi
                 // Every event, newest first; the request slices off the page it asked for.
                 History.Build(db, profileId, mode, int.MaxValue, e,
                     [.. History.MedalEvents(medals.Medals), .. History.RankActivityEvents(db, profileId, mode)]),
-                Stats.RecentPlayTotal(db, profileId, mode, e),
                 Stats.MostPlayedTotal(db, profileId, mode, e));
         });
-        var (stats, medalSummary, medalTotal, history, recentTotal, mostPlayedCount) = aggregates;
+        var (stats, medalSummary, medalTotal, history, mostPlayedCount) = aggregates;
+        // This total follows a presentation setting, unlike the other aggregates. Keep it under
+        // its own key so changing the incomplete-play display does not invalidate unrelated work.
+        var recentTotal = cache.Remember($"recentTotal:{rulesKey}:{settings.ShowIncompleteInRecent}",
+            () => Stats.RecentPlayTotal(db, profileId, mode, e, settings.ShowIncompleteInRecent));
         var table = Ranks.Table(mode);
 
         return new

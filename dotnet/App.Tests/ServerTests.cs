@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using OsuLocalProfiles.Http;
+using OsuLocalProfiles.Settings;
 
 namespace OsuLocalProfiles.Tests;
 
@@ -115,7 +116,7 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.Equal(firstScore, page.GetProperty("rows")[0].GetProperty("id").GetInt64());
         Assert.Equal(JsonValueKind.Null, page.GetProperty("choices").ValueKind);
         var choices = multi.GetProperty("choices");
-        Assert.Equal(new[] { "DT", "HD" }, choices.GetProperty("mods").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(new[] { "DT", "HD", "CL" }, choices.GetProperty("mods").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal(new[] { "S", "A" }, choices.GetProperty("grades").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal(new[] { "lazer", "stable" }, choices.GetProperty("clients").EnumerateArray().Select(x => x.GetString()));
 
@@ -156,6 +157,35 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.True(config.GetProperty("openBrowser").GetBoolean());
         Assert.Equal("nunito", config.GetProperty("font").GetString());
         Assert.Equal(0, (await GetJson("/api/declined")).GetProperty("plays").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Recent_total_tracks_the_incomplete_display_setting_and_refreshes_its_cache()
+    {
+        data!.InsertScore(data.ProfileId, "visible-score");
+        data.Db.Run("""
+            INSERT INTO incomplete_plays
+              (profile_id, dedupe_key, mode, beatmap_md5, beatmap_name, played_at, unsubmitted)
+            VALUES (?, 'incomplete', 0, 'md5-incomplete', 'Incomplete map', ?, 0)
+            """, data.ProfileId, Js.Now());
+
+        using var collapse = JsonDocument.Parse("""{"showIncompleteInRecent":"collapse"}""");
+        SettingsStore.Update(data.Db, data.ProfileId, collapse.RootElement);
+        var collapsed = await GetJson("/api/profile?mode=0&recent=5");
+        Assert.Equal(2d, collapsed.GetProperty("totals").GetProperty("recent").GetDouble());
+        Assert.Equal(2, collapsed.GetProperty("recent").GetArrayLength());
+
+        using var no = JsonDocument.Parse("""{"showIncompleteInRecent":"no"}""");
+        SettingsStore.Update(data.Db, data.ProfileId, no.RootElement);
+        var hidden = await GetJson("/api/profile?mode=0&recent=5");
+        Assert.Equal(1d, hidden.GetProperty("totals").GetProperty("recent").GetDouble());
+        Assert.Equal(1, hidden.GetProperty("recent").GetArrayLength());
+
+        using var yes = JsonDocument.Parse("""{"showIncompleteInRecent":"yes"}""");
+        SettingsStore.Update(data.Db, data.ProfileId, yes.RootElement);
+        var visible = await GetJson("/api/profile?mode=0&recent=5");
+        Assert.Equal(2d, visible.GetProperty("totals").GetProperty("recent").GetDouble());
+        Assert.Equal(2, visible.GetProperty("recent").GetArrayLength());
     }
 
     [Fact]

@@ -53,6 +53,11 @@ internal sealed class ProfileSettings
     public string LinkedUsername { get; set; } = "";
     /// <summary>The public profile details used by the profile-links row, captured when the account is linked.</summary>
     public JsonElement? LinkedProfile { get; set; }
+    /// <summary>Show the last explicitly imported osu! profile-stat snapshot instead of local totals.</summary>
+    public bool UseOsuProfileStats { get; set; }
+    public bool ShowFollowers { get; set; }
+    public bool ShowMappingFollowers { get; set; }
+    public bool ShowReplaysWatchedByOthers { get; set; }
     public bool LinkedNamesKnown { get; set; }
     public List<string> LinkedPreviousNames { get; set; } = [];
     public List<string> AccountNames { get; set; } = [];
@@ -247,6 +252,10 @@ internal static partial class SettingsStore
         }, s => s.LinkedUserId),
         new("linkedUsername", (s, raw) => s.LinkedUsername = CleanText(raw, 32), s => s.LinkedUsername),
         new("linkedProfile", (s, raw) => s.LinkedProfile = raw is { ValueKind: JsonValueKind.Object } obj ? obj.Clone() : null, s => s.LinkedProfile),
+        new("useOsuProfileStats", (s, raw) => s.UseOsuProfileStats = Js.IsTrue(raw), s => s.UseOsuProfileStats),
+        new("showFollowers", (s, raw) => s.ShowFollowers = Js.IsTrue(raw), s => s.ShowFollowers),
+        new("showMappingFollowers", (s, raw) => s.ShowMappingFollowers = Js.IsTrue(raw), s => s.ShowMappingFollowers),
+        new("showReplaysWatchedByOthers", (s, raw) => s.ShowReplaysWatchedByOthers = Js.IsTrue(raw), s => s.ShowReplaysWatchedByOthers),
         new("linkedNamesKnown", (s, raw) => s.LinkedNamesKnown = raw is { ValueKind: JsonValueKind.True }, s => s.LinkedNamesKnown),
         new("linkedPreviousNames", (s, raw) => s.LinkedPreviousNames = NameList(raw), s => s.LinkedPreviousNames),
         new("accountNames", (s, raw) => s.AccountNames = NameList(raw), s => s.AccountNames),
@@ -281,7 +290,7 @@ internal static partial class SettingsStore
     /// names it is linked to.
     /// </summary>
     public static readonly string[] IdentityKeys =
-        ["country", "tagline", "profileLinks", "profileDevices", "profileDefaultMode", "profileHue", "aboutMe", "linkedUserId", "linkedUsername", "linkedProfile", "linkedNamesKnown", "linkedPreviousNames", "accountNames", "ownNames"];
+        ["country", "tagline", "profileLinks", "profileDevices", "profileDefaultMode", "profileHue", "aboutMe", "linkedUserId", "linkedUsername", "linkedProfile", "useOsuProfileStats", "showFollowers", "showMappingFollowers", "showReplaysWatchedByOthers", "linkedNamesKnown", "linkedPreviousNames", "accountNames", "ownNames"];
 
     public static ProfileSettings Defaults() => new();
 

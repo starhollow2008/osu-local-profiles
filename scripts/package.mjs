@@ -20,7 +20,8 @@ import { launcherFor, readmeFor } from './package-files.mjs';
 import { buildLauncher } from './build-launcher.mjs';
 import { notesJson, tagDates } from './release-notes.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = fs.realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
+const realRoot = fs.realpathSync(root);
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 
 // `--native`, which chose the C# app while the Node one was still the release, is accepted and
@@ -51,9 +52,64 @@ if (target !== hostRid) {
 // not by architecture, and want this rather than the whole RID.
 const hostOs = target.split('-')[0];
 
-const name = `osu-local-profiles-${pkg.version}-${target}`;
-const distRoot = path.join(root, 'dist');
-const out = path.join(distRoot, name);
+const nameArg = process.argv.indexOf('--name');
+const name = nameArg >= 0
+  ? process.argv[nameArg + 1]
+  : `osu-local-profiles-${pkg.version}-${target}`;
+if (
+  typeof name !== 'string' ||
+  name.length === 0 ||
+  name.startsWith('--') ||
+  name === '.' ||
+  name === '..' ||
+  path.basename(name) !== name ||
+  !/^[a-zA-Z0-9._-]+$/.test(name)
+) {
+  throw new Error('--name must be a non-empty folder name without path separators');
+}
+const distRoot = path.join(realRoot, 'dist');
+const out = path.resolve(distRoot, name);
+if (path.dirname(out) !== distRoot) {
+  throw new Error('--name must resolve to a direct child folder of dist');
+}
+
+function lstatOrNull(target) {
+  try {
+    return fs.lstatSync(target);
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+function rejectLink(target, stat, label) {
+  // On Windows, lstat reports directory junctions as symbolic links too. Do not use stat:
+  // it follows the reparse point before we get a chance to reject it.
+  if (stat?.isSymbolicLink()) throw new Error(`${label} must not be a symlink or reparse point: ${target}`);
+}
+
+function assertSafeDistRoot() {
+  const stat = lstatOrNull(distRoot);
+  rejectLink(distRoot, stat, 'dist');
+  if (!stat) fs.mkdirSync(distRoot);
+  else if (!stat.isDirectory()) throw new Error(`dist must be a directory: ${distRoot}`);
+  const real = fs.realpathSync(distRoot);
+  if (real !== path.join(realRoot, 'dist')) throw new Error(`dist must resolve to the repository's canonical dist folder: ${distRoot}`);
+}
+
+function assertSafeOutput() {
+  // lstat also sees a dangling symlink, unlike existsSync/stat.
+  rejectLink(out, lstatOrNull(out), 'package output');
+  const realParent = fs.realpathSync(path.dirname(out));
+  if (realParent !== distRoot) throw new Error(`package output parent must be the canonical dist folder: ${out}`);
+}
+
+function assertSafeDataPath(target) {
+  rejectLink(target, lstatOrNull(target), 'portable data folder');
+}
+
+assertSafeDistRoot();
+assertSafeOutput();
 
 function copyDir(from, to, filter) {
   fs.mkdirSync(to, { recursive: true });
@@ -82,14 +138,25 @@ console.log(`\n  packaging ${name}\n`);
 // `dist/<release>/data` belongs to whoever last ran this portable folder, not the build. Keep it
 // outside the folder while replacing the binaries, then restore it after the clean release zip
 // has been made. Otherwise rebuilding over a folder that was itself launched would erase profiles.
+// Do not even inspect out/data until the output itself has been proven to be a real child
+// of the canonical dist folder: a junction here could otherwise move repository data away.
+assertSafeOutput();
 const existingData = path.join(out, 'data');
+assertSafeDataPath(existingData);
 const preservedData = path.join(distRoot, `${name}.data-preserved-${process.pid}`);
-if (fs.existsSync(existingData)) fs.renameSync(existingData, preservedData);
+if (lstatOrNull(existingData)) {
+  assertSafeOutput();
+  assertSafeDataPath(existingData);
+  fs.renameSync(existingData, preservedData);
+}
 function restoreExistingData() {
   if (!fs.existsSync(preservedData)) return;
   try {
+    assertSafeOutput();
     const destination = path.join(out, 'data');
+    assertSafeDataPath(destination);
     fs.rmSync(destination, { recursive: true, force: true });
+    assertSafeOutput();
     fs.mkdirSync(out, { recursive: true });
     fs.renameSync(preservedData, destination);
     console.log('  restored the existing portable data/ folder; the zip remains a clean install');
@@ -100,7 +167,9 @@ function restoreExistingData() {
 // Also restore on a normal build error, not only after a successful archive.
 process.on('exit', restoreExistingData);
 
+assertSafeOutput();
 fs.rmSync(out, { recursive: true, force: true });
+assertSafeOutput();
 fs.mkdirSync(out, { recursive: true });
 
 /* ------------------------------------------------------------ 1. the app */
@@ -249,7 +318,10 @@ console.log(`    the tray launcher runs, and is ${pkg.version}`);
 
 // The check created a config and an empty database. Ship a clean folder: the first real
 // run should build `data/` itself, so the user starts genuinely fresh.
-fs.rmSync(path.join(out, 'data'), { recursive: true, force: true });
+assertSafeOutput();
+const generatedData = path.join(out, 'data');
+assertSafeDataPath(generatedData);
+fs.rmSync(generatedData, { recursive: true, force: true });
 
 /* ---------------------------------------------------------------- 5. done */
 

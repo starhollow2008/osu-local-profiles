@@ -134,6 +134,16 @@ test('en.json and the page agree, and nothing asks for a key that does not exist
   assert.deepEqual(check(), []);
 });
 
+test('the linked osu! name and ID stay together on one line in every translation', () => {
+  for (const file of fs.readdirSync(i18nDir).filter((f) => f.endsWith('.json'))) {
+    const strings = localeFile(path.basename(file, '.json'));
+    const linked = strings['identity.linkedTo'];
+    assert.ok(linked, `${file} has the linked-account label`);
+    assert.match(linked, /\(ID: \{id\}\)/, `${file} labels the identifier as an ID`);
+    assert.doesNotMatch(linked, /<br\s*\/?\s*>/i, `${file} does not push the ID onto another line`);
+  }
+});
+
 test('the markers are read the way the page reads them', () => {
   const found = stringsFromHtml(
     '<h3 id="t" data-i18n="a.title">Hello &amp; welcome</h3>' +

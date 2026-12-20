@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using OsuLocalProfiles.Db;
+using OsuLocalProfiles.Settings;
 
 namespace OsuLocalProfiles.Calc;
 
@@ -334,8 +335,8 @@ internal static partial class Stats
         return row is null ? null : ToPlay(row, e);
     }
 
-    /// <summary>How many rows to pull from each side before merging, as collapsing shrinks the list.</summary>
-    private const int RecentSourceRows = 200;
+    /// <summary>Eight source attempts per maximum Recent page, so long retry runs can collapse.</summary>
+    private const int RecentSourceRows = SettingsStore.MaxPageRows * 8;
 
     /// <summary>
     /// Every recent play, counting or not, with abandoned attempts merged in by time according to
@@ -418,14 +419,20 @@ internal static partial class Stats
         return output;
     }
 
-    /// <summary>How many rows Recent Plays has in full.</summary>
-    public static double RecentPlayTotal(Database db, long profileId, double mode, Eligibility e) =>
-        Convert.ToDouble(db.Scalar($"""
+    /// <summary>How many attempts Recent Plays represents in full under its incomplete-play setting.</summary>
+    public static double RecentPlayTotal(Database db, long profileId, double mode, Eligibility e, string incomplete)
+    {
+        var incompleteCount = incomplete == "no" ? "0" :
+            $"(SELECT COUNT(*) FROM incomplete_plays s WHERE s.profile_id = ? AND s.mode = ? AND {Eligibility.IncompleteSql(e)})";
+        object?[] args = incomplete == "no"
+            ? [profileId, mode]
+            : [profileId, mode, profileId, mode];
+        return Convert.ToDouble(db.Scalar($"""
             SELECT (SELECT COUNT(*) FROM scores s
                      WHERE s.profile_id = ? AND s.mode = ? AND {Eligibility.VisibleSql()})
-                 + (SELECT COUNT(*) FROM incomplete_plays s
-                     WHERE s.profile_id = ? AND s.mode = ? AND {Eligibility.IncompleteSql(e)}) AS n
-            """, profileId, mode, profileId, mode));
+                 + {incompleteCount} AS n
+            """, args));
+    }
 
     /// <summary>Distinct beatmaps played, which is how many rows Most Played can ever show.</summary>
     public static double MostPlayedTotal(Database db, long profileId, double mode, Eligibility e) =>

@@ -42,7 +42,7 @@ public sealed class WriteApiTests : IAsyncLifetime
         (opts, client) = await Start(data.Db);
     }
 
-    private async Task<(ServerOptions, HttpClient)> Start(Database db)
+    private async Task<(ServerOptions, HttpClient)> Start(Database db, TimeSpan? reopenTimeout = null)
     {
         var paths = new AppPaths(install);
         var config = AppConfig.Load(paths.DataDir);
@@ -54,6 +54,7 @@ public sealed class WriteApiTests : IAsyncLifetime
             Config = config,
             Port = 0,
             Tracker = tracker,
+            Events = new LiveFeed(reopenTimeout),
             Osu = (osu ??= new FakeOsu(url => osuAnswers(url))).Client(),
             Folders = new OsuFolders(config, OsuFolders.SaveInto(paths.DataDir), [], new DiscoveryResult([], [], false), Path.Combine(paths.DataDir, "mcosu")),
         };
@@ -859,6 +860,119 @@ public sealed class WriteApiTests : IAsyncLifetime
         Assert.Equal("""{"reason":"unparseable","at":5}""", JsonText.Stringify(LiveFeed.RefusedPayload(new RefusedPlay("unparseable", 5))));
         Assert.Equal("""{"reason":"another-player","player":"mrekk","title":"t","titleOriginal":null,"at":5}""",
             JsonText.Stringify(LiveFeed.RefusedPayload(new RefusedPlay("another-player", 5, "mrekk", "t"))));
+    }
+
+    [Fact]
+    public async Task A_second_start_waits_for_the_matching_visible_page_acknowledgement()
+    {
+        // This test deliberately performs several HTTP round trips between the first and last
+        // acknowledgement. Give that sequence room even on a busy CI runner; the separate timeout
+        // test below covers the launcher's short fallback deadline.
+        client.Dispose();
+        (opts, client) = await Start(data.Db, TimeSpan.FromSeconds(10));
+        using var stream = await client.GetStreamAsync("/api/events");
+        using var reader = new StreamReader(stream);
+        Assert.Equal("retry: 2000", await reader.ReadLineAsync());
+        Assert.Equal("", await reader.ReadLineAsync());
+        while (opts.Events.Listeners == 0) await Task.Delay(10);
+
+        var first = client.PostAsync("/api/browser/reopen", new StringContent("{}", Encoding.UTF8, "application/json"));
+        var second = client.PostAsync("/api/browser/reopen", new StringContent("{}", Encoding.UTF8, "application/json"));
+        Assert.Equal("event: reopen", await reader.ReadLineAsync());
+        var eventDataLine = await reader.ReadLineAsync();
+        Assert.StartsWith("data: {\"id\":\"", eventDataLine);
+        var id = JsonDocument.Parse(eventDataLine!["data: ".Length..]).RootElement.GetProperty("id").GetString()!;
+        Assert.Equal("", await reader.ReadLineAsync());
+
+        var (wrongStatus, wrong) = await PostAck(new { id = "stale-id" });
+        Assert.Equal(HttpStatusCode.OK, wrongStatus);
+        Assert.False(wrong.GetProperty("acknowledged").GetBoolean());
+        var (ackStatus, ack) = await PostAck(new { id });
+        Assert.Equal(HttpStatusCode.OK, ackStatus);
+        Assert.True(ack.GetProperty("acknowledged").GetBoolean());
+        var (duplicateStatus, duplicate) = await PostAck(new { id });
+        Assert.Equal(HttpStatusCode.OK, duplicateStatus);
+        Assert.True(duplicate.GetProperty("acknowledged").GetBoolean());
+
+        foreach (var responseTask in new[] { first, second })
+        {
+            using var response = await responseTask;
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.True(body.RootElement.GetProperty("notified").GetBoolean());
+        }
+
+        var third = client.PostAsync("/api/browser/reopen", new StringContent("{}", Encoding.UTF8, "application/json"));
+        Assert.Equal("event: reopen", await reader.ReadLineAsync());
+        var nextData = await reader.ReadLineAsync();
+        var nextId = JsonDocument.Parse(nextData!["data: ".Length..]).RootElement.GetProperty("id").GetString()!;
+        Assert.NotEqual(id, nextId);
+        var (staleStatus, stale) = await PostAck(new { id });
+        Assert.Equal(HttpStatusCode.OK, staleStatus);
+        Assert.True(stale.GetProperty("acknowledged").GetBoolean()); // idempotent duplicate; must not complete the new request.
+        Assert.False(third.IsCompleted);
+        var (_, nextAck) = await PostAck(new { id = nextId });
+        Assert.True(nextAck.GetProperty("acknowledged").GetBoolean());
+        using var thirdResponse = await third;
+        using var thirdBody = JsonDocument.Parse(await thirdResponse.Content.ReadAsStringAsync());
+        Assert.True(thirdBody.RootElement.GetProperty("notified").GetBoolean());
+        var (_, noPendingAck) = await PostAck(new { id = "no-pending-request" });
+        Assert.False(noPendingAck.GetProperty("acknowledged").GetBoolean());
+    }
+
+    private async Task<(HttpStatusCode Status, JsonElement Body)> PostAck(object body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/browser/reopen/ack")
+        {
+            Content = new StringContent(JsonText.Stringify(body), Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("Origin", client.BaseAddress!.GetLeftPart(UriPartial.Authority));
+        using var response = await client.SendAsync(request);
+        return (response.StatusCode, JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone());
+    }
+
+    [Fact]
+    public async Task An_unacknowledged_reopen_times_out_as_not_notified_for_launcher_fallback()
+    {
+        client.Dispose();
+        (opts, client) = await Start(data.Db, TimeSpan.FromMilliseconds(120));
+        using var stream = await client.GetStreamAsync("/api/events");
+        using var reader = new StreamReader(stream);
+        Assert.Equal("retry: 2000", await reader.ReadLineAsync());
+        Assert.Equal("", await reader.ReadLineAsync());
+        while (opts.Events.Listeners == 0) await Task.Delay(10);
+
+        // This is the launcher's signal to open a fresh page instead of assuming delivery.
+        Assert.False(await Instance.ReopenPage(client.BaseAddress!.Port));
+        Assert.Equal("event: reopen", await reader.ReadLineAsync());
+        Assert.StartsWith("data: {\"id\":", await reader.ReadLineAsync());
+    }
+
+    [Fact]
+    public async Task A_different_website_cannot_request_a_page_reload()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/browser/reopen")
+        {
+            Content = new StringContent("{}", Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("Origin", "https://example.com");
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        using var ack = new HttpRequestMessage(HttpMethod.Post, "/api/browser/reopen/ack")
+        {
+            Content = new StringContent("{\"id\":\"forged\"}", Encoding.UTF8, "application/json"),
+        };
+        ack.Headers.Add("Origin", "https://example.com");
+        using var ackResponse = await client.SendAsync(ack);
+        Assert.Equal(HttpStatusCode.Forbidden, ackResponse.StatusCode);
+
+        using var missingOrigin = new HttpRequestMessage(HttpMethod.Post, "/api/browser/reopen/ack")
+        {
+            Content = new StringContent("{\"id\":\"forged\"}", Encoding.UTF8, "application/json"),
+        };
+        using var missingOriginResponse = await client.SendAsync(missingOrigin);
+        Assert.Equal(HttpStatusCode.Forbidden, missingOriginResponse.StatusCode);
     }
 
     [Fact]

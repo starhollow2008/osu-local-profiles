@@ -21,6 +21,16 @@ export function countingNoteText(counting: {
 /** A rosu-pp rework (#66) by the month it went live, in the page's language. */
 export function reworkName(version: string): string;
 
+/** A section's show-more control, accounting for attempts collapsed into Recent Plays rows. */
+export function showMore(
+  section: string,
+  returned: number,
+  requested: number,
+  total: number,
+  all?: boolean,
+  represented?: number,
+): string;
+
 /** How Settings asks score rows to look, as `playRow` options. */
 export interface RowLooks {
   starRating: boolean;

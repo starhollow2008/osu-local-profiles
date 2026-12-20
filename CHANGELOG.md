@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.39.0
+
+- **Import more of your osu! profile.** Import from osu! can bring in your public statistics,
+  followers, mapping followers and replays watched, alongside mapped beatmaps. Choose which
+  statistics to show, and whether to refresh them automatically.
+
+- **Your rank history starts at your profile's join date.** The chart fills the time before its
+  first recorded rank with that earliest rank, so the line covers the account's lifetime.
+
+- **Starting the app finds its open page.** It can find an existing instance on another port and
+  ask its open pages, including background tabs, to reload.
+
+- **The player menu stays at the top as you scroll.** Its dedicated bar compacts as you move down
+  the profile.
+
+- **Beatmapsets are easier to browse.** Cards show where each beatmapset came from and can expand
+  on mobile, alongside refinements to profile, beatmapset and rank-chart layouts.
+
 ## 1.38.1
 
 - **Global rank estimates use osu!'s December 2026 ranking data.** The global rank on your profile

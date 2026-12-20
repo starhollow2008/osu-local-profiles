@@ -1,3 +1,4 @@
+using System.Text.Json;
 using OsuLocalProfiles.Clients;
 
 namespace OsuLocalProfiles.Tests;
@@ -37,8 +38,9 @@ public sealed class FavoriteWritesTests : IDisposable
         Favorites.Add(h.Db, Own(h.ProfileId), 4, 1000);
         Favorites.Add(h.Db, Own(h.ProfileId), 5, 2000);
         Assert.Equal([5, 4], Favorites.MissingDetails(h.Db, Own(h.ProfileId), 5));
-        Favorites.SaveDetails(h.Db, Details(4));
+        Favorites.SaveDetails(h.Db, Details(4) with { Source = "Game" });
         Assert.Equal([5], Favorites.MissingDetails(h.Db, Own(h.ProfileId), 5));
+        Assert.Equal("Game", ((JsonElement)Favorites.List(h.Db, Own(h.ProfileId), 10).Single(c => JsonText.Stringify(c["id"]) == "4")["sourceText"]!).GetString());
         // Kept exactly as JSON.stringify wrote it.
         Assert.StartsWith("""{"id":4,"title":"Title 4","artist":"Artist","titleUnicode":null""", (string)h.Db.Scalar("SELECT data FROM beatmapset_details WHERE beatmapset_id = 4")!);
     }
@@ -98,9 +100,9 @@ public sealed class FavoriteWritesTests : IDisposable
     public void A_local_favorite_uses_the_first_nonempty_title_artist_and_mapper_from_its_cached_difficulties()
     {
         h.Db.Run("""
-            INSERT INTO beatmaps (md5, beatmap_id, beatmapset_id, artist, title, version, creator, status, cached_at)
-            VALUES ('first', 10, 14683, '   ', '   ', 'Easy', '   ', 1, 0),
-                   ('second', 11, 14683, 'Artist', 'Title', 'Hard', 'Mapper', 1, 0)
+            INSERT INTO beatmaps (md5, beatmap_id, beatmapset_id, artist, title, version, creator, status, source, cached_at)
+            VALUES ('first', 10, 14683, '   ', '   ', 'Easy', '   ', 1, '', 0),
+                   ('second', 11, 14683, 'Artist', 'Title', 'Hard', 'Mapper', 1, 'Game', 0)
             """);
         Favorites.Add(h.Db, Own(h.ProfileId), 14683, 1000);
 
@@ -108,6 +110,7 @@ public sealed class FavoriteWritesTests : IDisposable
         Assert.Equal("Title", card["title"]);
         Assert.Equal("Artist", card["artist"]);
         Assert.Equal("Mapper", card["creator"]);
+        Assert.Equal("Game", card["sourceText"]);
         Assert.Equal("local", card["source"]);
     }
 }

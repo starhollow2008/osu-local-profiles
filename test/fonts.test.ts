@@ -55,3 +55,26 @@ test('the profile page and the score page both load the fonts', () => {
     assert.ok(html.includes('<link rel="stylesheet" href="/css/fonts.css">'), page);
   }
 });
+
+test('osu-web profile controls use the local Font Awesome Free 5.15.4 solid font', () => {
+  const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
+  assert.ok(html.includes('/vendor/fontawesome/css/fontawesome.min.css'));
+  assert.ok(html.includes('/vendor/fontawesome/css/solid.min.css'));
+
+  const vendor = path.join(web, 'vendor', 'fontawesome');
+  const core = fs.readFileSync(path.join(vendor, 'css', 'fontawesome.min.css'), 'utf8');
+  const solid = fs.readFileSync(path.join(vendor, 'css', 'solid.min.css'), 'utf8');
+  assert.match(core, /Font Awesome Free 5\.15\.4/);
+  assert.match(solid, /Font Awesome 5 Free/);
+  assert.match(solid, /fa-solid-900\.woff2/);
+  assert.ok(fs.existsSync(path.join(vendor, 'webfonts', 'fa-solid-900.woff2')));
+  assert.match(fs.readFileSync(path.join(vendor, 'LICENSE.txt'), 'utf8'), /SIL OFL 1\.1/);
+
+  const page = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
+  assert.match(page, /class="fas fa-users"/);
+  const profileCss = fs.readFileSync(path.join(web, 'css', 'profile.css'), 'utf8');
+  assert.match(profileCss, /#coverEdit svg\s*\{[^}]*width:\s*1em;[^}]*height:\s*1em;/s);
+  const main = fs.readFileSync(path.join(web, 'js', 'main.js'), 'utf8');
+  assert.match(main, /fas fa-user-plus/);
+  assert.match(main, /fas fa-bell/);
+});

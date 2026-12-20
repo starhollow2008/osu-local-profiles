@@ -102,7 +102,7 @@ internal static partial class Server
     private static readonly string[] ModeLabels = ["osu!", "osu!taiko", "osu!catch", "osu!mania"];
 
     /// <summary>A linked account's public details, and when they were fetched (<c>fetchedAt</c>, ms).</summary>
-    private static object LinkedProfile(OsuWebUser user) => new
+    private static object LinkedProfile(OsuWebUser user, Dictionary<string, double?>? retainedStatistics = null) => new
     {
         user.Id,
         FetchedAt = Js.Now(),
@@ -118,6 +118,9 @@ internal static partial class Server
         user.Twitter,
         user.Discord,
         user.Website,
+        user.FollowerCount,
+        user.MappingFollowerCount,
+        Statistics = retainedStatistics ?? user.Statistics,
     };
 
     private static string Plural(double n, string one) => $"{Js.NumberToString(n)} {one}{(n == 1 ? "" : "s")}";
@@ -191,7 +194,16 @@ internal static partial class Server
             return;
         }
         var user = await opts.Osu.LookupUser(Js.NumberToString(current.LinkedUserId));
-        Settings.SettingsStore.Update(db, id, JsonText.From(new { linkedUsername = user.Username, linkedProfile = LinkedProfile(user) }), fallbacks);
+        Dictionary<string, double?>? retainedStatistics = null;
+        // Keep the last imported snapshot when automatic statistics refresh is off.
+        if (current.LinkedProfile is { ValueKind: JsonValueKind.Object } oldProfile &&
+            Js.Get(oldProfile, "statistics") is { ValueKind: JsonValueKind.Object } oldStats &&
+            Js.Get(body, "refreshStats") is not { ValueKind: JsonValueKind.True })
+        {
+            retainedStatistics = oldStats.Deserialize<Dictionary<string, double?>>();
+        }
+        var linkedProfile = LinkedProfile(user, retainedStatistics);
+        Settings.SettingsStore.Update(db, id, JsonText.From(new { linkedUsername = user.Username, linkedProfile }), fallbacks);
         opts.Events.Broadcast("identity", new { linked = user.Id });
         await Json(context, IdentityAnswer(opts, id, new { ok = true, fetched = true, user, settings = Settings.SettingsStore.Get(db, id, fallbacks) }));
     }
@@ -240,7 +252,32 @@ internal static partial class Server
             ["linkedPreviousNames"] = user.PreviousUsernames,
             // The list has now actually been asked for, which is what makes it safe to act on.
             ["linkedNamesKnown"] = true,
+            ["useOsuProfileStats"] = Want("profileStats", false),
+            ["showFollowers"] = Want("followers", false),
+            ["showMappingFollowers"] = Want("mappingFollowers", false),
+            ["showReplaysWatchedByOthers"] = Want("replaysWatchedByOthers", false),
         };
+        if (Want("profileStats", false))
+        {
+            if (user.Statistics is { Count: > 0 } profileStats && profileStats.Values.Any(value => value is not null))
+                done.Add("profile stats");
+            else failures.Add("profile statistics: osu! did not include them on this profile page");
+        }
+        if (Want("followers", false))
+        {
+            if (user.FollowerCount is { } followers) done.Add("followers");
+            else failures.Add("followers: osu! did not include the count on this profile page");
+        }
+        if (Want("mappingFollowers", false))
+        {
+            if (user.MappingFollowerCount is { } mappingFollowers) done.Add("mapping followers");
+            else failures.Add("mapping followers: osu! did not include the count on this profile page");
+        }
+        if (Want("replaysWatchedByOthers", false))
+        {
+            if (user.Statistics?.GetValueOrDefault("replays_watched_by_others") is not null) done.Add("replays watched by others");
+            else failures.Add("replays watched by others: osu! did not include the count on this profile page");
+        }
         if (Want("country", true))
         {
             if (!string.IsNullOrEmpty(user.CountryCode))

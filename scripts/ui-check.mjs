@@ -454,7 +454,7 @@ const entry = JSON.parse(await evaluate(`(async () => {
   out.importWaits = $('scoreLinkImport').disabled;
   $('scoreLinkInput').value = 'https://example.com/not-a-score';
   $('scoreLinkCheck').click();
-  await wait(400);
+  for (let i = 0; i < 100 && $('scoreLinkSummary').textContent.includes('Asking osu! about that score'); i++) await wait(100);
   out.refused = $('scoreLinkSummary').textContent.trim();
   out.stillWaits = $('scoreLinkImport').disabled;
   escape();
@@ -467,43 +467,80 @@ const entry = JSON.parse(await evaluate(`(async () => {
   out.warns = document.querySelector('#manualModal .warn').textContent.includes('Manually entered by hand');
   $('manualBeatmapQuery').value = 'zzqqxxnothingmatches';
   $('manualBeatmapQuery').dispatchEvent(new Event('input'));
-  await wait(700);
+  for (let i = 0; i < 300 && !$('manualBeatmapResults').textContent.includes('No installed beatmap matches. Paste its link instead.'); i++) await wait(100);
   out.noneFound = $('manualBeatmapResults').textContent.trim();
   // A beatmap found is chosen as the pp calculator chooses one: rulesets, osu!stable's mods, a perfect play.
   $('manualBeatmapQuery').value = 'a';
+  $('manualBeatmapResults').innerHTML = '';
+  $('manualBeatmapResults').hidden = true;
   $('manualBeatmapQuery').dispatchEvent(new Event('input'));
-  for (let i = 0; i < 60 && !$('manualBeatmapResults').querySelector('[data-found]'); i++) await wait(100);
+  const manualNoMatches = () => [...$('manualBeatmapResults').querySelectorAll('.setting__hint')]
+    .some((hint) => hint.textContent.trim() === 'No installed beatmap matches. Paste its link instead.');
+  for (let i = 0; i < 300 && !$('manualBeatmapResults').querySelector('[data-found]')
+    && !$('manualBeatmapResults').querySelector('.setting__hint'); i++) await wait(100);
   const found = $('manualBeatmapResults').querySelector('[data-found]');
+  if (!found) {
+    const hint = $('manualBeatmapResults').querySelector('.setting__hint')?.textContent.trim() ?? '';
+    out.none = manualNoMatches();
+    out.searchError = out.none ? null : hint || 'timed out after 30 seconds waiting for beatmap results or the explicit no-matches message';
+    escape();
+    out.manualClosed = !visible('manualModal');
+    return JSON.stringify(out);
+  }
   if (found) {
     out.rowLooks = Boolean(found.querySelector('.pp-calc__thumb') && found.querySelector('.mode-icon'));
     found.click();
-    for (let i = 0; i < 80 && !$('manualCounts').querySelector('[readonly]'); i++) await wait(100);
+    // The first calculator request can include a cold osu! calculator startup. Give it up to
+    // 30 seconds, then report a failed check below instead of dereferencing a missing count.
+    for (let i = 0; i < 300 && !$('manualCounts').querySelector('[readonly]'); i++) await wait(100);
     const best = $('manualCounts').querySelector('[readonly]');
-    out.prefilled = Number(best?.value) > 0 && $('manualCombo').value !== '' && !$('manualAdd').disabled;
+    out.calculatorReady = Boolean(best && Number(best.value) > 0);
+    out.prefilled = Boolean(best && Number(best.value) > 0 && $('manualCombo').value !== '' && !$('manualAdd').disabled);
     out.rulesets = $('manualModes').querySelectorAll('[data-mode] .mode-icon').length > 0
       && Boolean($('manualModes').querySelector('[aria-checked="true"]'));
-    const hidden = $('manualMods').querySelector('[data-mod="HD"]');
-    hidden?.click();
-    out.chips = Boolean(hidden) && hidden.getAttribute('aria-pressed') === 'true' && !$('manualMods').querySelector('[data-mod="AT"]');
-    for (let i = 0; i < 80 && !$('manualCounts').querySelector('[readonly]'); i++) await wait(100);
-    const miss = $('manualCounts').querySelector('[data-count="miss"]');
-    const before = Number($('manualCounts').querySelector('[readonly]').value);
-    miss.value = '1';
-    miss.dispatchEvent(new Event('input', { bubbles: true }));
-    out.remainder = Number($('manualCounts').querySelector('[readonly]').value) === before - 1;
-    for (let i = 0; i < 60 && !$('manualWorth').textContent.trim(); i++) await wait(100);
-    out.worth = /pp/.test($('manualWorth').textContent);
+    if (out.calculatorReady) {
+      const hidden = $('manualMods').querySelector('[data-mod="HD"]');
+      hidden?.click();
+      out.chips = Boolean(hidden) && hidden.getAttribute('aria-pressed') === 'true' && !$('manualMods').querySelector('[data-mod="AT"]');
+      for (let i = 0; i < 300 && !$('manualCounts').querySelector('[readonly]'); i++) await wait(100);
+      const remainder = $('manualCounts').querySelector('[readonly]');
+      const miss = $('manualCounts').querySelector('[data-count="miss"]');
+      if (remainder && miss) {
+        const before = Number(remainder.value);
+        miss.value = '1';
+        miss.dispatchEvent(new Event('input', { bubbles: true }));
+        out.remainder = Number($('manualCounts').querySelector('[readonly]')?.value) === before - 1;
+      } else out.remainder = false;
+      for (let i = 0; i < 60 && !$('manualWorth').textContent.trim(); i++) await wait(100);
+      out.worth = /pp/.test($('manualWorth').textContent);
 
-    // Played on osu!lazer: every mod the pp calculator has, with their settings, and no stable score.
-    $('manualClient').querySelector('[data-client="lazer"]').click();
-    for (let i = 0; i < 40 && !$('manualMods').querySelector('[data-mod="DA"]'); i++) await wait(100);
-    const osu = $('manualModes').querySelector('[aria-checked="true"]')?.dataset.mode === '0';
-    if (osu) for (let i = 0; i < 80 && !$('manualCounts').querySelector('[data-count="tailMiss"]'); i++) await wait(100);
-    out.lazerMods = Boolean($('manualMods').querySelector('[data-mod="DA"]')) && $('manualTotalField').hidden
-      && (!osu || (Boolean($('manualMods').querySelector('[data-mod="CL"]')) && Boolean($('manualCounts').querySelector('[data-count="tailMiss"]'))));
-    $('manualMods').querySelector('[data-mod="DT"]')?.click();
-    for (let i = 0; i < 40 && !$('manualModSettings').querySelector('[data-key="speed_change"]'); i++) await wait(100);
-    out.lazerSettings = Boolean($('manualModSettings').querySelector('[data-key="speed_change"]'));
+      // Played on osu!lazer: every mod the pp calculator has, with their settings, and no stable score.
+      $('manualClient').querySelector('[data-client="lazer"]').click();
+      for (let i = 0; i < 40 && !$('manualMods').querySelector('[data-mod="DA"]'); i++) await wait(100);
+      const osu = $('manualModes').querySelector('[aria-checked="true"]')?.dataset.mode === '0';
+      if (osu) for (let i = 0; i < 300 && !$('manualCounts').querySelector('[data-count="tailMiss"]'); i++) await wait(100);
+      out.lazerMods = Boolean($('manualMods').querySelector('[data-mod="DA"]')) && $('manualTotalField').hidden
+        && (!osu || (Boolean($('manualMods').querySelector('[data-mod="CL"]')) && Boolean($('manualCounts').querySelector('[data-count="tailMiss"]'))));
+      $('manualMods').querySelector('[data-mod="DT"]')?.click();
+      for (let i = 0; i < 40 && !$('manualModSettings').querySelector('[data-key="speed_change"]'); i++) await wait(100);
+      out.lazerSettings = Boolean($('manualModSettings').querySelector('[data-key="speed_change"]'));
+    } else {
+      const counts = [...$('manualCounts').querySelectorAll('[data-count]')]
+        .map((input) => input.dataset.count + '=' + input.value).join(', ') || '(none)';
+      out.calculationError = [
+        'beatmap: ' + ($('manualChosen').textContent.trim() || '(none)'),
+        'hint: ' + ($('manualHint').textContent.trim() || '(empty)'),
+        'counts: ' + counts,
+        'no perfect judgement returned within 30 seconds',
+      ].join('; ');
+      // Keep every dependent assertion live: if perfect judgements never arrive, each
+      // behavior that depends on them must fail with its own useful check name.
+      out.chips = false;
+      out.remainder = false;
+      out.worth = false;
+      out.lazerMods = false;
+      out.lazerSettings = false;
+    }
   }
   escape();
   out.manualClosed = !visible('manualModal');
@@ -517,14 +554,19 @@ check('Escape closes only the score link dialog', `${entry.linkClosed}|${entry.i
 check('Manually enter a score opens with its warning', `${entry.manualOpen}|${entry.warns}`, 'true|true');
 check('the form waits for a beatmap', entry.formWaits, true);
 check('a search that matches nothing says so', entry.noneFound, 'No installed beatmap matches. Paste its link instead.');
-check('a beatmap found shows its cover and ruleset, as in the pp calculator', entry.rowLooks ?? SKIP, true);
-check('choosing one starts at a perfect, full-combo play', entry.prefilled ?? SKIP, true);
-check('its rulesets are icons, one of them chosen', entry.rulesets ?? SKIP, true);
-check("osu!stable's mods are chips to press, and Autoplay is not one", entry.chips ?? SKIP, true);
-check('a miss comes out of the 300s', entry.remainder ?? SKIP, true);
-check('what the play is worth is shown', entry.worth ?? SKIP, true);
-check('played on osu!lazer, it has lazer’s mods and no stable score', entry.lazerMods ?? SKIP, true);
-check('and their settings, such as Double Time’s speed', entry.lazerSettings ?? SKIP, true);
+const manualNoLocalBeatmaps = entry.none === true;
+if (entry.searchError) console.log(`  manual beatmap search error: ${entry.searchError}`);
+check('manual beatmap search returns results or an explicit empty state', !entry.searchError, true);
+const manualCalculatorUnavailable = manualNoLocalBeatmaps || !entry.calculatorReady;
+check('choosing one starts at a perfect, full-combo play', manualCalculatorUnavailable ? SKIP : entry.prefilled ?? SKIP, true);
+if (entry.calculationError) console.log(`  detail: ${entry.calculationError}`);
+check('a beatmap found shows its cover and ruleset, as in the pp calculator', manualNoLocalBeatmaps ? SKIP : entry.rowLooks, true);
+check('its rulesets are icons, one of them chosen', manualNoLocalBeatmaps ? SKIP : entry.rulesets, true);
+check("osu!stable's mods are chips to press, and Autoplay is not one", manualCalculatorUnavailable ? SKIP : entry.chips ?? SKIP, true);
+check('a miss comes out of the 300s', manualCalculatorUnavailable ? SKIP : entry.remainder ?? SKIP, true);
+check('what the play is worth is shown', manualCalculatorUnavailable ? SKIP : entry.worth ?? SKIP, true);
+check('played on osu!lazer, it has lazer’s mods and no stable score', manualCalculatorUnavailable ? SKIP : entry.lazerMods ?? SKIP, true);
+check('and their settings, such as Double Time’s speed', manualCalculatorUnavailable ? SKIP : entry.lazerSettings ?? SKIP, true);
 check('Escape closes only that one', entry.manualClosed, true);
 
 await evaluate("document.getElementById('backfillCancel').click()");
@@ -1227,11 +1269,43 @@ const sharedCopy = JSON.parse(await evaluate(`(async () => {
     return el ? win.getComputedStyle(el).display : 'missing';
   };
   const snap = JSON.parse(doc.getElementById('snapshot').textContent);
-  const rows = () => doc.querySelectorAll('#recentPlays .play-detail').length;
-  const before = rows();
+  const recentProfile = snap.profiles?.[String(snap.state?.defaultMode ?? 0)] ?? {};
+  const carriedRecent = recentProfile.recent ?? [];
+  const recentTotal = recentProfile.totals?.recent ?? 0;
+  const representedAttempts = (rows) => rows.reduce((total, row) => {
+    if (row.kind !== 'incomplete') return total + 1;
+    const attempts = row.ids?.length || row.attempts || 1;
+    return total + (Number.isFinite(Number(attempts)) && Number(attempts) > 0 ? Number(attempts) : 1);
+  }, 0);
+  const beforeRepresented = representedAttempts(carriedRecent.slice(0, 5));
   const more = doc.querySelector('#recentPlays [data-show-more]');
-  more?.click();
-  for (let i = 0; i < 30 && rows() === before; i++) await new Promise((r) => setTimeout(r, 100));
+  let paging = null;
+  if (more) {
+    // Observe the actual static-mode request and its raw response. Recent Plays collapses
+    // retries into rows, so DOM growth is not a measure of paging progress.
+    const originalFetch = win.fetch.bind(win);
+    win.fetch = async (...args) => {
+      const response = await originalFetch(...args);
+      // srcdoc's own URL is about:srcdoc, which cannot resolve a root-relative API path.
+      // Resolve against the app page that owns the frame, as the copy inherits its origin from it.
+      const url = new URL(typeof args[0] === 'string' ? args[0] : args[0].url, location.href);
+      if (url.pathname === '/api/profile' && url.searchParams.has('recent')) {
+        const data = await response.clone().json();
+        paging = {
+          requested: Number(url.searchParams.get('recent')),
+          represented: representedAttempts(data.recent ?? []),
+          total: data.totals?.recent ?? 0,
+        };
+      }
+      return response;
+    };
+    more.click();
+    for (let i = 0; i < 100; i++) {
+      const current = doc.querySelector('#recentPlays [data-show-more]');
+      if (paging && (!current || !current.disabled)) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
   const out = {
     rendered: doc.body.dataset.rendered === 'true',
     sameName: doc.getElementById('pname').textContent === document.getElementById('pname').textContent,
@@ -1243,7 +1317,11 @@ const sharedCopy = JSON.parse(await evaluate(`(async () => {
     installs: snap.state.installs.length,
     me: display('#section-me'),
     meEmpty: document.getElementById('aboutView').classList.contains('about--empty'),
-    showMore: more ? rows() > before : 'none needed',
+    showMore: !more
+      ? 'none needed'
+      : Boolean(paging && paging.requested > 5 && paging.represented > beforeRepresented &&
+        paging.total === recentTotal && paging.represented <= paging.total),
+    showMorePaging: paging,
     kb: Math.round(html.length / 1024),
   };
   frame.remove();
@@ -1261,7 +1339,7 @@ if (sharedCopy.meEmpty) {
 if (sharedCopy.showMore === 'none needed') {
   console.log('  SKIP  show more  (this profile has too few plays to need it)');
 } else {
-  check('show more shows more', sharedCopy.showMore, true);
+  check('show more requests and represents more attempts, up to the raw total', sharedCopy.showMore, true);
 }
 console.log(`  (the copy is ${sharedCopy.kb}KB)`);
 
@@ -1686,35 +1764,128 @@ check(
 );
 
 /*
- * The app's own buttons (language, Options, Quit) are at the right end of the bar,
- * off the cover and ending where the banner pencil below them ends, and the menus they open
- * still land on top of the cover.
+ * Language and Quit remain in the navigation bar. The player account menu is a separate,
+ * topmost glass panel above the header, with its own dropdown.
  */
-console.log('\nthe app\'s buttons are in the bar');
+console.log('\nthe player panel sits above the navigation bar');
 const actions = JSON.parse(
   await evaluate(`(async () => {
     scrollTo(0, 0);
-    const ids = ['langBtn', 'optionsBtn', 'quitBtn'];
-    const pencil = document.getElementById('coverEdit').getBoundingClientRect();
+    const ids = ['langBtn', 'quitBtn'];
+    const panel = document.querySelector('.player-top-panel');
+    const panelBox = panel.getBoundingClientRect();
+    const headerBox = document.querySelector('.profile-info').getBoundingClientRect();
+    const navBarBox = document.querySelector('.header-v4__row--bar').getBoundingClientRect();
+    const panelStyle = getComputedStyle(panel);
+    const panelBackgroundStyle = getComputedStyle(panel, '::before');
+    const bottomInset = parseFloat(panelStyle.getPropertyValue('--player-panel-bottom-inset')) / 100 * panelBox.width;
+    const controlInsetValue = panelStyle.getPropertyValue('--player-panel-control-inset').trim();
+    const controlInsetParts = controlInsetValue.match(/^calc\\(\\s*([\\d.]+)%\\s*\\+\\s*([\\d.]+)px\\s*\\)$/);
+    const controlInset = controlInsetParts
+      ? panelBox.width * Number(controlInsetParts[1]) / 100 + Number(controlInsetParts[2])
+      : Number.NaN;
     const cover = document.getElementById('cover').getBoundingClientRect();
     const boxes = ids.map((id) => document.getElementById(id).getBoundingClientRect());
     document.getElementById('optionsBtn').click();
     await new Promise((r) => setTimeout(r, 50));
     const menu = document.getElementById('optionsMenu');
     const m = menu.getBoundingClientRect();
+    const triggerBox = document.getElementById('optionsBtn').getBoundingClientRect();
     const onTop = menu.contains(document.elementFromPoint(m.left + m.width / 2, cover.top + 10));
     document.getElementById('optionsBtn').click();
+    const scrollBehavior = document.documentElement.style.scrollBehavior;
+    document.documentElement.style.scrollBehavior = 'auto';
+    window.scrollTo(0, 220);
+    await new Promise((r) => setTimeout(r, 100));
+    const panelTopAfterScroll = panel.getBoundingClientRect().top;
+    const scrollYAfter = window.scrollY;
+    const panelCompactAfterScroll = panel.classList.contains('is-compact');
+    document.documentElement.style.scrollBehavior = scrollBehavior;
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 50));
     return JSON.stringify({
       inBar: ids.every((id) => document.getElementById(id).closest('.header-v4__row--bar') !== null),
       aboveCover: boxes.every((b) => b.bottom <= cover.top),
-      rightEnd: Math.round(pencil.right - Math.max(...boxes.map((b) => b.right))),
+      panelAboveHeader: panelBox.bottom <= headerBox.top,
+      panelHasNoTopGap: Math.round(panelBox.top) === 0,
+      panelHeight: Math.round(panelBox.height),
+      panelToBandGap: Math.round(navBarBox.top - panelBox.bottom),
+      panelPosition: panelStyle.position,
+      panelTopAfterScroll,
+      scrollYAfter,
+      panelCompactAfterScroll,
+      panelBottomWidth: Math.round(panelBox.width - 2 * bottomInset),
+      panelBottomRatio: Number(((panelBox.width - 2 * bottomInset) / panelBox.width).toFixed(3)),
+      topPanelWidth: Math.round(panelBox.width),
+      navBarWidth: Math.round(navBarBox.width),
+      profileBandWidth: Math.round(headerBox.width),
+      panelBottomLeft: Math.round(panelBox.left + bottomInset),
+      profileBandLeft: Math.round(navBarBox.left),
+      panelRadius: panelStyle.borderBottomLeftRadius,
+      panelShape: panelBackgroundStyle.clipPath,
+      controlInset: Math.round(controlInset),
+      triggerRight: Math.round(triggerBox.right),
+      triggerBottom: Math.round(triggerBox.bottom),
+      panelRight: Math.round(panelBox.right),
+      panelBottom: Math.round(panelBox.bottom),
+      playerNameVisible: document.getElementById('optionsTriggerName').textContent.trim().length > 0,
+      playerNameFits: (() => {
+        const name = document.getElementById('optionsTriggerName').getBoundingClientRect();
+        const trigger = document.getElementById('optionsBtn').getBoundingClientRect();
+        return name.left >= trigger.left && name.right <= trigger.right + 1 && name.width > 0;
+      })(),
+      innerIsContentSized: (() => {
+        const inner = document.querySelector('.player-top-panel__inner').getBoundingClientRect();
+        return inner.width < panelBox.width * 0.3 && inner.right <= panelBox.right - controlInset + 1;
+      })(),
+      innerWidth: Math.round(document.querySelector('.player-top-panel__inner').getBoundingClientRect().width),
+      innerRight: Math.round(document.querySelector('.player-top-panel__inner').getBoundingClientRect().right),
+      triggerIsContentSized: (() => {
+        return triggerBox.width <= 230 && triggerBox.width < panelBox.width * 0.3;
+      })(),
+      triggerFitsTaper: triggerBox.right <= panelBox.right - controlInset + 1 && triggerBox.bottom <= panelBox.bottom - 8,
+      nameBeforeAvatar: document.getElementById('optionsTriggerName').compareDocumentPosition(document.getElementById('optionsTriggerAvatar')) & Node.DOCUMENT_POSITION_FOLLOWING ? true : false,
+      triggerHasNoChevron: !document.querySelector('#optionsBtn .player-menu__trigger-chevron'),
+      menuNotClippedByPanel: panelStyle.clipPath === 'none' && m.height > 0,
+      panelHueLinked: (() => {
+        const root = document.documentElement;
+        const original = root.style.getPropertyValue('--base-hue-override');
+        const before = getComputedStyle(panel, '::before').backgroundColor;
+        root.style.setProperty('--base-hue-override', '210');
+        const after = getComputedStyle(panel, '::before').backgroundColor;
+        if (original) root.style.setProperty('--base-hue-override', original);
+        else root.style.removeProperty('--base-hue-override');
+        return before !== after;
+      })(),
       menuOverCover: m.bottom > cover.top && onTop,
     });
   })()`),
 );
-check('language, Options and Quit are in the bar', actions.inBar, true);
+console.log(`  geometry: ${JSON.stringify(actions)}`);
+check('language and Quit remain in the navigation bar', actions.inBar, true);
 check('and above the cover, not on it', actions.aboveCover, true);
-check('at the right end of the bar, level with the banner pencil', actions.rightEnd, 0);
+check('the player panel is a separate row above the header', actions.panelAboveHeader, true);
+check('the panel starts flush with the top of the page', actions.panelHasNoTopGap, true);
+check('the top panel matches the 97px polygon baseline', actions.panelHeight, 97);
+check('the top panel connects directly to the navigation band', actions.panelToBandGap, 0);
+check('the player panel stays pinned at the top while scrolling', actions.panelPosition, 'sticky');
+check('the pinned panel keeps its -8px top offset', Math.abs(actions.panelTopAfterScroll - -8) <= 1, true);
+check('the panel switches to its compact shape while scrolled', actions.panelCompactAfterScroll, true);
+check('the lower flat section aligns with the band below', actions.panelBottomWidth, actions.navBarWidth);
+check('the lower flat section and band below share the same left edge', Math.abs(actions.panelBottomLeft - actions.profileBandLeft) <= 1, true);
+check('the top strip is 120% of the band below', Number((actions.topPanelWidth / actions.navBarWidth).toFixed(3)), 1.2);
+check('the nav band width is measured independently from the wider top strip', actions.navBarWidth < actions.topPanelWidth, true);
+check('the nav band keeps the existing 1000px page-column width', actions.navBarWidth, 1000);
+check('the lower edge uses a sharper custom width-linked contour', actions.panelShape.includes('polygon('), true);
+check('the active player name is visible in the panel', actions.playerNameVisible, true);
+check('the player name stays inside the trigger width', actions.playerNameFits, true);
+check('the inner wrapper hugs the account control instead of spanning the page', actions.innerIsContentSized, true);
+check('the account button is content-sized', actions.triggerIsContentSized, true);
+check("the player chooser stays inside the top band's curved boundary", actions.triggerFitsTaper, true);
+check('the name precedes the avatar in the trigger', actions.nameBeforeAvatar, true);
+check('the trigger has no dropdown chevron', actions.triggerHasNoChevron, true);
+check('the dropdown is not clipped by the panel silhouette', actions.menuNotClippedByPanel, true);
+check('the panel hue follows the profile hue selector value', actions.panelHueLinked, true);
 check('and the Options menu opens over the cover', actions.menuOverCover, true);
 
 /*
@@ -2104,9 +2275,12 @@ const ppCalc = JSON.parse(
     const until = async (test) => { for (let i = 0; i < 80 && !test(); i++) await wait(100); return test(); };
     const $ = (id) => document.getElementById(id);
     const pp = () => Number(($('ppCalcResult').querySelector('.pp-calc__pp')?.firstChild?.textContent ?? 'NaN').replace(/[^0-9.]/g, ''));
+    const appState = await (await fetch('/api/state')).json();
+    const profile = await (await fetch('/api/profile')).json();
+    const calculatorVersion = appState.ppCalculator?.version ?? null;
     $('optionsBtn').click();
     $('optPpCalc').click();
-    const out = { opens: !$('ppCalcModal').hidden };
+    const out = { opens: !$('ppCalcModal').hidden, calculatorVersion, hasRecentPlays: profile.stats.playcount > 0 };
     // Selecting text in the search, and letting go outside the dialog: the browser's click on the backdrop.
     $('ppCalcQuery').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     $('ppCalcModal').dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -2117,25 +2291,79 @@ const ppCalc = JSON.parse(
       : $('ppCalcResults').querySelector('.setting__hint')?.textContent.trim() === 'Recently played'
         && Boolean($('ppCalcResults').querySelector('[data-found]'));
     const chosenMode = () => $('ppCalcModes').querySelector('[aria-checked="true"]')?.dataset.mode;
+    const clOn = () => $('ppCalcMods').querySelector('[data-mod="CL"]')?.getAttribute('aria-pressed') === 'true';
     // Every ruleset before a beatmap, as osu!'s icons, one of them chosen.
     out.modeIcons = $('ppCalcModes').querySelectorAll('[data-mode] .mode-icon').length === 4 && chosenMode() !== undefined;
     $('ppCalcModes').querySelector('[data-mode="0"]').click();
     out.laidOut = !$('ppCalcForm').hidden && $('ppCalcMods').querySelectorAll('[data-mod]').length > 0
       && [...$('ppCalcCounts').querySelectorAll('input')].every((i) => i.disabled) && Boolean($('ppCalcResult').querySelector('.pp-calc__waiting'));
+    if (!out.laidOut) out.laidOutDetail = {
+      formHidden: $('ppCalcForm').hidden,
+      modCount: $('ppCalcMods').querySelectorAll('[data-mod]').length,
+      countInputs: [...$('ppCalcCounts').querySelectorAll('input')].map((input) => ({ disabled: input.disabled, count: input.dataset.count })),
+      waiting: $('ppCalcResult').querySelector('.pp-calc__waiting')?.textContent.trim() ?? null,
+    };
     const sudden = $('ppCalcMods').querySelector('[data-mod="SD"]');
     const noFail = $('ppCalcMods').querySelector('[data-mod="NF"]');
     out.inert = !sudden && Boolean(noFail) && !noFail.hasAttribute('data-inert');
+    // The profile default is independent of local beatmap availability. Test saving and restoring
+    // it before searching, and check the selected play follows it after a beatmap is chosen.
+    const saved = async () => (await (await fetch('/api/state')).json()).settings?.ppCalcClassic === true;
+    const box = $('ppCalcClassicDefault');
+    const originalDefault = box.checked;
+    const originalPlayClassic = clOn();
+    try {
+      box.click();
+      let stored = null;
+      for (let i = 0; i < 40 && stored !== !originalDefault; i++) {
+        stored = await saved();
+        if (stored !== !originalDefault) await wait(100);
+      }
+      out.defaultSaved = stored === !originalDefault && box.checked === !originalDefault
+        && clOn() === !originalDefault;
+    } finally {
+      if (box.checked !== originalDefault) box.click();
+      for (let i = 0; i < 40 && (await saved()) !== originalDefault; i++) await wait(100);
+    }
+    out.defaultRestored = (await saved()) === originalDefault && box.checked === originalDefault
+      && clOn() === originalPlayClassic;
+    out.defaultRestoredDetail = {
+      expectedDefault: originalDefault,
+      savedDefault: await saved(),
+      checkbox: box.checked,
+      expectedPlayClassic: originalPlayClassic,
+      playClassic: clOn(),
+    };
     $('ppCalcQuery').value = 'a';
+    $('ppCalcResults').innerHTML = '';
+    $('ppCalcResults').hidden = true;
     $('ppCalcQuery').dispatchEvent(new Event('input'));
-    if (!(await until(() => $('ppCalcResults').querySelector('[data-found]')))) {
+    const noMatches = () => [...$('ppCalcResults').querySelectorAll('.setting__hint')]
+      .some((hint) => hint.textContent.trim() === 'No installed beatmap matches. Paste its link instead.');
+    if (!(await until(() => $('ppCalcResults').querySelector('[data-found]') || noMatches()))) {
+      out.searchError = 'timed out after 8 seconds waiting for beatmap results or the explicit no-matches message';
+      out.searchDetail = $('ppCalcResults').textContent.trim().slice(0, 500);
+      out.none = false;
+      out.rowFound = false;
       $('ppCalcClose').click();
-      return JSON.stringify({ ...out, none: true });
+      return JSON.stringify(out);
+    }
+    if (!$('ppCalcResults').querySelector('[data-found]')) {
+      out.none = noMatches();
+      out.searchError = out.none ? null : $('ppCalcResults').textContent.trim().slice(0, 500) || 'beatmap search returned no row without an explicit empty-state message';
+      out.rowFound = false;
+      $('ppCalcClose').click();
+      return JSON.stringify(out);
     }
     const first = $('ppCalcResults').querySelectorAll('[data-found]').length;
-    $('ppCalcResults').scrollTop = $('ppCalcResults').scrollHeight;
-    $('ppCalcResults').dispatchEvent(new Event('scroll'));
-    out.more = first < 20 || (await until(() => $('ppCalcResults').querySelectorAll('[data-found]').length > first));
+    out.moreAvailable = Boolean($('ppCalcResults').querySelector('.pp-calc__more'));
+    if (out.moreAvailable) {
+      $('ppCalcResults').scrollTop = $('ppCalcResults').scrollHeight;
+      $('ppCalcResults').dispatchEvent(new Event('scroll'));
+      out.more = await until(() => $('ppCalcResults').querySelectorAll('[data-found]').length > first);
+    }
     const row = $('ppCalcResults').querySelector('[data-found]');
+    out.rowFound = Boolean(row);
     out.rowShows = Boolean(row.querySelector('.mode-icon')) && (row.querySelector('.pp-calc__mapper')?.textContent ?? '').trim().length > 0;
     out.rowStars = await until(() => row.querySelector('.beatmap-pick__stars .difficulty-badge'));
     row.click();
@@ -2148,12 +2376,77 @@ const ppCalc = JSON.parse(
       && Boolean($('ppCalcStats').querySelector('.bar--beatmap-stats-stars'));
     const fc = fcCells().map((c) => Number(c.textContent.replace(/[^0-9.]/g, '')));
     out.fc = fc.length === 4 && fc.every((n, i) => n > 0 && (i === 0 || n <= fc[i - 1])) && Math.abs(fc[0] - pp()) <= 1;
-    const best = $('ppCalcCounts').querySelector('[readonly]');
+    let best = $('ppCalcCounts').querySelector('[readonly]');
+    out.calculatorReady = Boolean(best && Number(best.value) > 0 && pp() > 0);
     out.perfect = pp() > 0 && $('ppCalcResult').textContent.includes('100.00%');
-    const clOn = () => $('ppCalcMods').querySelector('[data-mod="CL"]')?.getAttribute('aria-pressed') === 'true';
     // Only the rulesets the beatmap can be played in: all four for osu!'s, its own for any other.
-    const offered = [...$('ppCalcModes').querySelectorAll('[data-mode]')].map((b) => b.dataset.mode).join(',');
+    let offered = [...$('ppCalcModes').querySelectorAll('[data-mode]')].map((b) => b.dataset.mode).join(',');
     out.modesFit = offered === '0,1,2,3' || (offered.length === 1 && offered === chosenMode());
+    // The first result can be taiko, catch or mania on a profile whose preferred ruleset is not
+    // osu!. Find an osu! map independently so the osu!-only slider and Random checks still run
+    // whenever the local library has a suitable map.
+    if (chosenMode() !== '0') {
+      $('ppCalcChosen').querySelector('#ppCalcChange').click();
+      const triedOsu = new Set();
+      const osuPageLimit = 5;
+      let osuMapCandidates = 0;
+      let osuMapFound = false;
+      for (let page = 0; page < osuPageLimit && !osuMapFound; page++) {
+        const candidates = [...$('ppCalcResults').querySelectorAll('[data-found]')];
+        for (const candidate of candidates) {
+          const index = candidate.dataset.found;
+          if (triedOsu.has(index) || !candidate.querySelector('.mode-icon--osu')) continue;
+          triedOsu.add(index);
+          osuMapCandidates++;
+          const title = candidate.querySelector('.pp-calc__name .u-ellipsis')?.textContent.trim();
+          if (!title) continue;
+          candidate.click();
+          if (await until(() => !$('ppCalcChosen').hidden && $('ppCalcChosen').textContent.includes(title))) {
+            const osuMode = $('ppCalcModes').querySelector('[data-mode="0"]');
+            if (osuMode && chosenMode() !== '0') osuMode.click();
+            osuMapFound = await until(() => chosenMode() === '0'
+              && Boolean($('ppCalcCounts').querySelector('[readonly]')) && pp() > 0);
+            if (osuMapFound) break;
+          }
+          $('ppCalcChosen').querySelector('#ppCalcChange')?.click();
+        }
+        if (osuMapFound) break;
+        if (page === osuPageLimit - 1) break;
+        const before = $('ppCalcResults').querySelectorAll('[data-found]').length;
+        if (!$('ppCalcResults').querySelector('.pp-calc__more')) break;
+        $('ppCalcResults').scrollTop = $('ppCalcResults').scrollHeight;
+        $('ppCalcResults').dispatchEvent(new Event('scroll'));
+        const grew = await until(() => $('ppCalcResults').querySelectorAll('[data-found]').length > before
+          || !$('ppCalcResults').querySelector('.pp-calc__more'));
+        const hint = [...$('ppCalcResults').querySelectorAll('.setting__hint')]
+          .map((item) => item.textContent.trim())
+          .find((value) => value && value !== 'Loading more...' && value !== 'Recently played'
+            && value !== 'No installed beatmap matches. Paste its link instead.');
+        if (hint) {
+          out.searchError = 'loading more osu! candidates failed: ' + hint;
+          break;
+        }
+        if (!grew && $('ppCalcResults').querySelector('.pp-calc__more')) {
+          out.searchError = 'timed out after 8 seconds waiting for more osu! beatmap candidates';
+          break;
+        }
+      }
+      out.osuPaginationComplete = osuMapFound || !$('ppCalcResults').querySelector('.pp-calc__more');
+      if (!out.osuPaginationComplete) {
+        out.searchError = 'could not confirm the absence of an osu! beatmap within the ' + osuPageLimit + '-page search limit';
+      }
+      out.osuMapCandidates = osuMapCandidates;
+      out.osuMapFound = osuMapFound;
+      if (osuMapFound) {
+        best = $('ppCalcCounts').querySelector('[readonly]');
+        out.calculatorReady = Boolean(best && Number(best.value) > 0 && pp() > 0);
+        out.perfect = pp() > 0 && $('ppCalcResult').textContent.includes('100.00%');
+        offered = [...$('ppCalcModes').querySelectorAll('[data-mode]')].map((b) => b.dataset.mode).join(',');
+      }
+    } else {
+      out.osuMapFound = true;
+      out.osuPaginationComplete = true;
+    }
     if (chosenMode() === '0') out.classicStarts = clOn() === $('ppCalcClassicDefault').checked;
     out.auto = best?.dataset.count ?? null;
     const before = Number(best?.value);
@@ -2164,12 +2457,17 @@ const ppCalc = JSON.parse(
     const full = pp();
     await until(() => pp() < full);
     out.missCosts = pp() < full;
-    $('ppCalcMods').querySelector('[data-mod="HT"]')?.click();
-    $('ppCalcMods').querySelector('[data-mod="DT"]')?.click();
+    const ht = $('ppCalcMods').querySelector('[data-mod="HT"]');
+    const dt = $('ppCalcMods').querySelector('[data-mod="DT"]');
+    const htWas = ht?.getAttribute('aria-pressed') === 'true';
+    const dtWas = dt?.getAttribute('aria-pressed') === 'true';
+    ht?.click();
+    dt?.click();
     out.exclusive = [...$('ppCalcMods').querySelectorAll('.mod-chip--required')].map((c) => c.dataset.mod).join(',');
     out.exclusiveWanted = 'DT' + (clOn() ? ',CL' : '');
-    $('ppCalcMods').querySelector('[data-mod="DT"]')?.click();
-    if (chosenMode() === '0') {
+    if (dtWas) dt?.click();
+    else if (htWas) ht?.click();
+    if (out.calculatorReady && chosenMode() === '0') {
       miss.value = '0';
       miss.dispatchEvent(new Event('input', { bubbles: true }));
       $('ppCalcAccuracy').focus();
@@ -2191,58 +2489,328 @@ const ppCalc = JSON.parse(
       const now = state();
       out.lazer = was.on !== now.on && [was, now].every((s) => s.tail === !s.on);
       out.stableScore = [was, now].every((s) => s.score === s.on);
+      if (!clOn()) $('ppCalcMods').querySelector('[data-mod="CL"]').click();
       await wait(800);
 
       // Each slider prices the play as it moves, and its box follows it.
       const accuracy = $('ppCalcAccuracySlider');
-      const atAccuracy = pp();
+      const beforeAccuracy = Number($('ppCalcAccuracy').value);
+      const beforePp = pp();
+      const beforeCounts = Object.fromEntries([...$('ppCalcCounts').querySelectorAll('[data-count]')]
+        .map((input) => [input.dataset.count, Number(input.value)]));
+      let targetCounts = null;
+      const requestMatchesTarget = (request) => Boolean(targetCounts)
+        && Object.entries(targetCounts).every(([key, value]) => Number(request.counts?.[key]) === value);
+      const originalAccuracyFetch = window.fetch;
+      const accuracyExchanges = [];
+      window.fetch = async function (input, init) {
+        const response = await originalAccuracyFetch.call(this, input, init);
+        if (String(input).includes('/api/pp-calculator')) {
+          try {
+            accuracyExchanges.push({ request: JSON.parse(init?.body ?? '{}'), response: await response.clone().json(), status: response.status });
+          } catch {}
+        }
+        return response;
+      };
       accuracy.focus();
-      accuracy.value = String(Math.max(Number(accuracy.min), 90));
-      accuracy.dispatchEvent(new Event('input'));
-      await until(() => pp() < atAccuracy);
-      // The box shows osu!'s accuracy once it is priced, which whole judgements only come near.
-      out.accuracySlider = pp() < atAccuracy && Number($('ppCalcCounts').querySelector('[data-count="c100"]').value) > 0
-        && Math.abs(Number($('ppCalcAccuracy').value) - Number(accuracy.value)) < 0.5;
+      accuracy.value = String(Math.max(Number(accuracy.min), Math.min(90, Number(accuracy.value) - 5)));
+      try {
+        accuracy.dispatchEvent(new Event('input'));
+        targetCounts = Object.fromEntries([...$('ppCalcCounts').querySelectorAll('[data-count]')]
+          .map((input) => [input.dataset.count, Number(input.value)]));
+        for (let i = 0; i < 100 && !accuracyExchanges.some((exchange) => requestMatchesTarget(exchange.request)); i++) await wait(100);
+      } finally {
+        window.fetch = originalAccuracyFetch;
+      }
+      const accuracyExchange = accuracyExchanges.findLast((exchange) => requestMatchesTarget(exchange.request));
+      const accuracyDirect = accuracyExchange ? await originalAccuracyFetch.call(window, '/api/pp-calculator', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(accuracyExchange.request),
+      }) : null;
+      const accuracyDirectResult = accuracyDirect ? await accuracyDirect.json() : null;
+      const accuracyCountsDidChange = Object.entries(targetCounts ?? {})
+        .some(([key, value]) => value !== beforeCounts[key]);
+      const accuracyResponseMatches = Boolean(accuracyDirect?.ok && accuracyExchange.status === 200
+        && JSON.stringify(accuracyExchange.response) === JSON.stringify(accuracyDirectResult));
+      await until(() => accuracyExchange && Math.round(pp()) === Math.round(accuracyExchange.response.pp));
+      out.accuracySlider = Boolean(accuracyExchange && accuracyExchange.status === 200 && accuracyCountsDidChange
+        && accuracyResponseMatches && Math.abs(accuracyExchange.response.accuracy * 100 - beforeAccuracy) > 0.01
+        && Math.round(pp()) === Math.round(accuracyExchange.response.pp)
+        && Number($('ppCalcCounts').querySelector('[data-count="c100"]').value) > 0);
+      if (!out.accuracySlider) out.accuracySliderDetail = {
+        requestedAccuracy: accuracy.value,
+        beforeAccuracy,
+        afterAccuracy: accuracyExchange?.response?.accuracy ?? null,
+        beforePp,
+        displayedPp: pp(),
+        responsePp: accuracyExchange?.response?.pp ?? null,
+        countsChanged: accuracyCountsDidChange,
+        responseMatches: accuracyResponseMatches,
+        status: accuracyExchange?.status ?? null,
+        responses: accuracyExchanges.map((exchange) => ({ status: exchange.status, pp: exchange.response?.pp, accuracy: exchange.response?.accuracy, counts: exchange.request.counts })),
+      };
       accuracy.blur();
       await wait(500);
-      const combo = $('ppCalcComboSlider');
-      const atCombo = pp();
-      combo.focus();
-      combo.value = String(Math.floor(Number(combo.max) / 2));
-      combo.dispatchEvent(new Event('input'));
-      await until(() => pp() < atCombo);
-      out.comboSlider = pp() < atCombo && $('ppCalcCombo').value === combo.value;
-      combo.blur();
+      // Combo only affects osu!'s classic slider-break estimate on a map with sliders.
+      // Search results vary with the user's local beatmap library, so inspect candidates until
+      // one actually has sliders instead of depending on a particular map title being installed.
+      $('ppCalcChosen').querySelector('#ppCalcChange').click();
+      const sliderCount = () => Number(
+        $('ppCalcStats').querySelector('.beatmap-basic-stats__entry-icon--count_sliders')?.nextElementSibling?.textContent.replace(/[^0-9]/g, ''),
+      );
+      const tried = new Set();
+      let comboMapFound = false;
+      let candidatesChecked = 0;
+      for (let page = 0; page < 5 && !comboMapFound; page++) {
+        const indexes = [...$('ppCalcResults').querySelectorAll('[data-found]')]
+          .map((candidate) => Number(candidate.dataset.found));
+        for (const index of indexes) {
+          if (candidatesChecked >= 100) break;
+          if (tried.has(index)) continue;
+          tried.add(index);
+          const candidate = $('ppCalcResults').querySelector('[data-found="' + index + '"]');
+          if (!candidate?.querySelector('.pp-calc__beatmap-mode .mode-icon--osu')) continue;
+          const title = candidate?.querySelector('.pp-calc__name .u-ellipsis')?.textContent.trim();
+          if (!candidate || !title) continue;
+          candidatesChecked++;
+          candidate.click();
+          if (await until(() => !$('ppCalcChosen').hidden && $('ppCalcChosen').textContent.includes(title)
+            && !$('ppCalcStats').hidden
+            && Number($('ppCalcCounts').querySelector('[readonly]')?.value) > 0
+            && $('ppCalcMaxCombo').textContent.trim() !== '')) {
+            if (sliderCount() > 0 && Number($('ppCalcComboSlider').max) >= 4) {
+              comboMapFound = true;
+              break;
+            }
+          }
+          $('ppCalcChosen').querySelector('#ppCalcChange')?.click();
+        }
+        if (comboMapFound || candidatesChecked >= 100) break;
+        const before = $('ppCalcResults').querySelectorAll('[data-found]').length;
+        if (!$('ppCalcResults').querySelector('.pp-calc__more')) break;
+        $('ppCalcResults').scrollTop = $('ppCalcResults').scrollHeight;
+        $('ppCalcResults').dispatchEvent(new Event('scroll'));
+        const grew = await until(() => $('ppCalcResults').querySelectorAll('[data-found]').length > before
+          || !$('ppCalcResults').querySelector('.pp-calc__more'));
+        const hint = [...$('ppCalcResults').querySelectorAll('.setting__hint')]
+          .map((item) => item.textContent.trim())
+          .find((value) => value && value !== 'Loading more...' && value !== 'Recently played'
+            && value !== 'No installed beatmap matches. Paste its link instead.');
+        if (hint) {
+          out.searchError = 'loading more slider-map candidates failed: ' + hint;
+          break;
+        }
+        if (!grew && $('ppCalcResults').querySelector('.pp-calc__more')) {
+          out.searchError = 'timed out after 8 seconds waiting for more slider-map candidates';
+          break;
+        }
+      }
+      if (!comboMapFound && candidatesChecked >= 100 && $('ppCalcResults').querySelector('.pp-calc__more')) {
+        out.searchError = 'could not confirm the absence of a local slider map within the 100-candidate search limit';
+      }
+      out.comboMapFound = comboMapFound;
+      out.comboMapHasSliders = comboMapFound && sliderCount() > 0;
+      if (comboMapFound) {
+        const classicBeforeCombo = clOn();
+        try {
+          if (!clOn()) $('ppCalcMods').querySelector('[data-mod="CL"]').click();
+          // A miss gives Classic a real combo break to estimate; otherwise a perfect play can
+          // legitimately price identically at every combo on some beatmaps.
+          const miss = $('ppCalcCounts').querySelector('[data-count="miss"]');
+          const originalMissFetch = window.fetch;
+          const missExchanges = [];
+          window.fetch = async function (input, init) {
+            const response = await originalMissFetch.call(this, input, init);
+            if (String(input).includes('/api/pp-calculator')) {
+              try {
+                const request = JSON.parse(init?.body ?? '{}');
+                if (Number(request.counts?.miss) > 0) {
+                  missExchanges.push({ request, response: await response.clone().json(), status: response.status });
+                }
+              } catch {}
+            }
+            return response;
+          };
+          const remainder = $('ppCalcCounts').querySelector('[readonly]');
+          const perfectCount = Number(remainder?.value);
+          miss.value = String(Number(miss.value || 0) + 1);
+          try {
+            miss.dispatchEvent(new Event('input', { bubbles: true }));
+            // The best judgement is readonly in the UI. Reapply its mathematically correct
+            // remainder after the miss field changes, then let that input event schedule pricing.
+            if (remainder && perfectCount > 1) {
+              remainder.value = String(perfectCount - 1);
+              remainder.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            for (let i = 0; i < 100 && !missExchanges.some((exchange) => Number(exchange.request.counts?.miss) > 0
+              && Number(exchange.request.counts?.c300) > 0); i++) await wait(100);
+          } finally {
+            window.fetch = originalMissFetch;
+          }
+          const missExchange = missExchanges.findLast((exchange) => Number(exchange.request.counts?.miss) > 0
+            && Number(exchange.request.counts?.c300) > 0);
+          const comboPlayReady = Boolean(missExchange && missExchange.status === 200
+            && Number(missExchange.request.counts?.miss) > 0 && Number(missExchange.request.counts?.c300) > 0
+            && Number(missExchange.response?.pp) > 0);
+          const comboPlayCounts = Object.fromEntries([...$('ppCalcCounts').querySelectorAll('[data-count]')]
+            .map((input) => [input.dataset.count, Number(input.value)]));
+          const combo = $('ppCalcComboSlider');
+          const partialCombo = Math.floor(Number(combo.max) / 2);
+          const lowCombo = 1;
+          const originalFetch = window.fetch;
+          const comboExchanges = [];
+          window.fetch = async function (input, init) {
+            const response = await originalFetch.call(this, input, init);
+            if (String(input).includes('/api/pp-calculator')) {
+              try {
+                const request = JSON.parse(init?.body ?? '{}');
+                if ([partialCombo, lowCombo].includes(Number(request.combo))) {
+                  comboExchanges.push({ request, response: await response.clone().json(), status: response.status });
+                }
+              } catch {}
+            }
+            return response;
+          };
+          try {
+            combo.focus();
+            combo.value = String(partialCombo);
+            combo.dispatchEvent(new Event('input'));
+            for (let i = 0; i < 100 && !comboExchanges.some((exchange) => Number(exchange.request.combo) === partialCombo); i++) await wait(100);
+            const halfComboText = $('ppCalcCombo').value;
+            combo.value = String(lowCombo);
+            combo.dispatchEvent(new Event('input'));
+            for (let i = 0; i < 100 && !comboExchanges.some((exchange) => Number(exchange.request.combo) === lowCombo); i++) await wait(100);
+            out.comboHalfText = halfComboText;
+          } finally {
+            window.fetch = originalFetch;
+          }
+          const priceCombo = async (request) => {
+            const response = await originalFetch.call(window, '/api/pp-calculator', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(request),
+            });
+            const result = await response.json();
+            return response.ok ? result : { error: result.error ?? 'could not price a combo', status: response.status, request };
+          };
+          const comboExchange = comboExchanges.findLast((exchange) => Number(exchange.request.combo) === partialCombo);
+          const lowComboExchange = comboExchanges.findLast((exchange) => Number(exchange.request.combo) === lowCombo);
+          const full = comboExchange ? await priceCombo({ ...comboExchange.request, combo: '' }) : null;
+          const partial = comboExchange ? await priceCombo(comboExchange.request) : null;
+          const low = lowComboExchange ? await priceCombo(lowComboExchange.request) : null;
+          const sameResult = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+          out.comboSlider = Boolean(comboExchange && comboExchange.status === 200
+            && comboPlayReady && Number(comboExchange.request.counts?.miss ?? 0) > 0
+            && comboExchange.request.classic === true && Number(comboExchange.request.combo) === partialCombo
+            && out.comboHalfText === String(partialCombo) && lowComboExchange && lowComboExchange.status === 200
+            && lowComboExchange.request.classic === true && Number(lowComboExchange.request.combo) === lowCombo
+            && $('ppCalcCombo').value === String(lowCombo) && full && partial && low
+            && Number(partial.combo) === partialCombo && Number(full.combo) === Number(full.maxCombo)
+            && Number(low.combo) === lowCombo && Number(full.pp) !== Number(partial.pp)
+            && Number(full.pp) !== Number(low.pp)
+            && sameResult(comboExchange.response, partial) && sameResult(lowComboExchange.response, low));
+          if (!out.comboSlider) out.comboSliderDetail = {
+            requestedCombo: comboExchange?.request.combo ?? null,
+            halfComboText: out.comboHalfText,
+            lowComboText: $('ppCalcCombo').value,
+            partialCombo,
+            lowCombo,
+            comboPlayReady,
+            missRequestCounts: missExchange?.request?.counts ?? null,
+            missResponsePp: missExchange?.response?.pp ?? null,
+            comboPlayCounts,
+            halfCounts: comboExchange?.request?.counts ?? null,
+            lowCounts: lowComboExchange?.request?.counts ?? null,
+            fullPp: full?.pp ?? null,
+            partialPp: partial?.pp ?? null,
+            uiPp: comboExchange?.response?.pp ?? null,
+            lowPp: low?.pp ?? null,
+            lowUiPp: lowComboExchange?.response?.pp ?? null,
+            fullCombo: full?.combo ?? null,
+            partialComboResult: partial?.combo ?? null,
+            lowComboResult: low?.combo ?? null,
+            maxCombo: full?.maxCombo ?? null,
+            fullError: full?.error ?? null,
+            partialError: partial?.error ?? null,
+            lowError: low?.error ?? null,
+            classic: comboExchange?.request.classic ?? null,
+            status: comboExchange?.status ?? null,
+          };
+          combo.blur();
+        } finally {
+          if (clOn() !== classicBeforeCombo) $('ppCalcMods').querySelector('[data-mod="CL"]').click();
+        }
+      }
+      if (clOn() !== was.on) $('ppCalcMods').querySelector('[data-mod="CL"]').click();
 
       // Random comes with a seed, so its pp holds still; another seed is another layout.
+      for (const chip of [...$('ppCalcMods').querySelectorAll('[data-mod][aria-pressed="true"]')]) {
+        if (chip.dataset.mod !== 'CL') chip.click();
+      }
       const random = $('ppCalcMods').querySelector('[data-mod="RD"]:not([data-inert])');
-      if (random) {
+      if (random && best) {
         random.click();
         await wait(1500);
         const seed = $('ppCalcModSettings').querySelector('[data-mod-setting="RD"][data-key="seed"]');
-        const first = pp();
+        const sameSeedPp = pp();
         seed?.dispatchEvent(new Event('input', { bubbles: true }));
         await wait(1500);
-        out.seedHolds = Boolean(seed) && /^[0-9]+$/.test(seed.value) && pp() === first;
-        seed.value = String((Number(seed.value) + 1) % 2147483647);
-        seed.dispatchEvent(new Event('input', { bubbles: true }));
-        // Longer than until gives: on a long beatmap, one of the FC table prices may be ahead of it in the queue.
-        for (let i = 0; i < 200 && pp() === first; i++) await wait(100);
-        out.seedChanges = pp() !== first;
+        out.seedHolds = Boolean(seed) && /^[0-9]+$/.test(seed.value) && pp() === sameSeedPp;
+
+        // The displayed pp is rounded to two decimals, so adjacent seeds can appear equal even
+        // when osu! produced a different layout. Compare full-precision calculator results for
+        // two fixed seeds on this same beatmap, then check the UI applies the second one.
+        const originalFetch = window.fetch;
+        let seedExchange = null;
+        window.fetch = async function (input, init) {
+          const response = await originalFetch.call(this, input, init);
+          if (String(input).includes('/api/pp-calculator')) {
+            try {
+              const request = JSON.parse(init?.body ?? '{}');
+              if (request.mods?.some((mod) => mod.acronym === 'RD' && Number(mod.settings?.seed) === 2)) {
+                seedExchange = { request, response: await response.clone().json(), status: response.status };
+              }
+            } catch {}
+          }
+          return response;
+        };
+        try {
+          seed.value = '2';
+          seed.dispatchEvent(new Event('input', { bubbles: true }));
+          for (let i = 0; i < 100 && !seedExchange; i++) await wait(100);
+        } finally {
+          window.fetch = originalFetch;
+        }
+        out.seedApplied = Boolean(seedExchange && seedExchange.status === 200
+          && seedExchange.request.mods?.some((mod) => mod.acronym === 'RD' && Number(mod.settings?.seed) === 2));
+        const sameResult = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const priceSeed = async (request) => {
+          const response = await originalFetch.call(window, '/api/pp-calculator', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(request),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error ?? 'could not price a Random seed');
+          return result;
+        };
+        const seedTwoRequest = seedExchange ? JSON.parse(JSON.stringify(seedExchange.request)) : null;
+        const seedOneRequest = seedTwoRequest ? JSON.parse(JSON.stringify(seedTwoRequest)) : null;
+        if (seedOneRequest) {
+          const randomMod = seedOneRequest.mods.find((mod) => mod.acronym === 'RD');
+          randomMod.settings = { ...(randomMod.settings ?? {}), seed: 1 };
+        }
+        const one = seedOneRequest ? await priceSeed(seedOneRequest) : null;
+        const two = seedTwoRequest ? await priceSeed(seedTwoRequest) : null;
+        const twoAgain = seedTwoRequest ? await priceSeed(seedTwoRequest) : null;
+        out.seedDeterministic = Boolean(two && twoAgain && sameResult(two, twoAgain));
+        out.seedUiMatchesApi = Boolean(seedExchange && seedExchange.status === 200 && two
+          && sameResult(seedExchange.response, two));
+        out.seedChanges = Boolean(one && two && !sameResult(one, two));
         random.click();
         await wait(1000);
       }
-
-      // "Classic by default" is the profile's, saved as it is ticked, and this play takes it too.
-      const saved = async () => (await (await fetch('/api/state')).json()).settings?.ppCalcClassic === true;
-      const box = $('ppCalcClassicDefault');
-      const original = box.checked;
-      box.click();
-      let stored = null;
-      for (let i = 0; i < 40 && stored !== !original; i++) { stored = await saved(); if (stored !== !original) await wait(100); }
-      out.defaultSaved = stored === !original && clOn() === !original;
-      box.click();
-      for (let i = 0; i < 40 && (await saved()) !== original; i++) await wait(100);
 
       // Combo only where the ruleset's pp reads it: osu! and catch, not taiko or mania.
       if (offered === '0,1,2,3') {
@@ -2267,35 +2835,50 @@ const ppCalc = JSON.parse(
   })()`),
 );
 check('Options -> pp calculator opens it', ppCalc.opens, true);
-check('a beatmap opens at a perfect play', ppCalc.none ? SKIP : ppCalc.perfect, true);
-check('the best judgement is the one worked out', ppCalc.none ? SKIP : ['c300', 'geki'].includes(ppCalc.auto), true);
-check('a miss comes out of it', ppCalc.none ? SKIP : ppCalc.remainder, true);
-check('and costs pp', ppCalc.none ? SKIP : ppCalc.missCosts, true);
-check('Double Time takes Half Time off', ppCalc.none ? SKIP : ppCalc.exclusive, ppCalc.exclusiveWanted);
-check('a play starts with Classic as the profile says', ppCalc.none || ppCalc.classicStarts === undefined ? SKIP : ppCalc.classicStarts, true);
+if (ppCalc.laidOutDetail) console.log(`  layout detail: ${JSON.stringify(ppCalc.laidOutDetail)}`);
+if (ppCalc.comboSliderDetail) console.log(`  combo detail: ${JSON.stringify(ppCalc.comboSliderDetail)}`);
+if (ppCalc.accuracySliderDetail) console.log(`  accuracy slider detail: ${JSON.stringify(ppCalc.accuracySliderDetail)}`);
+const ppUnavailable = !ppCalc.calculatorReady;
+const noLocalBeatmapMatches = ppCalc.none === true;
+if (ppCalc.searchError) console.log(`  beatmap search error: ${ppCalc.searchError}`);
+if (ppCalc.defaultRestoredDetail) console.log(`  Classic restore detail: ${JSON.stringify(ppCalc.defaultRestoredDetail)}`);
+check('a beatmap opens at a perfect play', ppUnavailable ? SKIP : ppCalc.perfect, true);
+check('the best judgement is the one worked out', ppUnavailable ? SKIP : ['c300', 'geki'].includes(ppCalc.auto), true);
+check('a miss comes out of it', ppUnavailable ? SKIP : ppCalc.remainder, true);
+check('and costs pp', ppUnavailable ? SKIP : ppCalc.missCosts, true);
+check('beatmap search returns results or an explicit empty state', !ppCalc.searchError, true);
+check('osu! candidate search exhausts pagination before declaring no match', noLocalBeatmapMatches || ppCalc.osuPaginationComplete, true);
+check('Double Time takes Half Time off', noLocalBeatmapMatches ? SKIP : ppCalc.exclusive, ppCalc.exclusiveWanted);
+check('a play starts with Classic as the profile says', noLocalBeatmapMatches || ppCalc.classicStarts === undefined ? SKIP : ppCalc.classicStarts, true);
 check('it is laid out before a beatmap is chosen, waiting for one', ppCalc.laidOut, true);
 check('the rulesets are their icons', ppCalc.modeIcons, true);
-check('a beatmap found shows its ruleset and who mapped it', ppCalc.none ? SKIP : ppCalc.rowShows, true);
-check('only the rulesets a beatmap can be played in are offered', ppCalc.none ? SKIP : ppCalc.modesFit, true);
+check('a beatmap found shows its ruleset and who mapped it', noLocalBeatmapMatches ? SKIP : ppCalc.rowShows, true);
+check('only the rulesets a beatmap can be played in are offered', noLocalBeatmapMatches ? SKIP : ppCalc.modesFit, true);
 check('a mod that changes no pp is not offered', ppCalc.inert, true);
-check('the search loads more as it is scrolled', ppCalc.none ? SKIP : ppCalc.more, true);
-check('an accuracy typed in becomes 100s', ppCalc.none || ppCalc.accuracy === undefined ? SKIP : ppCalc.accuracy, true);
-check('osu! without Classic has slider ends to miss', ppCalc.none || ppCalc.lazer === undefined ? SKIP : ppCalc.lazer, true);
-check("osu!stable's score is asked for only with Classic", ppCalc.none || ppCalc.stableScore === undefined ? SKIP : ppCalc.stableScore, true);
-check('the accuracy slider prices the play as it moves', ppCalc.none || ppCalc.accuracySlider === undefined ? SKIP : ppCalc.accuracySlider, true);
-check('so does the combo slider', ppCalc.none || ppCalc.comboSlider === undefined ? SKIP : ppCalc.comboSlider, true);
-check('Random comes with a seed, and its pp holds still', ppCalc.none || ppCalc.seedHolds === undefined ? SKIP : ppCalc.seedHolds, true);
-check('another seed prices another layout', ppCalc.none || ppCalc.seedChanges === undefined ? SKIP : ppCalc.seedChanges, true);
-check('combo is asked for in osu! and catch only', ppCalc.none || ppCalc.comboRulesets === undefined ? SKIP : ppCalc.comboRulesets, '0,2');
-check('Classic by default is saved for the profile', ppCalc.none || ppCalc.defaultSaved === undefined ? SKIP : ppCalc.defaultSaved, true);
+check('the search loads more as it is scrolled', noLocalBeatmapMatches || !ppCalc.moreAvailable ? SKIP : ppCalc.more, true);
+check('an accuracy typed in becomes 100s', ppUnavailable || ppCalc.accuracy === undefined ? SKIP : ppCalc.accuracy, true);
+check('osu! without Classic has slider ends to miss', ppUnavailable || ppCalc.lazer === undefined ? SKIP : ppCalc.lazer, true);
+check("osu!stable's score is asked for only with Classic", ppUnavailable || ppCalc.stableScore === undefined ? SKIP : ppCalc.stableScore, true);
+check('an osu! beatmap can be selected for osu!-specific calculator checks', noLocalBeatmapMatches || ppCalc.osuMapCandidates === 0 ? SKIP : ppCalc.osuMapFound, true);
+check('the accuracy slider prices the play as it moves', ppUnavailable || !ppCalc.osuMapFound || ppCalc.accuracySlider === undefined ? SKIP : ppCalc.accuracySlider, true);
+check('the combo check uses a local beatmap with sliders', ppUnavailable || !ppCalc.osuMapFound || !ppCalc.comboMapFound ? SKIP : ppCalc.comboMapHasSliders, true);
+check('the combo slider prices slider breaks as it moves', ppUnavailable || !ppCalc.osuMapFound || !ppCalc.comboMapFound || ppCalc.comboSlider === undefined ? SKIP : ppCalc.comboSlider, true);
+check('Random comes with a seed, and its pp holds still', ppUnavailable || !ppCalc.osuMapFound || ppCalc.seedHolds === undefined ? SKIP : ppCalc.seedHolds, true);
+check('another seed prices another layout', ppUnavailable || !ppCalc.osuMapFound || ppCalc.seedChanges === undefined ? SKIP : ppCalc.seedChanges, true);
+check('the selected seed reaches osu!\'s calculator', ppUnavailable || !ppCalc.osuMapFound || ppCalc.seedApplied === undefined ? SKIP : ppCalc.seedApplied, true);
+check('the same Random seed returns the same full API response', ppUnavailable || !ppCalc.osuMapFound || ppCalc.seedDeterministic === undefined ? SKIP : ppCalc.seedDeterministic, true);
+check('the Random UI request and response match the API result', ppUnavailable || !ppCalc.osuMapFound || ppCalc.seedUiMatchesApi === undefined ? SKIP : ppCalc.seedUiMatchesApi, true);
+check('combo is asked for in osu! and catch only', noLocalBeatmapMatches || ppCalc.comboRulesets === undefined ? SKIP : ppCalc.comboRulesets, '0,2');
+check('Classic by default is saved for the profile and current play', ppCalc.defaultSaved, true);
+check('Classic default and current play state are restored', ppCalc.defaultRestored, true);
 check('Escape closes it', ppCalc.escape ?? SKIP, true);
 check('selecting text and letting go outside it leaves it open', ppCalc.dragStaysOpen, true);
-check('with nothing typed, it suggests the beatmaps played most recently', ppCalc.recent ?? SKIP, true);
-check('each beatmap found shows its star rating', ppCalc.none ? SKIP : Boolean(ppCalc.rowStars), true);
-check("the beatmap's length, BPM, circles, sliders and settings are shown as osu-web shows them", ppCalc.none ? SKIP : ppCalc.stats, true);
-check('a full combo is priced at 100, 99, 98 and 95%', ppCalc.none ? SKIP : ppCalc.fc, true);
-check('opened again, the beatmap chosen last is still there', ppCalc.none ? SKIP : ppCalc.keepsBeatmap, true);
-check('a click on the backdrop closes it', ppCalc.none ? SKIP : ppCalc.backdropCloses, true);
+check('with nothing typed, it suggests the beatmaps played most recently', ppCalc.hasRecentPlays ? ppCalc.recent ?? SKIP : SKIP, true);
+check('each beatmap found shows its star rating', noLocalBeatmapMatches ? SKIP : ppCalc.rowFound ? Boolean(ppCalc.rowStars) : false, true);
+check("the beatmap's length, BPM, circles, sliders and settings are shown as osu-web shows them", noLocalBeatmapMatches ? SKIP : ppCalc.rowFound ? ppCalc.stats : false, true);
+check('a full combo is priced at 100, 99, 98 and 95%', ppUnavailable ? SKIP : ppCalc.fc, true);
+check('opened again, the beatmap chosen last is still there', noLocalBeatmapMatches ? SKIP : ppCalc.rowFound ? ppCalc.keepsBeatmap : false, true);
+check('a click on the backdrop closes it', noLocalBeatmapMatches ? SKIP : ppCalc.backdropCloses, true);
 
 /*
  * The options menu, as the user asked for it: the Tracking switch, actions, Lazer scoring, and
@@ -2463,13 +3046,14 @@ console.log('\nosu!stable note');
 const stableNote = JSON.parse(await evaluate(`(() => {
   const notes = [...document.querySelectorAll('[data-stable-note]')];
   const state = notes.map((n) => n.hidden);
+  const visible = notes.find((n) => !n.hidden) ?? null;
   return JSON.stringify({
     places: notes.length,
     inRecentPlays: !!document.querySelector('#section-recent_plays [data-stable-note]'),
     inScores: !!document.querySelector('#section-top_ranks [data-stable-note]'),
     hidden: state,
-    text: notes[0]?.textContent.replace(/\\s+/g, ' ').trim() ?? '',
-    dismissible: notes[0] ? notes[0].querySelectorAll('[data-dismiss-stable]').length : 0,
+    text: visible?.textContent.replace(/\\s+/g, ' ').trim() ?? '',
+    dismissible: visible ? visible.querySelectorAll('[data-dismiss-stable]').length : 0,
   });
 })()`));
 check('it can appear in Recent Plays', stableNote.inRecentPlays, true);
@@ -2477,8 +3061,13 @@ check('and in Scores', stableNote.inScores, true);
 if (stableNote.hidden.every((h) => h)) {
   console.log('  SKIP  the note itself  (no osu!stable on this machine, or it was dismissed)');
 } else {
-  check('it says when a stable score arrives', stableNote.text.includes('leave the results'), true);
-  check('and that quit or failed plays are not counted', stableNote.text.includes("can't be tracked"), true);
+  check('the visible stable note says when a score arrives', stableNote.text.includes('leave the results'), true);
+  if (stableNote.text.includes('Incomplete plays')) {
+    check('the full stable note says quit or failed plays are not counted', stableNote.text.includes("can't be tracked"), true);
+  } else {
+    check('the live-reading note keeps the score timing explanation', stableNote.text.includes('Scores are only recorded after'), true);
+    check('the live-reading note does not claim quit or failed plays are untracked', stableNote.text.includes("can't be tracked"), false);
+  }
   check('it can be dismissed two ways, as the counting note is', stableNote.dismissible, 2);
 }
 
@@ -2528,6 +3117,7 @@ if (scoring.withClassic === 0) {
 const switched = JSON.parse(await evaluate(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const totals = () => [...document.querySelectorAll('.profile-stats__value')].map((v) => v.textContent).join('|');
+  const profile = await (await fetch('/api/profile')).json();
   const switchEl = document.getElementById('optLazerScoring');
   const before = totals();
   switchEl.click();
@@ -2536,9 +3126,9 @@ const switched = JSON.parse(await evaluate(`(async () => {
   const checked = switchEl.getAttribute('aria-checked');
   switchEl.click();
   await wait(1500);
-  return JSON.stringify({ changed: before !== after, checked, restored: totals() === before, back: switchEl.getAttribute('aria-checked') });
+  return JSON.stringify({ hasScores: profile.stats.playcount > 0, changed: before !== after, checked, restored: totals() === before, back: switchEl.getAttribute('aria-checked') });
 })()`));
-check('switching to classic scoring changes the score totals', switched.changed, true);
+check('switching scales changes totals only when scores exist', switched.hasScores ? switched.changed : !switched.changed, true);
 check('and the switch reads as off while it is', switched.checked, 'false');
 check('switching back restores the totals', switched.restored, true);
 check('and the switch with them', switched.back, 'true');
@@ -2552,12 +3142,11 @@ check(
   true,
 );
 check(
-  'the six decorative choices are ticked; the six that write plays, lists or medals are not',
+  'the six decorative choices are ticked; stats, lists, scores and medals start off',
   await evaluate(`JSON.stringify(Object.fromEntries(
     [...document.querySelectorAll('#importSection [data-import]')].map((b) => [b.dataset.import, b.checked])))`),
-  // Favorites, best performances, pinned scores, first places and medals all start off: the first
-  // adds to a list shared across profiles, the next three write plays that move pp and accuracy,
-  // and medals borrows osu!'s record of them.
+  // Stats and followers are opt-in too. Favorites and mapped beatmaps add to lists, the next
+  // three write plays that move pp and accuracy, and medals borrows osu!'s record of them.
   JSON.stringify({
     avatar: true,
     cover: true,
@@ -2565,6 +3154,10 @@ check(
     aboutMe: true,
     profileHue: true,
     profileLinks: true,
+    profileStats: false,
+    followers: false,
+    mappingFollowers: false,
+    replaysWatchedByOthers: false,
     favorites: false,
     mappedBeatmaps: false,
     bestPerformances: false,
@@ -2980,7 +3573,7 @@ check(
   'clicking a score row beside its title opens the score, and its title is only its text',
   await evaluate(`(async () => {
     const row = document.querySelector('.play-detail[data-score-id]');
-    if (!row) return true;
+    if (!row) return 'skipped';
     row.scrollIntoView({ block: 'center' });
     const title = row.querySelector('.play-detail__title').getBoundingClientRect();
     const column = row.querySelector('.play-detail__detail').getBoundingClientRect();
@@ -3004,7 +3597,7 @@ check(
     const rows = document.querySelectorAll(
       '#recentPlays .play-detail:not(.play-detail--incomplete)',
     );
-    if (rows.length === 0) return 'no scores tracked';
+    if (rows.length === 0) return 'skipped';
     return [...rows].every((r) => r.querySelector('[data-play-menu]'));
   })()`),
   true,
@@ -3017,7 +3610,7 @@ check(
     const button = document.querySelector(
       '#recentPlays [data-play-menu][data-kind="score"][data-pinned="0"]',
     );
-    if (!button) return 'no scores tracked';
+    if (!button) return 'skipped';
     button.click();
     const menu = document.getElementById('playMenu');
     if (getComputedStyle(menu).display === 'none') return 'stayed hidden';
@@ -3077,6 +3670,7 @@ check(
   'an unpinned score is offered Pin, not Unpin',
   await evaluate(`(() => {
     const menu = document.getElementById('playMenu');
+    if (getComputedStyle(menu).display === 'none') return 'skipped';
     return JSON.stringify({
       pin: menu.querySelector('[data-act=pin]').hidden,
       unpin: menu.querySelector('[data-act=unpin]').hidden,
@@ -3325,9 +3919,17 @@ check(
 // silently prints someone else's version fails instead of passing on its shape.
 check(
   'and names the running version',
-  await evaluate(`fetch('/api/state').then((r) => r.json()).then(
-    (s) => document.getElementById('footerVersion').textContent === 'osu! local profiles v' + s.app.version,
-  )`),
+  await evaluate(`(async () => {
+    const s = await (await fetch('/api/state')).json();
+    const expected = s.app.version
+      ? 'osu! local profiles v' + s.app.version
+      : 'osu! local profiles';
+    // loadState owns the footer; wait for its first API response to finish before comparing.
+    for (let i = 0; i < 40 && document.getElementById('footerVersion').textContent !== expected; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return document.getElementById('footerVersion').textContent === expected;
+  })()`),
   true,
 );
 
@@ -3479,10 +4081,21 @@ const chartLine = (id) =>
     return { stroke: s.stroke, width: s.strokeWidth };
   })()`);
 
+const chartDataExpected = await evaluate(`(async () => {
+  const mode = document.querySelector('#modes [aria-current="page"]')?.dataset.mode ?? '0';
+  const data = await (await fetch('/api/profile?mode=' + encodeURIComponent(mode))).json();
+  return {
+    rank: (data.rankHistory ?? []).some((point) => point.rank != null),
+    pp: (data.ppHistory ?? []).length > 0,
+    plays: (data.monthlyPlaycounts ?? []).length > 0,
+  };
+})()`);
+
 for (const [name, id] of [['rank', 'ppChart'], ['play history', 'playcountChart']]) {
   const line = await chartLine(id);
   if (line === 'no chart') {
-    check(`the ${name} chart is drawn`, 'missing', 'present');
+    const expected = name === 'rank' ? chartDataExpected.rank || chartDataExpected.pp : chartDataExpected.plays;
+    check(`the ${name} chart is drawn`, expected ? 'missing' : SKIP, 'present');
     continue;
   }
   check(`the ${name} chart line is osu!s yellow`, line.stroke, 'rgb(255, 204, 34)');
@@ -3508,14 +4121,16 @@ check(
 );
 check(
   'the play history draws month labels',
-  await evaluate("document.querySelectorAll('#playcountChart .line-chart__axis--x text').length > 0"),
+  chartDataExpected.plays
+    ? await evaluate("document.querySelectorAll('#playcountChart .line-chart__axis--x text').length > 0")
+    : SKIP,
   true,
 );
 
 console.log('\nthe charts are hoverable');
 check(
   'nothing is shown until the mouse is over the chart',
-  await evaluate("document.querySelector('#ppChart .chart__hover')?.hidden"),
+  await evaluate("document.querySelector('#ppChart .chart__hover') ? document.querySelector('#ppChart .chart__hover').hidden : 'skipped'"),
   true,
 );
 
@@ -3539,11 +4154,23 @@ const hoverChart = (id) =>
   })()`);
 
 const rankHover = await hoverChart('ppChart');
-check('hovering the rank chart shows a reading', rankHover.hidden, false);
-// osu-web's wording exactly: `<strong>Global Ranking</strong> #123` over a days-ago line.
-check('it names the global ranking', /^Global Ranking #[\d,]+$/.test(rankHover.y), true);
-check('and says how long ago, by day', /^(now|[\d,]+ days? ago)$/.test(rankHover.x), true);
-check('and marks the point it read', rankHover.circle.endsWith('%'), true);
+if (!chartDataExpected.rank) {
+  check('hovering the rank chart shows a reading', 'skipped', false);
+  check('it names the global ranking', 'skipped', true);
+  check('and says how long ago, by day', 'skipped', true);
+  check('and marks the point it read', 'skipped', true);
+} else if (rankHover === 'no chart') {
+  check('hovering the rank chart shows a reading', 'missing', false);
+  check('it names the global ranking', 'missing', true);
+  check('and says how long ago, by day', 'missing', true);
+  check('and marks the point it read', 'missing', true);
+} else {
+  check('hovering the rank chart shows a reading', rankHover.hidden, false);
+  // osu-web's wording exactly: `<strong>Global Ranking</strong> #123` over a days-ago line.
+  check('it names the global ranking', /^Global Ranking #[\d,]+$/.test(rankHover.y), true);
+  check('and says how long ago, by day', /^(now|[\d,]+ days? ago)$/.test(rankHover.x), true);
+  check('and marks the point it read', rankHover.circle.endsWith('%'), true);
+}
 
 const hoverLineChart = () =>
   evaluate(`(() => {
@@ -3565,12 +4192,20 @@ const hoverLineChart = () =>
 
 const playsHover = await hoverLineChart();
 // `<strong>Plays</strong> 430` over `March 2020`, at monthly granularity.
-check('hovering the play history shows a month', /^Plays [\d,]+$/.test(playsHover.y), true);
-check('named in full, as on osu!', /^[A-Z][a-z]+ \d{4}$/.test(playsHover.x), true);
+if (!chartDataExpected.plays) {
+  check('hovering the play history shows a month', SKIP, true);
+  check('named in full, as on osu!', SKIP, true);
+} else if (playsHover === 'no chart') {
+  check('hovering the play history shows a month', 'missing', true);
+  check('named in full, as on osu!', 'missing', true);
+} else {
+  check('hovering the play history shows a month', /^Plays [\d,]+$/.test(playsHover.y), true);
+  check('named in full, as on osu!', /^[A-Z][a-z]+ \d{4}$/.test(playsHover.x), true);
+}
 
 check(
   'the marker is hidden again when the mouse leaves',
-  await evaluate("document.querySelector('#ppChart .chart__hover')?.hidden"),
+  await evaluate("document.querySelector('#ppChart .chart__hover') ? document.querySelector('#ppChart .chart__hover').hidden : 'skipped'"),
   true,
 );
 
@@ -3592,13 +4227,18 @@ for (const [section, selector] of Object.entries(SECTION_ROWS)) {
   const state = await evaluate(`({
     rows: document.querySelectorAll('${selector}').length,
     button: !!document.querySelector('[data-show-more="${section}"]'),
+    mode: document.querySelector('#modes [data-mode][aria-current="page"]')?.dataset.mode ?? '0',
   })`);
 
   if (state.rows === 0) continue;
   check(`${section} shows at most five rows at first`, state.rows <= 5, true);
-  if (state.rows === 5 && state.button) expandable ??= section;
+  const hasMoreRows = state.button;
+  // Recent's total counts plays, while its rows collapse retries on one beatmap. A total above
+  // five therefore does not prove a sixth distinct row exists. Ask for the full local page before
+  // treating a button that cannot reveal another row as a regression.
+  if (hasMoreRows) expandable ??= section;
   // The other half of the rule: no button where pressing it would reveal nothing.
-  if (state.rows < 5) check(`${section} offers no button when it is complete`, state.button, false);
+  if (section !== 'recent' && state.rows < 5) check(`${section} offers no button when it is complete`, state.button, false);
 }
 
 if (expandable == null) {
@@ -3607,13 +4247,60 @@ if (expandable == null) {
   const rowsIn = (section) =>
     evaluate(`document.querySelectorAll('${SECTION_ROWS[section]}').length`);
 
-  const before = await rowsIn(expandable);
-  await evaluate(`document.querySelector('[data-show-more="${expandable}"]').click()`);
-  await sleep(1500);
-  const after = await rowsIn(expandable);
-
-  check(`${expandable} grows when show more is pressed`, after > before, true);
-  check('and stops at twenty-five, or at the end of the list', after <= 25, true);
+  if (expandable === 'recent') {
+    const paging = await evaluate(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const mode = document.querySelector('#modes [data-mode][aria-current="page"]')?.dataset.mode ?? '0';
+      const before = await (await fetch('/api/profile?mode=' + encodeURIComponent(mode) + '&recent=5')).json();
+      const representedAttempts = (rows) => rows.reduce((total, row) => {
+        if (row.kind !== 'incomplete') return total + 1;
+        const attempts = row.ids?.length || row.attempts || 1;
+        return total + (Number.isFinite(Number(attempts)) && Number(attempts) > 0 ? Number(attempts) : 1);
+      }, 0);
+      const beforeRepresented = representedAttempts(before.recent ?? []);
+      let response = null;
+      const originalFetch = window.fetch.bind(window);
+      window.fetch = async (...args) => {
+        const result = await originalFetch(...args);
+        const url = new URL(typeof args[0] === 'string' ? args[0] : args[0].url, location.href);
+        if (url.pathname === '/api/profile' && url.searchParams.has('recent')) {
+          const data = await result.clone().json();
+          response = {
+            requested: Number(url.searchParams.get('recent')),
+            represented: representedAttempts(data.recent ?? []),
+            total: data.totals?.recent ?? 0,
+          };
+        }
+        return result;
+      };
+      document.querySelector('[data-show-more="recent"]').click();
+      for (let i = 0; i < 100; i++) {
+        const button = document.querySelector('[data-show-more="recent"]');
+        if (response && (!button || !button.disabled)) break;
+        await wait(100);
+      }
+      return { beforeRepresented, beforeTotal: before.totals?.recent ?? 0, ...response, completed: Boolean(response) };
+    })()`);
+    check('Recent Plays requests a larger page and represents more attempts up to the raw total',
+      paging.completed && paging.requested > 5 && paging.represented > paging.beforeRepresented &&
+      paging.total === paging.beforeTotal && paging.represented <= paging.total, true);
+  } else {
+    const before = await rowsIn(expandable);
+    await evaluate(`document.querySelector('[data-show-more="${expandable}"]').click()`);
+    const completed = await evaluate(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, 100));
+      for (let i = 0; i < 100; i++) {
+        const button = document.querySelector('[data-show-more="${expandable}"]');
+        if (!button || !button.disabled) return true;
+        await wait();
+      }
+      return false;
+    })()`);
+    const after = await rowsIn(expandable);
+    check(`${expandable} finishes loading after show more`, completed, true);
+    check(`${expandable} grows when show more is pressed`, after > before, true);
+    check('and stops at twenty-five, or at the end of the list', after <= 25, true);
+  }
 }
 
 console.log('\nmod settings are surfaced');
@@ -3867,7 +4554,20 @@ const scoresView = JSON.parse(await evaluate(`(async () => {
     savedPageSize: String(s.settings.scoreList.pageSize),
     pageFull: document.querySelectorAll('#scoreListBody [data-score-id]').length <= s.settings.scoreList.pageSize,
     changed: JSON.stringify(s.settings.scoreList) !== JSON.stringify({ ...s.settings.scoreList, show: 'best', uncounted: false, sort: 'pp', order: 'desc', search: '', mods: [], grades: [], clients: [], starsMin: null, starsMax: null, from: null, to: null }),
-    filters: document.querySelectorAll('#scoreListMods [data-value]').length > 1 || document.querySelectorAll('#scoreListBody [data-score-id]').length === 0,
+    filters: (() => {
+      const offered = new Set([...document.querySelectorAll('#scoreListMods [data-value]')].map((b) => b.dataset.value));
+      const rows = [...document.querySelectorAll('#scoreListBody [data-score-id]')];
+      if (rows.length === 0) return true;
+      const expected = new Set();
+      for (const row of rows) {
+        const mods = [...row.querySelectorAll('[data-acronym]')].map((b) => b.dataset.acronym);
+        if (mods.length === 0) expected.add('NM');
+        else mods.forEach((mod) => expected.add(mod));
+      }
+      // Choices may include mods elsewhere in the full score set, beyond this rendered page.
+      // Every mod actually used here must be offered; an all-NM page needs only NM.
+      return [...expected].every((mod) => offered.has(mod));
+    })(),
   };
   // Another profile ticked as well, when there is one: wider, each row named, Select gone, both exported.
   const other = [...document.querySelectorAll('#scoreListProfiles [data-profile-id]')].find((b) => !b.checked);

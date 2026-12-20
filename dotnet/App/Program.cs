@@ -52,17 +52,22 @@ var config = AppConfig.Load(paths.DataDir);
 var url = $"http://localhost:{config.Port}";
 
 /*
- * Already running: open that copy's page rather than starting a second one, which would only
- * fail on the port. Starting the app again is how to find it again. --check-only never serves, so
- * it has nothing to collide with.
+ * Already running: ask its open Local Profiles page to reload. Only open a browser URL if no page
+ * is listening. --check-only never serves, so it has nothing to collide with.
  */
-var running = checkOnly ? default : await Instance.RunningInstance(config.Port);
+var running = checkOnly ? default : await Instance.FindRunningInstance(config.Port);
 if (running.Running)
 {
-    Console.WriteLine($"\n  Already running{(running.Version is null ? "" : $" ({running.Version})")} -> {url}");
+    var runningUrl = $"http://localhost:{running.Port}";
+    Console.WriteLine($"\n  Already running{(running.Version is null ? "" : $" ({running.Version})")} -> {runningUrl}");
     if (withComputer) return 0;
-    Console.WriteLine("  Opened its page instead of starting a second copy.\n");
-    Browser.Open(url);
+    if (await Instance.ReopenPage(running.Port))
+        Console.WriteLine("  Asked the open Local Profiles page to reload.\n");
+    else if (!withComputer)
+    {
+        Console.WriteLine("  No page is open; opening Local Profiles.\n");
+        Browser.Open(runningUrl);
+    }
     return 0;
 }
 
@@ -343,7 +348,16 @@ await Startup.Banner(db, tracker, active, fromTray);
 OsuLocalProfiles.Tracker.CatchUp.MarkRunning(db);
 using var heartbeat = new Timer(_ => OsuLocalProfiles.Tracker.CatchUp.MarkRunning(db), null,
     TimeSpan.FromMilliseconds(OsuLocalProfiles.Tracker.CatchUp.HeartbeatMs), TimeSpan.FromMilliseconds(OsuLocalProfiles.Tracker.CatchUp.HeartbeatMs));
-if (Js.Truthy(config["openBrowser"]) && !withComputer) Browser.Open(url);
+if (Js.Truthy(config["openBrowser"]) && !withComputer)
+{
+    // A tab left open while the server was stopped reconnects its EventSource when this server
+    // comes back. Give that reconnect time to arrive and reload the existing tab before opening
+    // another one. With no old page, this still opens the browser as it always did.
+    if (await Instance.ReopenPage(config.Port, TimeSpan.FromSeconds(2.5)))
+        Console.WriteLine("  Reconnected the open Local Profiles page.\n");
+    else
+        Browser.Open(url);
+}
 
 // What the last update left behind: a rollback copy, the unpacked release it ran from.
 var leftovers = updater.PruneLeftovers();

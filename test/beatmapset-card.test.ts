@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { audioTime } from '../web/js/format.js';
 import {
   beatmapsetCard,
+  beatmapsPopupContent,
   getDiffColour,
   getDiffTextColour,
   groupDifficulties,
@@ -63,6 +64,7 @@ test('the card escapes what osu! sent and shows only the badges that apply', () 
     favouriteCount: 1,
     playCount: 2,
     date: null,
+    sourceText: 'Game',
     difficulties: [{ id: 30, mode: 'osu', stars: 2, version: 'N' }],
     source: 'osu',
     favoritedAt: 0,
@@ -72,7 +74,20 @@ test('the card escapes what osu! sent and shows only the badges that apply', () 
   assert.ok(html.includes('beatmapset-badge--nsfw'));
   assert.ok(!html.includes('beatmapset-badge--spotlight'));
   assert.ok(html.includes('beatmapset-status--loved'));
+  assert.ok(html.includes('beatmapset-panel__info-row--source'));
+  assert.ok(html.includes('>Game</div>'));
+  assert.ok(html.includes('data-mobile-expand'));
   assert.ok(html.includes('https://osu.ppy.sh/beatmapsets/3/download'));
+  assert.ok(html.includes('target="LocalProfiles" data-tracker-link'));
+});
+
+test('Favorite Beatmaps difficulty links share the reusable Local Profiles tab', () => {
+  const html = beatmapsPopupContent({
+    id: 3,
+    difficulties: [{ id: 30, mode: 'osu', stars: 2, version: 'Normal' }],
+  } as Parameters<typeof beatmapsPopupContent>[0]);
+  assert.match(html, /href="https:\/\/osu\.ppy\.sh\/beatmaps\/30" target="LocalProfiles" data-tracker-link/);
+  assert.doesNotMatch(html, /rel="[^"]*noopener/);
 });
 
 const cardWith = (over: Record<string, unknown>) =>

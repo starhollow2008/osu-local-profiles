@@ -457,15 +457,17 @@ const CHEVRON =
  * Returns nothing once everything is shown -- a button that would reveal nothing is worse
  * than no button, because it reads as a list with more in it.
  *
- * Knowing when to stop takes both halves of the test, and neither alone is enough. A list
- * shorter than what was asked for is definitely complete, which is the reliable half. But
- * `total` counts *plays*, and Recent Plays can draw fewer rows than it has plays, because a
- * run of retries on one beatmap collapses into a single row -- so a page that came back
- * exactly full might still be the end of the list. Requiring both means the button appears
- * only when there is genuinely more behind it.
+ * Other sections stop on a short page or once their row total is reached. Recent's total is
+ * raw attempts, though, and consecutive retries can collapse into one row. Its caller supplies
+ * `represented`, the raw attempts behind the returned rows, so only that total decides when
+ * Recent is complete.
  */
-export function showMore(section, returned, requested, total, all = false) {
-  const complete = returned < requested || (Number.isFinite(total) && total <= returned);
+export function showMore(section, returned, requested, total, all = false, represented) {
+  // Recent counts raw attempts, but collapsed runs can represent several attempts in one row.
+  // Once the caller supplies that raw count, a short page says nothing about completion.
+  const complete = represented === undefined
+    ? returned < requested || (Number.isFinite(total) && total <= returned)
+    : Number.isFinite(total) && total <= represented;
   if (complete) return '';
 
   // "show all" when a press shows the whole list (Settings -> Show more -> All at once).
