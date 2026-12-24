@@ -80,7 +80,7 @@ Metrics worth knowing: the desktop breakpoint is 900px, the page container 1000p
 
 Fonts: osu-web's stack is `Torus, Inter, "Helvetica Neue", Tahoma, Arial`, with Venera for grade
 letters. Neither can be shipped, so both are named first and a machine that has them uses them.
-Everyone else gets Nunito, which ships with the app (`web/css/fonts.css`).
+Everyone else gets Nunito, which ships with the app (`web/css/fonts.css`), and me! is in Inter, which ships too.
 
 ## Region map
 

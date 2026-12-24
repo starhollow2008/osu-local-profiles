@@ -707,6 +707,9 @@ Installed fonts are in `C:\Windows\Fonts` on Windows, or `/Library/Fonts` and `~
 on macOS. A backup doesn't include the font, as it doesn't include your settings, and a page saved
 with **Share** uses Nunito.
 
+**me! font** is only for the me! section. It's **Inter** by default, as on osu!'s site, and comes with
+the app.
+
 ### Custom CSS
 
 Your own stylesheet, applied over the page's, for looks no setting covers: corner roundness, the

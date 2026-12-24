@@ -129,6 +129,7 @@ Set these on `:root`.
 | `--radius-base` | Corners of buttons, boxes and inputs | `4px` |
 | `--base-hue-default` | The page's colour, as a hue from 0 to 360, when the profile has none | `333` (osu! pink) |
 | `--font-default` | The page's typeface, a CSS font list | Nunito |
+| `--font-about` | me!'s typeface | Inter |
 | `--fs-normal` | Small text | `12px` |
 | `--fs-title-small` | Section text and links | `14px` |
 | `--rank-x`, `--rank-s`, `--rank-a`, `--rank-b`, `--rank-c`, `--rank-d` | Grade colours | osu!'s |

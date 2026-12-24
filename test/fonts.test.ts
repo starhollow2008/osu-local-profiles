@@ -30,11 +30,13 @@ test('every font the stylesheet names ships with the app, with its licence', () 
     assert.ok(!/^[a-z]+:/i.test(url), `${url} is not relative`);
     assert.ok(fs.existsSync(path.join(web, 'css', url)), `${url} exists`);
   }
-  assert.match(fs.readFileSync(path.join(web, 'fonts', 'nunito', 'OFL.txt'), 'utf8'), /SIL Open Font License/);
+  for (const font of ['nunito', 'inter']) {
+    assert.match(fs.readFileSync(path.join(web, 'fonts', font, 'OFL.txt'), 'utf8'), /SIL Open Font License/);
+  }
 });
 
 test('Nunito covers every weight, drawing all but the light ones heavier', () => {
-  for (const url of new Set(faces.map((f) => f.url))) {
+  for (const url of new Set(faces.map((f) => f.url).filter((u) => u.includes('/nunito/')))) {
     const bands = faces.filter((f) => f.url === url).sort((a, b) => a.lo - b.lo);
     const at = (weight: number) => bands.find((b) => b.lo <= weight && weight <= b.hi);
     // No gap and no overlap from 100 to 1000, or a weight would fall to another face.
@@ -47,6 +49,13 @@ test('Nunito covers every weight, drawing all but the light ones heavier', () =>
     for (const asked of [400, 600]) assert.ok((at(asked)?.drawn ?? 0) > asked, `${url} at ${asked}`);
     assert.ok((at(700)?.drawn ?? 0) >= 700, `${url} at 700`);
   }
+});
+
+test('Inter is one face a subset, drawn at the weight asked for', () => {
+  const inter = faces.filter((f) => f.url.includes('/inter/'));
+  assert.equal(inter.length, 7);
+  assert.equal(new Set(inter.map((f) => f.url)).size, 7);
+  for (const f of inter) assert.deepEqual([f.lo, f.hi, f.drawn], [100, 900, null]);
 });
 
 test('the profile page and the score page both load the fonts', () => {

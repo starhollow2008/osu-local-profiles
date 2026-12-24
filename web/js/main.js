@@ -909,6 +909,9 @@ function renderRank(data) {
   }
 }
 
+/** Where the osu! API is connected, by the names on screen. */
+const osuApiPlace = () => `${t('optSettings')} > ${t('settingsPage.tracking')}`;
+
 /** What the country rank is, or how to get one. A shared copy's reader can't do anything about it. */
 function countryRankTitle(country) {
   if (!country) return '';
@@ -916,9 +919,9 @@ function countryRankTitle(country) {
   if (country.rank) return t('countryRank.from', { country: name });
   if (isStatic) return '';
   switch (country.reason) {
-    case 'connect': return t('countryRank.connect');
+    case 'connect': return t('countryRank.connect', { place: osuApiPlace() });
     case 'country': return t('countryRank.needsCountry');
-    case 'refused': return t('countryRank.refused');
+    case 'refused': return t('countryRank.refused', { place: osuApiPlace() });
     case 'pending': return t('countryRank.pending');
     case 'beyond': return t('countryRank.beyond', { country: name });
     case 'unavailable': return t('countryRank.unavailable');
