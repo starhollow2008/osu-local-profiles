@@ -692,6 +692,23 @@ serves the snapshot in place of the app with a stand-in `fetch` and a no-op `Eve
 The live feed is SSE, and a browser allows 6 connections per origin, so only a visible tab holds
 the stream open (`web/js/main.js`), or open tabs starve the page itself.
 
+### One tab, and the page while the app is stopped
+
+The app can't see the browser's tabs, and waiting at a start to find out whether one reconnects was
+turned down twice (#71, #72). So it opens its page at once, marked `?opened=start` or
+`?opened=again` (`Browser.Page`, `openedURL` in the launcher), and the pages settle it over a
+`BroadcastChannel` (`web/js/one-tab.js`). The tab that was in front as the new one opened stays, and
+the new one closes, which puts Chrome and Edge back on it. With no such tab the new one stays and one
+older profile tab closes. A browser lets a page close its own tab only while its history holds one
+entry, so a tab that has visited Rankings stays open. Tabs opened by hand never ask, and one with a
+dialog or a me! draft open is neither reloaded nor closed.
+
+`web/sw.js` is a service worker only for a page loaded while the app is stopped, where the browser's
+own error could neither reconnect nor be found by a new tab. The running page writes that page in its
+language and colours into the browser's cache (`web/js/offline.js`). The worker answers for `/` and
+`/scores/<id>` alone, asks the app first, keeps no copy of the app's pages, and removes itself when a page comes
+without the `X-Osu-Local-Profiles` header, as another program has the port then.
+
 ## osu-web fidelity
 
 Read `docs/osu-web-fidelity.md` before any "make it look more like osu!" work. It maps every

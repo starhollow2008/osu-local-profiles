@@ -62,7 +62,7 @@ if (running.Running)
     Console.WriteLine($"\n  Already running{(running.Version is null ? "" : $" ({running.Version})")} -> {url}");
     if (withComputer) return 0;
     Console.WriteLine("  Opened its page instead of starting a second copy.\n");
-    Browser.Open(url);
+    Browser.Open(Browser.Page(url, started: false));
     return 0;
 }
 
@@ -343,27 +343,8 @@ await Startup.Banner(db, tracker, active, fromTray);
 OsuLocalProfiles.Tracker.CatchUp.MarkRunning(db);
 using var heartbeat = new Timer(_ => OsuLocalProfiles.Tracker.CatchUp.MarkRunning(db), null,
     TimeSpan.FromMilliseconds(OsuLocalProfiles.Tracker.CatchUp.HeartbeatMs), TimeSpan.FromMilliseconds(OsuLocalProfiles.Tracker.CatchUp.HeartbeatMs));
-if (Js.Truthy(config["openBrowser"]) && !withComputer)
-{
-    // A tab left open from the last run reconnects within a few seconds (the stream says retry: 2000),
-    // so only open a new one if nothing has connected by then.
-    _ = Task.Run(async () =>
-    {
-        try
-        {
-            for (var waited = 0; waited < 5000; waited += 250)
-            {
-                if (appEvents.Listeners > 0) return;
-                await Task.Delay(250);
-            }
-            if (appEvents.Listeners == 0) Browser.Open(url);
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            /* no tab opened is a smaller problem than a crash at startup */
-        }
-    });
-}
+// Opened at once: the page itself goes back to a tab left from the last run (web/js/one-tab.js).
+if (Js.Truthy(config["openBrowser"]) && !withComputer) Browser.Open(Browser.Page(url, started: true));
 
 // What the last update left behind: a rollback copy, the unpacked release it ran from.
 var leftovers = updater.PruneLeftovers();

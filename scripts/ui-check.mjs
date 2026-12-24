@@ -3148,6 +3148,47 @@ const profileColourSetting = JSON.parse(await evaluate(`(async () => {
 check('Appearance exposes the profile colour and saves it to this profile',
   profileColourSetting.shown && profileColourSetting.initialMatches && profileColourSetting.saved && profileColourSetting.restored,
   true);
+// The slider keeps the keyboard through a save, a typed code picks its hue, and what isn't one is refused.
+const profileColourKeys = JSON.parse(await evaluate(`(async () => {
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const getHue = async () => (await (await fetch('/api/state')).json()).settings.profileHue ?? null;
+  const before = await getHue();
+  const slider = document.getElementById('profileHueSetting');
+  const code = document.getElementById('hueSettingCode');
+  const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
+  slider.focus();
+  for (const hue of [100, 101, 102]) {
+    slider.value = String(hue);
+    fire(slider, 'input');
+    fire(slider, 'change');
+  }
+  const focused = document.activeElement === slider && !slider.disabled;
+  await wait(600);
+  const last = await getHue();
+  code.value = '#3366ff';
+  fire(code, 'input');
+  fire(code, 'change');
+  await wait(500);
+  const typed = await getHue();
+  code.value = 'grey';
+  fire(code, 'input');
+  fire(code, 'change');
+  const refused = code.getAttribute('aria-invalid') === 'true';
+  await wait(300);
+  const kept = await getHue();
+  document.getElementById('profileHueResetSetting').click();
+  await wait(400);
+  if (before != null) {
+    slider.value = String(before);
+    fire(slider, 'input');
+    fire(slider, 'change');
+    await wait(400);
+  }
+  return JSON.stringify({ focused, last, typed, refused, kept, restored: await getHue() === before });
+})()`));
+check('the profile colour takes the arrow keys and a typed code',
+  JSON.stringify(profileColourKeys),
+  JSON.stringify({ focused: true, last: 102, typed: 225, refused: true, kept: 225, restored: true }));
 await evaluate("document.querySelector('#settingsNav [data-settings-page=\"scores\"]').click()");
 check(
   'only the chosen page shows',

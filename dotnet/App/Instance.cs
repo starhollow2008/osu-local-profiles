@@ -113,6 +113,12 @@ internal static class Browser
         return (platform == "darwin" ? "open" : "xdg-open", url);
     }
 
+    /// <summary>
+    /// The page's address as the app opens it, marked so the page can go back to a tab already open
+    /// (web/js/one-tab.js) and knows whether that tab must reload for an app that just started.
+    /// </summary>
+    public static string Page(string url, bool started) => $"{url}/?opened={(started ? "start" : "again")}";
+
     public static string Platform =>
         OperatingSystem.IsWindows() ? "win32" : OperatingSystem.IsMacOS() ? "darwin" : "linux";
 

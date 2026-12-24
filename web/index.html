@@ -152,6 +152,8 @@
             <div class="profile-hue-selector__handle" id="hueHandle" role="slider" tabindex="0"
                  aria-valuemin="1" aria-valuemax="360" aria-labelledby="hueTitle"></div>
           </div>
+          <input type="text" class="colour-code" id="hueCode" placeholder="#3366ff" maxlength="60" autocomplete="off" spellcheck="false"
+                 aria-label="Colour code" data-i18n-attr="aria-label:profileHue.code">
           <div class="profile-hue__buttons">
             <button type="button" class="btn-osu-big btn-osu-big--rounded" id="hueReset" data-i18n="profileHue.reset">Reset</button>
             <button type="button" class="btn-osu-big btn-osu-big--rounded" id="hueSave" data-i18n="profileHue.save">Save</button>
@@ -1212,15 +1214,17 @@
             <input type="file" id="customFontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
           </div>
           <div class="setting">
-            <label class="field">
-              <span><span data-i18n="profileHue.colour">Colour</span> <span class="setting__scope" data-i18n="settings.thisProfile">This profile</span></span>
-              <span class="setting__range">
+            <div class="field field--colour">
+              <span class="field__name"><span data-i18n="profileHue.profileColour">Profile colour</span> <span class="setting__scope" data-i18n="settings.thisProfile">This profile</span></span>
+              <span class="setting__range setting__range--colour">
                 <input type="range" class="setting__slider" id="profileHueSetting" min="1" max="360" step="1"
-                       aria-label="Colour" data-i18n-attr="aria-label:profileHue.colour">
+                       aria-label="Profile colour" data-i18n-attr="aria-label:profileHue.profileColour">
+                <input type="text" class="colour-code" id="hueSettingCode" placeholder="#3366ff" maxlength="60" autocomplete="off" spellcheck="false"
+                       aria-label="Colour code" data-i18n-attr="aria-label:profileHue.code">
                 <button type="button" class="btn-osu-big btn-osu-big--rounded" id="profileHueResetSetting"
                         data-i18n="profileHue.reset">Reset</button>
               </span>
-            </label>
+            </div>
           </div>
           <!--
             The same switch as the one in the flag menu, and the same stored answer. Here as well

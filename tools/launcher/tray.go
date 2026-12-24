@@ -54,7 +54,7 @@ func (l *launcher) trayReady() {
 	systray.AddSeparator()
 	quit := systray.AddMenuItem("Quit osu! local profiles", "Stop tracking and close the app")
 
-	openPage := func() { _ = openPath(pageURL(l.port)) }
+	openPage := func() { _ = openPath(openedURL(l.port)) }
 	if runtime.GOOS != "darwin" {
 		systray.SetOnTapped(openPage)
 	}

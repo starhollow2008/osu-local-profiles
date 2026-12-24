@@ -956,6 +956,8 @@ internal static partial class Server
         // Revalidated on every load, so an update swapped in underneath the app never runs last
         // week's page against this week's API.
         context.Response.Headers.CacheControl = "no-cache";
+        // web/sw.js removes itself when a page comes without this: the port is another program's now.
+        if (rel is "index.html" or "score.html") context.Response.Headers["X-Osu-Local-Profiles"] = "1";
         await context.Response.Body.WriteAsync(bytes);
     }
 }

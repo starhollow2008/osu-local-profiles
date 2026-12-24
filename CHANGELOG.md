@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Starting the app goes back to the tab you already have.** It no longer leaves a second tab
+  open beside the old one. A tab reloaded while the app is stopped says so and comes back by
+  itself.
+  By [@starhollow2008](https://github.com/starhollow2008) in [#72](https://github.com/jonathant09/osu-local-profiles/pull/72).
+
+- **The profile colour is in Settings → Appearance too.** There and in the banner's pencil menu
+  you can also type a colour, such as a hex code or rgb().
+  By [@starhollow2008](https://github.com/starhollow2008) in [#72](https://github.com/jonathant09/osu-local-profiles/pull/72).
+
+- **The rank chart starts at the date the profile was created or joined osu!.** The line is flat
+  until the first recorded rank.
+  By [@starhollow2008](https://github.com/starhollow2008) in [#72](https://github.com/jonathant09/osu-local-profiles/pull/72).
+
 ## 1.39.0
 
 - **Rankings: your profiles on one leaderboard, and their scores side by side.** The new

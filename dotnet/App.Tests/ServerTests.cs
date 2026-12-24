@@ -195,6 +195,8 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.Equal("<p>index</p>", await index.Content.ReadAsStringAsync());
         Assert.Equal("text/html; charset=utf-8", index.Content.Headers.ContentType!.ToString());
         Assert.Equal("no-cache", index.Headers.CacheControl!.ToString());
+        // web/sw.js removes itself when a page comes without it.
+        Assert.True(index.Headers.Contains("X-Osu-Local-Profiles"));
 
         Assert.Equal("<p>score</p>", await client.GetStringAsync("/scores/123"));
         Assert.Equal("<p>score</p>", await client.GetStringAsync("/scores/123/"));

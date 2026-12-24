@@ -5787,6 +5787,43 @@ html.sticky-section-tabs {
   outline: none;
 }
 
+/* A colour typed as a code, beside a colour slider. */
+.profile-hue .colour-code {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: hsl(var(--hsl-b6));
+  color: hsl(var(--hsl-c1));
+  border: 1px solid hsl(var(--hsl-b3));
+  border-radius: var(--radius-base);
+  padding: 6px 8px;
+  font: inherit;
+  color-scheme: dark;
+}
+
+/* The name and its "This profile" stay on one line: the slider gives way, then goes underneath. */
+.field--colour {
+  flex-wrap: wrap;
+  column-gap: 28px;
+}
+
+.field--colour .field__name {
+  white-space: nowrap;
+}
+
+.setting .field .setting__range--colour {
+  flex: 1 1 280px;
+  max-width: 430px;
+}
+
+.setting .field .setting__range--colour .colour-code {
+  flex: 0 1 110px;
+  min-width: 70px;
+}
+
+.colour-code[aria-invalid="true"] {
+  border-color: hsl(var(--hsl-red-1));
+}
+
 /* Appearance's profile colour is the banner hue picker: a full spectrum and a tall, coloured handle. */
 #profileHueSetting {
   --border-colour: hsl(var(--hsl-b1));

@@ -242,6 +242,13 @@ public class InstanceTests
     }
 
     [Fact]
+    public void The_page_opens_marked_so_it_can_go_back_to_a_tab_already_open()
+    {
+        Assert.Equal("http://localhost:7272/?opened=start", Browser.Page("http://localhost:7272", started: true));
+        Assert.Equal("http://localhost:7272/?opened=again", Browser.Page("http://localhost:7272", started: false));
+    }
+
+    [Fact]
     public void Truthiness_is_JavaScripts()
     {
         foreach (var falsy in new object?[] { null, false, 0, "" })

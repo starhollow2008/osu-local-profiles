@@ -53,6 +53,10 @@ type launcher struct {
 
 func pageURL(port int) string { return "http://localhost:" + strconv.Itoa(port) }
 
+// openedURL is the page as the launcher opens it: the mark lets it go back to a tab already open
+// (web/js/one-tab.js) instead of leaving a second one.
+func openedURL(port int) string { return pageURL(port) + "/?opened=again" }
+
 var client = &http.Client{Timeout: 2 * time.Second}
 
 // probe asks /api/app whether this app is answering on the port. 127.0.0.1 rather than

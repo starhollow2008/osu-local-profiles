@@ -41,6 +41,9 @@ import {
   saveScoreImage,
 } from './score-share.js';
 import { closeOnBackdrop, downloadBlob, hint, postJson, toast } from './ui.js';
+import { joinTabs } from './one-tab.js';
+import { keepOfflinePage } from './offline.js';
+import { hueOfColour } from './colour-code.js';
 import {
   DEFAULT_LOCALE,
   availableLocales,
@@ -466,16 +469,18 @@ function profileRowHoverGray(hue) {
   document.documentElement.style.setProperty('--profile-row-active-gray', `hsl(0deg 0% ${Math.max(7, lightness - 5).toFixed(2)}%)`);
 }
 
-/** The page in the saved colour, or in the one being picked while the popup is open. */
+/** The page in the saved colour, or in the one being picked in the popup or Settings. */
 function renderProfileHue() {
+  renderHueSetting();
   if (profileEditOpen() && profile?.id !== hueProfileId) {
     if ($('imageCropModal').classList.contains('image-crop-backdrop--inline')) closeImageCrop();
     $('profileEditPopup').hidden = true;
     $('coverEdit').setAttribute('aria-expanded', 'false');
   }
   if (!profileEditOpen()) {
-    profileRowHoverGray(savedHue() ?? defaultHue());
-    applyProfileHue(savedHue());
+    const shown = hueSettingPicked === undefined ? savedHue() : hueSettingPicked;
+    profileRowHoverGray(shown ?? defaultHue());
+    applyProfileHue(shown);
     return;
   }
   const hue = selectedHue ?? defaultHue();
@@ -498,6 +503,7 @@ function setSelectedHue(hue) {
 
 function openProfileEdit() {
   selectedHue = savedHue();
+  clearColourCode($('hueCode'));
   hueProfileId = profile?.id ?? null;
   profileEditHint(' ');
   $('profileEditPopup').hidden = false;
@@ -537,6 +543,7 @@ $('hueSelector').onpointerdown = (e) => {
   e.preventDefault();
   $('hueSelector').setPointerCapture(e.pointerId);
   $('hueHandle').focus();
+  clearColourCode($('hueCode'));
   setSelectedHue(hueAt(e.clientX));
 };
 $('hueSelector').onpointermove = (e) => {
@@ -554,7 +561,43 @@ $('hueHandle').onkeydown = (e) => {
   }[e.key];
   if (next === undefined) return;
   e.preventDefault();
+  clearColourCode($('hueCode'));
   setSelectedHue(next);
+};
+
+/*
+ * A colour typed as a code. The profile colour is a hue, so its hue is what counts: the code picks
+ * it as the slider does, and moving the slider empties the box again.
+ */
+function clearColourCode(box) {
+  box.value = '';
+  box.removeAttribute('aria-invalid');
+}
+
+/** The hue typed so far; null while there is none, which is only marked once they are done typing. */
+function typedHue(box) {
+  const hue = hueOfColour(box.value);
+  if (hue != null || !box.value.trim()) box.removeAttribute('aria-invalid');
+  return hue;
+}
+
+/** Done typing: whether what is there is a colour to use, saying so when it is not. */
+function colourCodeRefused(box, say) {
+  if (!box.value.trim() || typedHue(box) != null) return false;
+  box.setAttribute('aria-invalid', 'true');
+  say(t('profileHue.badCode'), true);
+  return true;
+}
+
+$('hueCode').oninput = () => {
+  const hue = typedHue($('hueCode'));
+  if (hue == null || hueSaving) return;
+  profileEditHint(' ');
+  setSelectedHue(hue);
+};
+$('hueCode').onchange = () => void colourCodeRefused($('hueCode'), profileEditHint);
+$('hueCode').onkeydown = (e) => {
+  if (e.key === 'Enter' && !colourCodeRefused($('hueCode'), profileEditHint) && !$('hueSave').disabled) $('hueSave').click();
 };
 
 async function saveHue(hue) {
@@ -573,33 +616,65 @@ async function saveHue(hue) {
   }
 }
 
-/** Settings -> Appearance edits the same per-profile colour as the banner pencil. */
-async function saveProfileHueSetting(hue) {
+/*
+ * Settings -> Appearance has the same colour, saved as it is let go. The slider is never disabled
+ * for a save, which would take the keyboard off it, so a change made during one waits its turn.
+ */
+
+/** The colour being picked there, null being the default; undefined while the saved one shows. */
+let hueSettingPicked;
+/** The profile it is being picked for: switching drops it. */
+let hueSettingProfile = null;
+let hueSettingSaving = false;
+
+/** The slider and Reset as the colour stands. */
+function renderHueSetting() {
+  if (hueSettingProfile !== (profile?.id ?? null)) {
+    hueSettingProfile = profile?.id ?? null;
+    hueSettingPicked = undefined;
+    clearColourCode($('hueSettingCode'));
+  }
+  const hue = hueSettingPicked === undefined ? savedHue() : hueSettingPicked;
   const slider = $('profileHueSetting');
-  const reset = $('profileHueResetSetting');
-  slider.disabled = true;
-  reset.disabled = true;
+  slider.value = String(hue ?? defaultHue());
+  slider.style.setProperty('--hue', slider.value);
+  slider.style.setProperty('--border-colour', hue == null ? 'hsl(var(--hsl-b1))' : 'hsl(var(--hsl-c1))');
+  $('profileHueResetSetting').disabled = hue == null;
+}
+
+/** Show a colour from Settings without saving it yet. */
+function pickHueSetting(hue) {
+  hueSettingPicked = hue;
+  renderProfileHue();
+}
+
+async function saveHueSetting() {
+  if (hueSettingSaving || hueSettingPicked === undefined) return;
+  hueSettingSaving = true;
   try {
-    const d = await postJson('/api/settings', { profileHue: hue }, 'saving failed');
-    settings = d.settings;
-    applyProfileHue(savedHue());
-    profileRowHoverGray(savedHue() ?? defaultHue());
-    slider.value = String(savedHue() ?? defaultHue());
-    syncProfileHueSlider();
-    reset.disabled = savedHue() == null;
+    while (hueSettingPicked !== undefined) {
+      const hue = hueSettingPicked;
+      const id = hueSettingProfile;
+      const d = await postJson('/api/settings', { profileHue: hue }, 'saving failed');
+      if (id !== hueSettingProfile) continue;
+      settings = d.settings;
+      if (hueSettingPicked === hue) hueSettingPicked = undefined;
+    }
     settingSaved();
   } catch (err) {
+    hueSettingPicked = undefined;
     settingsHint(err.message, true);
-    fillInstallSettings();
-    renderProfileHue();
   } finally {
-    slider.disabled = false;
-    reset.disabled = savedHue() == null;
+    hueSettingSaving = false;
+    renderProfileHue();
   }
 }
 
 $('hueSave').onclick = () => saveHue(selectedHue);
-$('hueReset').onclick = () => saveHue(null);
+$('hueReset').onclick = () => {
+  clearColourCode($('hueCode'));
+  void saveHue(null);
+};
 
 // The banner's own buttons, as Profiles -> Banner has them.
 $('coverPopupUpload').onclick = () => {
@@ -1233,6 +1308,7 @@ async function loadState() {
   refreshOpenProfiles();
 
   app = s.app ?? app;
+  if (!isStatic && hueSettingPicked === undefined && !profileEditOpen()) void keepOfflinePage();
   setPpDecimals(app.config?.ppDecimals);
   applyCoverLook(coverLook(app.config));
   // The app's own answer, which outranks what this browser remembered. Not awaited: the
@@ -1323,7 +1399,10 @@ async function refreshLinkedDetails() {
   linkedDetailsChecked = profile.id;
   try {
     const d = await postJson('/api/identity', { action: 'refresh-profile', auto: true }, 'could not refresh profile details');
-    if (d.fetched) await loadState();
+    if (!d.fetched) return;
+    await loadState();
+    // The rank chart starts at the date the account joined, which has just arrived.
+    await loadProfile();
   } catch {
     // Offline, or osu! unreachable: the band keeps what it has, and the next start tries again.
   }
@@ -4333,9 +4412,7 @@ const SETTINGS_PAGES = ['profile', 'scores', 'appearance', 'tracking', 'share', 
 function fillInstallSettings() {
   $('openBrowserSetting').checked = app.config?.openBrowser !== false;
   $('originalMetadataSetting').checked = preferOriginalMetadata();
-  $('profileHueSetting').value = String(settings.profileHue ?? defaultHue());
-  syncProfileHueSlider();
-  $('profileHueResetSetting').disabled = settings.profileHue == null;
+  clearColourCode($('hueSettingCode'));
   $('starRatingSetting').value = app.config?.starRating !== true ? 'off' : app.config?.starRatingBadge === true ? 'badge' : 'text';
   $('judgementsSetting').checked = app.config?.judgements === true;
   $('scoreBackgroundsSetting').checked = app.config?.scoreBackgrounds === true;
@@ -4573,18 +4650,22 @@ $('originalMetadataSetting').onchange = () => {
 
 // The same profile colour as the banner pencil, also reachable from Settings -> Appearance.
 $('profileHueSetting').oninput = () => {
-  const hue = Number($('profileHueSetting').value);
-  syncProfileHueSlider(false);
-  applyProfileHue(hue);
-  profileRowHoverGray(hue);
+  clearColourCode($('hueSettingCode'));
+  pickHueSetting(Number($('profileHueSetting').value));
 };
-$('profileHueSetting').onchange = () => void saveProfileHueSetting(Number($('profileHueSetting').value));
+$('profileHueSetting').onchange = () => void saveHueSetting();
+$('hueSettingCode').oninput = () => {
+  const hue = typedHue($('hueSettingCode'));
+  // Not a colour, or not yet: back to the saved one.
+  pickHueSetting(hue ?? undefined);
+};
+$('hueSettingCode').onchange = () => {
+  if (!colourCodeRefused($('hueSettingCode'), settingsHint)) void saveHueSetting();
+};
 $('profileHueResetSetting').onclick = () => {
-  applyProfileHue(null);
-  profileRowHoverGray(defaultHue());
-  $('profileHueSetting').value = String(defaultHue());
-  syncProfileHueSlider();
-  void saveProfileHueSetting(null);
+  clearColourCode($('hueSettingCode'));
+  pickHueSetting(null);
+  void saveHueSetting();
 };
 
 // The star rating on score rows: hidden, or shown as text or as osu!'s badge (issue #38). A hidden
@@ -4699,13 +4780,6 @@ function fillCoverLook(look) {
 function setSliderFill(slider) {
   const span = Number(slider.max) - Number(slider.min);
   slider.style.setProperty('--fill', `${span > 0 ? ((Number(slider.value) - Number(slider.min)) / span) * 100 : 0}%`);
-}
-
-/** The Appearance colour slider uses the same spectrum and selected-colour handle as the banner picker. */
-function syncProfileHueSlider(isDefault = settings.profileHue == null) {
-  const slider = $('profileHueSetting');
-  slider.style.setProperty('--hue', slider.value);
-  slider.style.setProperty('--border-colour', isDefault ? 'hsl(var(--hsl-b1))' : 'hsl(var(--hsl-c1))');
 }
 
 /** What the controls say now, as a look; null when a box holds no number in range. */
@@ -7030,6 +7104,11 @@ function applyConfigOriginalMetadata() {
 /* ------------------------------------------------------------------ boot */
 
 applyExportMode();
+// Not a shared copy, nor the page Share's image is taken from. An open dialog or a me! draft would
+// be lost with its tab; what an update brought is only there to read.
+if (!isStatic && !document.body.classList.contains('export-mode')) {
+  joinTabs({ busy: () => editingAbout || document.querySelector('.backdrop:not([hidden], #whatsNewModal)') !== null });
+}
 bindOsuFolders();
 await startLanguage();
 await loadState();
@@ -7083,11 +7162,6 @@ if (!isStatic && settings.trackingFilter?.enabled && settings.trackingFilter?.fr
 }
 
 openEvents();
-
-// Keep a tab useful when the app is stopped, but never register for a saved profile copy.
-if (!isStatic && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
-}
 
 /*
  * `visibilitychange` covers a background tab, `pagehide` a tab being navigated away or put

@@ -100,7 +100,7 @@ func run() int {
 	if _, ok := probe(port); ok {
 		lock.release()
 		if !startup {
-			_ = openPath(pageURL(port))
+			_ = openPath(openedURL(port))
 		}
 		return 0
 	}
@@ -128,7 +128,7 @@ func exists(p string) bool {
 func openWhenRunning(port int, patience time.Duration) {
 	for deadline := time.Now().Add(patience); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
 		if _, ok := probe(port); ok {
-			_ = openPath(pageURL(port))
+			_ = openPath(openedURL(port))
 			return
 		}
 	}
