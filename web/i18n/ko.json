@@ -132,6 +132,7 @@
   "catchUp.doneMany": "앱이 꺼져 있는 동안의 플레이 {n}개를 가져왔습니다",
   "catchUp.doneOne": "앱이 꺼져 있는 동안의 플레이 1개를 가져왔습니다",
   "chart.noRankedPlays": "아직 랭크된 플레이가 없습니다",
+  "chart.beforeRecordedRankHistory": "기록된 랭크 기록 이전",
   "chart.unranked": "랭크되지 않음",
   "cloud.pages": "GitHub Pages에 게시",
   "cloud.pagesHint": "이 페이지를 GitHub 계정의 무료 웹사이트로 만듭니다.",

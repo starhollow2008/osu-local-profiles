@@ -142,6 +142,7 @@
   "catchUp.doneMany": "Brought in {n} plays set while the app was closed",
   "catchUp.doneOne": "Brought in 1 play set while the app was closed",
   "chart.noRankedPlays": "no ranked plays yet",
+  "chart.beforeRecordedRankHistory": "Before recorded rank history",
   "chart.unranked": "unranked",
   "cloud.backedUp": "Backed up.",
   "cloud.backingUp": "Backing up...",

@@ -128,6 +128,7 @@
   "catchUp.doneMany": "Hämtade {n} omgångar som spelats medan appen var stängd",
   "catchUp.doneOne": "Hämtade 1 omgång som spelats medan appen var stängd",
   "chart.noRankedPlays": "inga rankade omgångar ännu",
+  "chart.beforeRecordedRankHistory": "Före registrerad rankhistorik",
   "chart.unranked": "orankad",
   "cloud.pages": "Publicera på GitHub Pages",
   "cloud.pagesHint": "En gratis webbplats för den här sidan, på ditt GitHub-konto.",

@@ -111,11 +111,24 @@ function dateCaption(from, to) {
  * magnitude and a new profile lives in the long tail where a linear axis would flatten
  * every gain to nothing.
  */
-export function rankChart(input) {
+export function rankChart(input, { startAt = null } = {}) {
   if (!input || input.length === 0) return EMPTY(t('chart.unranked'));
 
-  const points = widen(input);
-  const [minX, maxX] = extent(points.map((p) => p.at));
+  let points = widen(input);
+  const [dataMinX, maxX] = extent(points.map((p) => p.at));
+  // Keep the line visible over the full account lifetime. We do not have rank samples before
+  // the first point, so extend its earliest value as a clearly-labelled baseline, rather than
+  // leaving an empty part of the chart before the first recorded rank.
+  const minX = Number.isFinite(startAt) ? Math.min(dataMinX, startAt) : dataMinX;
+  if (minX < dataMinX) {
+    const first = points.reduce((a, b) => a.at <= b.at ? a : b);
+    points = [{
+      ...first,
+      at: minX,
+      title: `<strong>${escapeHtml(t('chart.beforeRecordedRankHistory'))}</strong>`,
+      sub: daysAgoLabel(minX),
+    }, ...points];
+  }
   const [bestRank, worstRank] = extent(points.map((p) => p.rank));
   const spanX = maxX - minX || 1;
   const lo = Math.log(bestRank);
@@ -127,7 +140,7 @@ export function rankChart(input) {
     y: spanY > 0 ? 6 + ((Math.log(p.rank) - lo) / spanY) * 88 : 50,
     // Matches osu-web's `<strong>Global Ranking</strong> #123`. Built only from numbers
     // this app computed, so there is nothing here that needs escaping.
-    title: `<strong>Global Ranking</strong> #${fmt(p.rank)}`,
+    title: p.title ?? `<strong>Global Ranking</strong> #${fmt(p.rank)}`,
     sub: daysAgoLabel(p.at),
   }));
 

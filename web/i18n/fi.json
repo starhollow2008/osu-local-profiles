@@ -132,6 +132,7 @@
   "catchUp.doneMany": "Tuotiin {n} suoritusta, jotka pelattiin sovelluksen ollessa suljettuna",
   "catchUp.doneOne": "Tuotiin 1 suoritus, joka pelattiin sovelluksen ollessa suljettuna",
   "chart.noRankedPlays": "ei vielä rankattuja suorituksia",
+  "chart.beforeRecordedRankHistory": "Ennen tallennettua sijoitushistoriaa",
   "chart.unranked": "rankkaamaton",
   "cloud.pages": "Julkaise GitHub Pagesissa",
   "cloud.pagesHint": "Ilmainen verkkosivusto tälle sivulle GitHub-tililläsi.",

@@ -1211,6 +1211,17 @@
             </label>
             <input type="file" id="customFontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
           </div>
+          <div class="setting">
+            <label class="field">
+              <span><span data-i18n="profileHue.colour">Colour</span> <span class="setting__scope" data-i18n="settings.thisProfile">This profile</span></span>
+              <span class="setting__range">
+                <input type="range" class="setting__slider" id="profileHueSetting" min="1" max="360" step="1"
+                       aria-label="Colour" data-i18n-attr="aria-label:profileHue.colour">
+                <button type="button" class="btn-osu-big btn-osu-big--rounded" id="profileHueResetSetting"
+                        data-i18n="profileHue.reset">Reset</button>
+              </span>
+            </label>
+          </div>
           <!--
             The same switch as the one in the flag menu, and the same stored answer. Here as well
             because this is where settings are looked for, and nobody thinks to open a language

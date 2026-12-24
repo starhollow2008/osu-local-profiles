@@ -128,6 +128,7 @@
   "catchUp.doneMany": "{n} jogadas feitas com o aplicativo fechado foram importadas",
   "catchUp.doneOne": "1 jogada feita com o aplicativo fechado foi importada",
   "chart.noRankedPlays": "ainda não há jogadas ranqueadas",
+  "chart.beforeRecordedRankHistory": "Antes do histórico de ranking registrado",
   "chart.unranked": "não ranqueado",
   "cloud.pages": "Hospedar no GitHub Pages",
   "cloud.pagesHint": "Um site gratuito para esta página, na sua conta do GitHub.",

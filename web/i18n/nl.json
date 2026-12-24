@@ -127,6 +127,7 @@
   "catchUp.doneMany": "{n} pogingen opgehaald die zijn gezet terwijl de app dicht was",
   "catchUp.doneOne": "1 poging opgehaald die is gezet terwijl de app dicht was",
   "chart.noRankedPlays": "nog geen ranked pogingen",
+  "chart.beforeRecordedRankHistory": "Vóór de vastgelegde ranggeschiedenis",
   "cloud.pages": "Publiceren op GitHub Pages",
   "cloud.pagesHint": "Een gratis website voor deze pagina, op je GitHub-account.",
   "cloud.pagesAuto": "Bijwerken na elke nieuwe score",

@@ -129,6 +129,7 @@
   "catchUp.doneMany": "Importate {n} partite giocate con l'app chiusa",
   "catchUp.doneOne": "Importata 1 partita giocata con l'app chiusa",
   "chart.noRankedPlays": "ancora nessuna partita classificata",
+  "chart.beforeRecordedRankHistory": "Prima della cronologia dei piazzamenti registrati",
   "chart.unranked": "non classificata",
   "cloud.pages": "Pubblica su GitHub Pages",
   "cloud.pagesHint": "Un sito web gratuito per questa pagina, sul tuo account GitHub.",

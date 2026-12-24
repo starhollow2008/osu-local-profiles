@@ -132,6 +132,7 @@
   "catchUp.doneMany": "アプリを閉じている間のプレイを{n}件取り込みました",
   "catchUp.doneOne": "アプリを閉じている間のプレイを1件取り込みました",
   "chart.noRankedPlays": "ランク対象のプレイはまだありません",
+  "chart.beforeRecordedRankHistory": "記録されたランキング履歴より前",
   "chart.unranked": "ランク外",
   "cloud.pages": "GitHub Pages で公開",
   "cloud.pagesHint": "このページを GitHub アカウント上の無料ウェブサイトにします。",

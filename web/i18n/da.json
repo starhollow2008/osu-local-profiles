@@ -128,6 +128,7 @@
   "catchUp.doneMany": "Hentede {n} spil, der blev sat, mens appen var lukket",
   "catchUp.doneOne": "Hentede 1 spil, der blev sat, mens appen var lukket",
   "chart.noRankedPlays": "endnu ingen rankede forsøg",
+  "chart.beforeRecordedRankHistory": "Før registreret ranghistorik",
   "chart.unranked": "uranket",
   "cloud.pages": "Udgiv på GitHub Pages",
   "cloud.pagesHint": "En gratis hjemmeside for denne side, på din GitHub-konto.",

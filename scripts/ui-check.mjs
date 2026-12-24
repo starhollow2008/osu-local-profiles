@@ -3120,6 +3120,35 @@ check(
   await evaluate("JSON.stringify([...document.querySelectorAll('#settingsNav [data-settings-page]')].map((b) => b.dataset.settingsPage))"),
   JSON.stringify(['profile', 'scores', 'appearance', 'tracking', 'share', 'system']),
 );
+const profileColourSetting = JSON.parse(await evaluate(`(async () => {
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const getHue = async () => (await (await fetch('/api/state')).json()).settings.profileHue ?? null;
+  const before = await getHue();
+  document.querySelector('#settingsNav [data-settings-page="appearance"]').click();
+  const slider = document.getElementById('profileHueSetting');
+  const reset = document.getElementById('profileHueResetSetting');
+  const shown = !!slider && !slider.closest('[data-page="appearance"]').hidden;
+  const initial = Number(slider?.value);
+  const expected = before ?? (Number(getComputedStyle(document.documentElement).getPropertyValue('--base-hue-default')) || 333);
+  const next = initial >= 360 ? initial - 1 : initial + 1;
+  slider.value = String(next);
+  slider.dispatchEvent(new Event('input', { bubbles: true }));
+  slider.dispatchEvent(new Event('change', { bubbles: true }));
+  await wait(500);
+  const saved = await getHue();
+  if (before == null) reset.click();
+  else {
+    slider.value = String(before);
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    slider.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  await wait(500);
+  return JSON.stringify({ shown, initialMatches: initial === expected, saved: saved === next, restored: await getHue() === before });
+})()`));
+check('Appearance exposes the profile colour and saves it to this profile',
+  profileColourSetting.shown && profileColourSetting.initialMatches && profileColourSetting.saved && profileColourSetting.restored,
+  true);
+await evaluate("document.querySelector('#settingsNav [data-settings-page=\"scores\"]').click()");
 check(
   'only the chosen page shows',
   await evaluate("JSON.stringify([...document.querySelectorAll('#settingsPages .settings-page')].filter((p) => !p.hidden).map((p) => p.dataset.page))"),

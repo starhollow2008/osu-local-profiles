@@ -127,6 +127,7 @@
   "catchUp.doneMany": "{n} parties jouées pendant que l'application était fermée ont été importées",
   "catchUp.doneOne": "1 partie jouée pendant que l'application était fermée a été importée",
   "chart.noRankedPlays": "aucune partie classée pour l'instant",
+  "chart.beforeRecordedRankHistory": "Avant l’historique de classement enregistré",
   "chart.unranked": "non classé",
   "cloud.pages": "Héberger sur GitHub Pages",
   "cloud.pagesHint": "Un site web gratuit pour cette page, sur ton compte GitHub.",

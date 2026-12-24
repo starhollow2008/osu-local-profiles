@@ -133,6 +133,7 @@
   "catchUp.doneMany": "Zaimportowano {n} podejść rozegranych przy zamkniętej aplikacji",
   "catchUp.doneOne": "Zaimportowano 1 podejście rozegrane przy zamkniętej aplikacji",
   "chart.noRankedPlays": "brak jeszcze rankingowych podejść",
+  "chart.beforeRecordedRankHistory": "Przed zapisaną historią rankingu",
   "chart.unranked": "nierankingowe",
   "cloud.pages": "Opublikuj na GitHub Pages",
   "cloud.pagesHint": "Darmowa strona internetowa z tą stroną, na twoim koncie GitHub.",

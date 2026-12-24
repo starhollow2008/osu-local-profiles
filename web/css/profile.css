@@ -5787,6 +5787,59 @@ html.sticky-section-tabs {
   outline: none;
 }
 
+/* Appearance's profile colour is the banner hue picker: a full spectrum and a tall, coloured handle. */
+#profileHueSetting {
+  --border-colour: hsl(var(--hsl-b1));
+  height: 36px;
+  padding: 0;
+  border: none;
+  background: none;
+  outline: none;
+}
+
+#profileHueSetting::-webkit-slider-runnable-track {
+  height: 22px;
+  border-radius: var(--radius-base);
+  background: linear-gradient(to right,
+    hsl(0, 60%, 50%), hsl(60, 60%, 50%), hsl(120, 60%, 50%), hsl(180, 60%, 50%),
+    hsl(240, 60%, 50%), hsl(300, 60%, 50%), hsl(360, 60%, 50%));
+}
+
+#profileHueSetting::-moz-range-track {
+  height: 22px;
+  border-radius: var(--radius-base);
+  background: linear-gradient(to right,
+    hsl(0, 60%, 50%), hsl(60, 60%, 50%), hsl(120, 60%, 50%), hsl(180, 60%, 50%),
+    hsl(240, 60%, 50%), hsl(300, 60%, 50%), hsl(360, 60%, 50%));
+}
+
+#profileHueSetting::-webkit-slider-thumb {
+  width: 18px;
+  height: 36px;
+  margin-top: -7px;
+  border: 2px solid var(--border-colour);
+  border-radius: var(--radius-base);
+  background: hsl(var(--hue, 333), 80%, 60%);
+}
+
+#profileHueSetting::-moz-range-thumb {
+  width: 14px;
+  height: 32px;
+  border: 2px solid var(--border-colour);
+  border-radius: var(--radius-base);
+  background: hsl(var(--hue, 333), 80%, 60%);
+}
+
+#profileHueSetting:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid hsl(var(--hsl-c1));
+  outline-offset: 2px;
+}
+
+#profileHueSetting:focus-visible::-moz-range-thumb {
+  outline: 2px solid hsl(var(--hsl-c1));
+  outline-offset: 2px;
+}
+
 .pp-calc__slider:focus-visible::-webkit-slider-thumb,
 .setting__slider:focus-visible::-webkit-slider-thumb {
   outline: 2px solid hsl(var(--hsl-h1));

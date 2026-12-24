@@ -132,6 +132,7 @@
   "catchUp.doneMany": "Добавлено игр, сыгранных при закрытом приложении: {n}",
   "catchUp.doneOne": "Добавлена 1 игра, сыгранная при закрытом приложении",
   "chart.noRankedPlays": "пока нет рейтинговых игр",
+  "chart.beforeRecordedRankHistory": "До начала сохранённой истории рейтинга",
   "chart.unranked": "нерейтинговая",
   "cloud.pages": "Разместить на GitHub Pages",
   "cloud.pagesHint": "Бесплатный сайт с этой страницей в вашем аккаунте GitHub.",

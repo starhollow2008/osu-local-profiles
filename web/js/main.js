@@ -573,6 +573,31 @@ async function saveHue(hue) {
   }
 }
 
+/** Settings -> Appearance edits the same per-profile colour as the banner pencil. */
+async function saveProfileHueSetting(hue) {
+  const slider = $('profileHueSetting');
+  const reset = $('profileHueResetSetting');
+  slider.disabled = true;
+  reset.disabled = true;
+  try {
+    const d = await postJson('/api/settings', { profileHue: hue }, 'saving failed');
+    settings = d.settings;
+    applyProfileHue(savedHue());
+    profileRowHoverGray(savedHue() ?? defaultHue());
+    slider.value = String(savedHue() ?? defaultHue());
+    syncProfileHueSlider();
+    reset.disabled = savedHue() == null;
+    settingSaved();
+  } catch (err) {
+    settingsHint(err.message, true);
+    fillInstallSettings();
+    renderProfileHue();
+  } finally {
+    slider.disabled = false;
+    reset.disabled = savedHue() == null;
+  }
+}
+
 $('hueSave').onclick = () => saveHue(selectedHue);
 $('hueReset').onclick = () => saveHue(null);
 
@@ -1032,8 +1057,19 @@ async function loadProfile() {
 
   // osu-web charts global rank; fall back to pp when no rank curve exists for this mode.
   const rankPoints = (data.rankHistory ?? []).filter((p) => p.rank != null);
+  // Match the Created/Joined date shown in Profile links, including an edited date.
+  const linked = Number(settings.linkedUserId) > 0;
+  const createdOrJoined = settings.profileLinks?.joinDate ??
+    (linked ? settings.linkedProfile?.joinDate : profile?.createdAt);
+  const rankStartAt = createdOrJoined
+    ? (typeof createdOrJoined === 'number'
+      ? createdOrJoined
+      : Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(createdOrJoined)
+        ? `${createdOrJoined}T12:00:00`
+        : createdOrJoined))
+    : null;
   const detailChart = rankPoints.length
-    ? rankChart(rankPoints)
+    ? rankChart(rankPoints, { startAt: Number.isFinite(rankStartAt) ? rankStartAt : null })
     : ppChart(
         data.ppHistory,
         data.stats.playcount > 0 ? t('chart.noRankedPlays') : t('chart.unranked'),
@@ -4297,6 +4333,9 @@ const SETTINGS_PAGES = ['profile', 'scores', 'appearance', 'tracking', 'share', 
 function fillInstallSettings() {
   $('openBrowserSetting').checked = app.config?.openBrowser !== false;
   $('originalMetadataSetting').checked = preferOriginalMetadata();
+  $('profileHueSetting').value = String(settings.profileHue ?? defaultHue());
+  syncProfileHueSlider();
+  $('profileHueResetSetting').disabled = settings.profileHue == null;
   $('starRatingSetting').value = app.config?.starRating !== true ? 'off' : app.config?.starRatingBadge === true ? 'badge' : 'text';
   $('judgementsSetting').checked = app.config?.judgements === true;
   $('scoreBackgroundsSetting').checked = app.config?.scoreBackgrounds === true;
@@ -4532,6 +4571,22 @@ $('originalMetadataSetting').onchange = () => {
   settingSaved();
 };
 
+// The same profile colour as the banner pencil, also reachable from Settings -> Appearance.
+$('profileHueSetting').oninput = () => {
+  const hue = Number($('profileHueSetting').value);
+  syncProfileHueSlider(false);
+  applyProfileHue(hue);
+  profileRowHoverGray(hue);
+};
+$('profileHueSetting').onchange = () => void saveProfileHueSetting(Number($('profileHueSetting').value));
+$('profileHueResetSetting').onclick = () => {
+  applyProfileHue(null);
+  profileRowHoverGray(defaultHue());
+  $('profileHueSetting').value = String(defaultHue());
+  syncProfileHueSlider();
+  void saveProfileHueSetting(null);
+};
+
 // The star rating on score rows: hidden, or shown as text or as osu!'s badge (issue #38). A hidden
 // star rating keeps how it would be shown.
 $('starRatingSetting').onchange = () => {
@@ -4644,6 +4699,13 @@ function fillCoverLook(look) {
 function setSliderFill(slider) {
   const span = Number(slider.max) - Number(slider.min);
   slider.style.setProperty('--fill', `${span > 0 ? ((Number(slider.value) - Number(slider.min)) / span) * 100 : 0}%`);
+}
+
+/** The Appearance colour slider uses the same spectrum and selected-colour handle as the banner picker. */
+function syncProfileHueSlider(isDefault = settings.profileHue == null) {
+  const slider = $('profileHueSetting');
+  slider.style.setProperty('--hue', slider.value);
+  slider.style.setProperty('--border-colour', isDefault ? 'hsl(var(--hsl-b1))' : 'hsl(var(--hsl-c1))');
 }
 
 /** What the controls say now, as a look; null when a box holds no number in range. */
@@ -7021,6 +7083,11 @@ if (!isStatic && settings.trackingFilter?.enabled && settings.trackingFilter?.fr
 }
 
 openEvents();
+
+// Keep a tab useful when the app is stopped, but never register for a saved profile copy.
+if (!isStatic && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
 
 /*
  * `visibilitychange` covers a background tab, `pagehide` a tab being navigated away or put

@@ -132,6 +132,7 @@
   "catchUp.doneMany": "已补入 {n} 次应用关闭期间的游玩",
   "catchUp.doneOne": "已补入 1 次应用关闭期间的游玩",
   "chart.noRankedPlays": "暂无计入排名的游玩",
+  "chart.beforeRecordedRankHistory": "已记录的排名历史之前",
   "chart.unranked": "未计入排名",
   "cloud.pages": "发布到 GitHub Pages",
   "cloud.pagesHint": "在你的 GitHub 账号上为此页面建一个免费网站。",

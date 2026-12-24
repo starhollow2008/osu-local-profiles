@@ -130,6 +130,7 @@
   "catchUp.doneMany": "{n} Spiele übernommen, die bei geschlossener App gesetzt wurden",
   "catchUp.doneOne": "1 Spiel übernommen, das bei geschlossener App gesetzt wurde",
   "chart.noRankedPlays": "noch keine gerankten Spiele",
+  "chart.beforeRecordedRankHistory": "Vor der aufgezeichneten Ranglistenhistorie",
   "chart.unranked": "ungerankt",
   "cloud.pages": "Auf GitHub Pages veröffentlichen",
   "cloud.pagesHint": "Eine kostenlose Website für diese Seite, auf deinem GitHub-Konto.",
