@@ -799,8 +799,17 @@ curve is under 25 days old, and none with `updateRankEstimates` off. A failure k
 as they were and tries again the next day. `--check-only` decodes a sample block, so a trimmed
 package that lost the decoder fails its build.
 
-**Country rank is deliberately not shown.** 10,000 sampled users over about 200 countries is far
-too thin, and a made-up number would be worse than a dash.
+Country rank remains off by default. When enabled, the local provider uses osu!world's sampled
+regional leaderboard; osu!daily supplies only a global estimate. The optional osu! API v2 provider
+uses the public performance rankings endpoint for both global and country estimates, following its
+cursor pagination and caching results in `kv`. Since the global list is capped at 10,000 users, a
+profile with a country uses the country-filtered rows' `global_rank` values to estimate deeper
+global ranks while its PP is covered by that country list. For a country rank below the list cap, a
+linked osu! account can supply its exact `statistics.country_rank` through the public user endpoint
+when its country and PP match the local profile; other ranks beyond the cap cannot be read from API
+v2. Its client credentials are install settings; without
+credentials or while offline, the cached result (if any) is used and no rank is shown until a fetch
+succeeds.
 
 ## Watchers: never pass an unresolved path
 

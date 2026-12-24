@@ -78,6 +78,9 @@ let calcTimer = 0;
 let searchTimer = 0;
 /** The mods that leave pp as it is, by ruleset, from the app's state (PpCalculation.NoPp). */
 let noPp = {};
+let rosuReworks = [];
+let selectedRework = '';
+let settingsRework = '';
 /** Set by a mod change: if the beatmap's judgements change with it, the play starts again. */
 let modsChanged = false;
 /** The accuracy of the play last priced, as osu! worked it out. */
@@ -108,6 +111,18 @@ export function setClassicDefault(on, save) {
 export function setNoPpMods(list) {
   noPp = list ?? {};
   if (ppCalculatorOpen()) renderMods();
+}
+
+export function setRosuReworks(reworks, current = '') {
+  rosuReworks = reworks ?? [];
+  settingsRework = current ?? '';
+  const wrap = $('ppCalcReworkWrap');
+  const select = $('ppCalcRework');
+  wrap.hidden = rosuReworks.length === 0;
+  select.innerHTML = `<option value="">${current ? `Settings: rosu pp ${escapeHtml(current)}` : 'Settings: osu! pp'}</option>` + [...rosuReworks].reverse()
+    .map((r) => `<option value="${escapeHtml(r)}">rosu-pp ${escapeHtml(r)}</option>`).join('');
+  if (!selectedRework) selectedRework = settingsRework;
+  select.value = selectedRework === settingsRework ? '' : selectedRework;
 }
 
 /**
@@ -400,6 +415,14 @@ function showChosen() {
 }
 
 $('ppCalcResults').onclick = (e) => {
+  const toggle = e.target.closest('[data-set-toggle]');
+  if (toggle) {
+    const list = $(toggle.getAttribute('aria-controls'));
+    const open = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded', String(open));
+    list.hidden = !open;
+    return;
+  }
   const button = e.target.closest('[data-found]');
   if (button) void choose(found[Number(button.dataset.found)]);
 };
@@ -671,6 +694,7 @@ async function calculate(fresh) {
       counts: fresh ? null : typedCounts(),
       combo: comboCounts(mode()) ? $('ppCalcCombo').value : '',
       score: mode() === 0 && classic ? $('ppCalcScore').value : '',
+      rework: mode() === 0 ? selectedRework : '',
     }, t('ppCalc.failed'));
     if (mine !== asked) return;
     perfect = d.perfect ?? null;
@@ -726,6 +750,7 @@ function renderResult(d) {
     .join('');
   $('ppCalcResult').innerHTML = `
     <div class="pp-calc__pp">${fmt(d.pp, 2)}<span>pp</span></div>
+    ${d.reworkDelta == null || selectedRework === settingsRework ? '' : `<div class="pp-calc__rework-delta">rosu-pp ${escapeHtml(d.rework)}: ${fmt(d.reworkPp, 2)}pp <span class="pp-calc__rework-change pp-calc__rework-change--${d.reworkDelta > 0 ? 'up' : d.reworkDelta < 0 ? 'down' : 'same'}">(${d.reworkDelta > 0 ? '+' : ''}${fmt(d.reworkDelta, 2)})</span></div>`}
     <div class="pp-calc__facts">
       ${gradeBadge(d.rank)}
       <span>${fmt(d.stars, 2)}★</span>
@@ -737,6 +762,11 @@ function renderResult(d) {
     <p class="pp-calc__version">${escapeHtml(version)}</p>
     ${profileChange(d.profile)}`;
 }
+
+$('ppCalcRework').onchange = () => {
+  selectedRework = $('ppCalcRework').value || settingsRework;
+  if (beatmap && ppCalculatorOpen()) void calculate(false);
+};
 
 /**
  * What the play would do to the profile's total pp in its ruleset (#58), weighted against the

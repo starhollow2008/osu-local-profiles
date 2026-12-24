@@ -146,16 +146,43 @@ export function beatmapLine(b) {
     ${starsSlot(b.md5)}`;
 }
 
-/** Beatmaps found, one button each, with its ruleset's icon. */
+/** Search results grouped by beatmapset; each expanded difficulty remains individually selectable. */
 export function foundRows(found) {
-  return found
-    .map(
-      (b, i) => `<button type="button" class="manual-beatmap pp-calc__beatmap" data-found="${i}" style="${coverVars(b, 'card')}">
+  const groups = new Map();
+  found.forEach((b, i) => {
+    const key = b.beatmapsetId == null ? `map-${i}` : `set-${b.beatmapsetId}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push([b, i]);
+  });
+  return [...groups.entries()].map(([key, maps]) => {
+    maps.sort(([a], [b]) => (starsKnown.get(a.md5) ?? Number.POSITIVE_INFINITY) - (starsKnown.get(b.md5) ?? Number.POSITIVE_INFINITY));
+    const [first] = maps[0];
+    const fullTitle = original(first.title, first.titleOriginal);
+    const difficultyName = (b) => {
+      const name = original(b.title, b.titleOriginal);
+      return name.match(/\s+\[([^\]]+)\]$/)?.[1] ?? name;
+    };
+    const setTitle = fullTitle.replace(/\s+\[[^\]]+\]$/, '');
+    const headerId = `beatmapset-${escapeHtml(key)}`;
+    if (maps.length === 1) {
+      const [b, i] = maps[0];
+      return `<button type="button" class="manual-beatmap pp-calc__beatmap beatmap-pick-set__single" data-found="${i}" style="${coverVars(b, 'card')}">
         ${beatmapLine(b)}
         <span class="pp-calc__beatmap-mode" data-tooltip="${escapeHtml(MODE_NAMES[b.mode])}">${modeIcon(b.mode)}</span>
-      </button>`,
-    )
-    .join('');
+      </button>`;
+    }
+    return `<section class="beatmap-pick-set">
+      <button type="button" class="manual-beatmap pp-calc__beatmap beatmap-pick-set__header" aria-expanded="false" aria-controls="${headerId}" data-set-toggle="${escapeHtml(key)}" style="${coverVars(first, 'card')}">
+        <span class="beatmapset-cover pp-calc__thumb"${coverVars(first, 'list') ? ` style="${coverVars(first, 'list')}"` : ''}></span>
+        <span class="pp-calc__name"><span class="u-ellipsis">${escapeHtml(setTitle)}</span>${first.creator ? `<span class="pp-calc__mapper u-ellipsis">${escapeHtml(t('beatmap.mappedBy', { mapper: first.creator }))}</span>` : ''}</span>
+        <span class="beatmap-pick-set__count" aria-label="${maps.length} difficulties">${maps.length}</span>
+      </button>
+      <div class="beatmap-pick-set__difficulties" id="${headerId}" hidden>${maps.map(([b, i]) => `<button type="button" class="manual-beatmap pp-calc__beatmap beatmap-pick-set__difficulty" data-found="${i}">
+        ${starsSlot(b.md5)}<span class="pp-calc__name"><span class="u-ellipsis">${escapeHtml(difficultyName(b))}</span></span>
+        <span class="pp-calc__beatmap-mode" data-tooltip="${escapeHtml(MODE_NAMES[b.mode])}">${modeIcon(b.mode)}</span>
+      </button>`).join('')}</div>
+    </section>`;
+  }).join('');
 }
 
 /** Show every star rating known in the rows on the page. */
@@ -163,6 +190,22 @@ function showStars() {
   for (const slot of document.querySelectorAll('[data-stars-for]')) {
     const stars = starsKnown.get(slot.dataset.starsFor);
     if (stars != null && !slot.firstElementChild) slot.innerHTML = difficultyBadge(stars);
+  }
+  sortDifficultyRows();
+}
+
+/** Keep expanded set rows in ascending star order as ratings arrive from the calculator. */
+function sortDifficultyRows() {
+  for (const list of document.querySelectorAll('.beatmap-pick-set__difficulties')) {
+    const rows = [...list.children];
+    rows.sort((a, b) => {
+      const md5a = a.querySelector('[data-stars-for]')?.dataset.starsFor;
+      const md5b = b.querySelector('[data-stars-for]')?.dataset.starsFor;
+      const starsA = starsKnown.get(md5a) ?? Number.POSITIVE_INFINITY;
+      const starsB = starsKnown.get(md5b) ?? Number.POSITIVE_INFINITY;
+      return starsA - starsB || a.textContent.localeCompare(b.textContent);
+    });
+    for (const row of rows) list.append(row);
   }
 }
 

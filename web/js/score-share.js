@@ -32,7 +32,7 @@ export function cardOwner(owner) {
 }
 
 /** The clipboard API, with the pre-API route for a browser that refuses it. */
-async function writeText(text) {
+export async function writeText(text) {
   try {
     await navigator.clipboard.writeText(text);
     return;

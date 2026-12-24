@@ -82,6 +82,8 @@ internal sealed class RequestGate(double intervalMs, Func<double>? now = null, F
 
 internal sealed record EarnedMedal(string Slug, double AchievedAt);
 
+internal sealed record OsuWebTeam(double Id, string Name, string? FlagUrl);
+
 /// <summary>An osu! account as its public profile page shows it.</summary>
 /// <param name="ProfileHue">osu-web's <c>profile_hue</c>: the colour the account chose (1-360), or null for osu!'s own.</param>
 internal sealed record OsuWebUser(
@@ -108,7 +110,8 @@ internal sealed record OsuWebUser(
     string? Website = null,
     Dictionary<string, double?>? Statistics = null,
     double? FollowerCount = null,
-    double? MappingFollowerCount = null);
+    double? MappingFollowerCount = null,
+    OsuWebTeam? Team = null);
 
 internal sealed record BeatmapsetDifficulty(double Id, string Mode, double Stars, string Version);
 
@@ -284,6 +287,30 @@ internal sealed partial class OsuWeb
         }
     }
 
+    /// <summary>osu! API v2 request using the same one-request-per-second gate as every other osu! call.</summary>
+    internal async Task<string> ApiV2(string url, string? token = null, string? json = null)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            using var cancel = new CancellationTokenSource(Timeout);
+            using var request = new HttpRequestMessage(json is null ? HttpMethod.Get : HttpMethod.Post, url);
+            request.Headers.TryAddWithoutValidation("accept", "application/json");
+            request.Headers.TryAddWithoutValidation("user-agent", UserAgent);
+            if (!string.IsNullOrEmpty(token)) request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            if (json is not null) request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancel.Token);
+            if ((int)response.StatusCode == 429)
+            {
+                var retryAfter = response.Headers.TryGetValues("Retry-After", out var values) ? string.Join(", ", values) : null;
+                gate.PauseFor(RequestGate.RetryAfterMs(retryAfter, Js.Now()));
+                if (attempt >= SlowDownRetries) throw new SlowDown();
+                continue;
+            }
+            if (!response.IsSuccessStatusCode) throw Answered((int)response.StatusCode);
+            return await response.Content.ReadAsStringAsync(cancel.Token);
+        }
+    }
+
     private static Exception Answered(int status) => new InvalidOperationException($"osu.ppy.sh answered {status}");
 
     /* ------------------------------------------------------------- reading values */
@@ -407,7 +434,17 @@ internal sealed partial class OsuWeb
             Str(Js.Get(user, "website")),
             ReadStatistics(Js.Get(user, "statistics")),
             Num(Js.Get(user, "follower_count")),
-            Num(Js.Get(user, "mapping_follower_count")));
+            Num(Js.Get(user, "mapping_follower_count")),
+            ReadTeam(Js.Get(user, "team")));
+    }
+
+    private static OsuWebTeam? ReadTeam(JsonElement? raw)
+    {
+        if (raw is not { ValueKind: JsonValueKind.Object }) return null;
+        var id = Num(Js.Get(raw, "id"));
+        var name = Str(Js.Get(raw, "name"));
+        if (id is not > 0 || string.IsNullOrWhiteSpace(name)) return null;
+        return new OsuWebTeam(id.Value, name.Trim(), Str(Js.Get(raw, "flag_url")));
     }
 
     /// <summary>

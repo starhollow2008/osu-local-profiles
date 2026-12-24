@@ -147,6 +147,7 @@ internal static class StateApi
                 hasCover,
                 avatarUrl = Identity.ImageUrl(opts.Paths.DataDir, profileId, "avatar"),
                 coverUrl = Identity.ImageUrl(opts.Paths.DataDir, profileId, "cover"),
+                teamFlagUrl = Identity.ImageUrl(opts.Paths.DataDir, profileId, "team"),
             },
             profiles = Profiles.List(db),
             // A read-only copy tracks nothing: the tracker's fields as they are before anything is tracked.
@@ -168,6 +169,8 @@ internal static class StateApi
             ppCalculator = new
             {
                 version = opts.CalculatorVersion,
+                rosuBuilt = Calc.RosuHelper.Built(opts.Paths.DataDir) is not null,
+                rework = Calc.RosuHelper.Rework(opts.PpSource?.State().Source),
                 // The player's own osu! source, when that is what prices (roadmap 5.70); null when the
                 // page cannot offer it at all.
                 source = opts.PpSource?.State(),

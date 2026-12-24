@@ -122,6 +122,7 @@ internal static partial class Server
         user.FollowerCount,
         user.MappingFollowerCount,
         ReplaysWatchedByOthers = user.Statistics?.GetValueOrDefault("replays_watched_by_others"),
+        Team = user.Team is { } t ? new { t.Id, t.Name, t.FlagUrl } : null,
     };
 
     private static string Plural(double n, string one) => $"{Js.NumberToString(n)} {one}{(n == 1 ? "" : "s")}";
@@ -150,11 +151,11 @@ internal static partial class Server
         var db = opts.Db;
         var fallbacks = opts.Config.SettingsFallbacks();
         var user = await opts.Osu.LookupUser(Str(body, "query"));
-        Settings.SettingsStore.Update(db, id, JsonText.From(new { linkedUserId = user.Id, linkedUsername = user.Username, linkedProfile = LinkedProfile(user) }), fallbacks);
+        Settings.SettingsStore.Update(db, id, JsonText.From(new { linkedUserId = user.Id, linkedUsername = user.Username, linkedProfile = LinkedProfile(user), linkedPreviousNames = user.PreviousUsernames, linkedNamesKnown = true }), fallbacks);
 
         // Best effort: a linked account with an unreachable image is still linked.
         var failures = new List<string>();
-        foreach (var (kind, source) in new[] { ("avatar", user.AvatarUrl), ("cover", user.CoverUrl) })
+        foreach (var (kind, source) in new[] { ("avatar", user.AvatarUrl), ("cover", user.CoverUrl), ("team", user.Team?.FlagUrl) })
         {
             if (string.IsNullOrEmpty(source) || Js.Get(body, kind) is { ValueKind: JsonValueKind.False }) continue;
             try
@@ -189,6 +190,7 @@ internal static partial class Server
         if (current.LinkedUserId <= 0) throw new InvalidOperationException("link an osu! account first");
         // A copy saved before the follower counts were kept counts as old, so it is fetched once.
         if (Js.Get(body, "auto") is { ValueKind: JsonValueKind.True } &&
+            current.LinkedNamesKnown &&
             Js.Get(current.LinkedProfile, "fetchedAt") is { ValueKind: JsonValueKind.Number } fetched &&
             Js.Get(current.LinkedProfile, "followerCount") is not null &&
             Js.Now() - fetched.GetDouble() < LinkedProfileMaxAgeMs)
@@ -197,7 +199,19 @@ internal static partial class Server
             return;
         }
         var user = await opts.Osu.LookupUser(Js.NumberToString(current.LinkedUserId));
-        Settings.SettingsStore.Update(db, id, JsonText.From(new { linkedUsername = user.Username, linkedProfile = LinkedProfile(user) }), fallbacks);
+        Settings.SettingsStore.Update(db, id, JsonText.From(new { linkedUsername = user.Username, linkedProfile = LinkedProfile(user), linkedPreviousNames = user.PreviousUsernames, linkedNamesKnown = true }), fallbacks);
+        if (!string.IsNullOrEmpty(user.Team?.FlagUrl))
+        {
+            try
+            {
+                var downloaded = await opts.Osu.DownloadImage(user.Team.FlagUrl);
+                Identity.SaveImage(opts.Paths.DataDir, id, "team", downloaded.Bytes, downloaded.Extension);
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                // Best effort: team details still update without the flag image.
+            }
+        }
         opts.Events.Broadcast("identity", new { linked = user.Id });
         await Json(context, IdentityAnswer(opts, id, new { ok = true, fetched = true, user, settings = Settings.SettingsStore.Get(db, id, fallbacks) }));
     }
@@ -289,11 +303,17 @@ internal static partial class Server
         {
             // The account's own fields, saved above as linkedProfile: this profile's edits to them go.
             patch["profileLinks"] = new Dictionary<string, string>();
+            patch["previousUsernames"] = null;
             done.Add("profile links");
+        }
+        if (Want("team", true))
+        {
+            patch["teamName"] = "";
+            if (user.Team is not null) done.Add("team");
         }
         Settings.SettingsStore.Update(db, id, JsonText.From(patch), fallbacks);
 
-        foreach (var (kind, source, label) in new[] { ("avatar", user.AvatarUrl, "avatar"), ("cover", user.CoverUrl, "banner") })
+        foreach (var (kind, source, label) in new[] { ("avatar", user.AvatarUrl, "avatar"), ("cover", user.CoverUrl, "banner"), ("team", user.Team?.FlagUrl, "team") })
         {
             if (!Want(kind, true) || stop.IsCancellationRequested) continue;
             if (string.IsNullOrEmpty(source))

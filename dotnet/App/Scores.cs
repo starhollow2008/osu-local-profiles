@@ -337,8 +337,8 @@ internal static partial class Identity
             var file = Path.Combine(dataDir, $"profile-{profileId}-{kind}{extension}");
             if (File.Exists(file)) return file;
         }
-        if (profileId != 1) return null;
-        foreach (var name in LegacyNames[kind])
+        if (profileId != 1 || !LegacyNames.TryGetValue(kind, out var legacyNames)) return null;
+        foreach (var name in legacyNames)
         {
             var file = Path.Combine(dataDir, name);
             if (File.Exists(file)) return file;

@@ -10,7 +10,7 @@ export interface CardDifficulty {
   version: string;
 }
 export function groupDifficulties<T extends CardDifficulty>(difficulties: T[]): Map<string, T[]>;
-export function beatmapsetCard(card: unknown): string;
+export function beatmapsetCard(card: unknown, favorited?: boolean): string;
 export function previewUrl(id: number): string;
 export function beatmapsPopupContent(card: unknown): string;
-export function favoriteList(cards: unknown[] | null | undefined): string;
+export function favoriteList(cards: unknown[] | null | undefined, favoriteIds?: Set<number> | null): string;

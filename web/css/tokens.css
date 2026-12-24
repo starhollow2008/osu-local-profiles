@@ -154,9 +154,44 @@
     system-ui, "Helvetica Neue", Tahoma, Arial, sans-serif;
 }
 
+/*
+ * Map installed Torus face names directly by weight so browsers don't pick
+ * "Torus Thin" for regular/400 text when Torus files share a family name.
+ */
+@font-face {
+  font-family: "Torus Local";
+  font-style: normal;
+  font-weight: 300;
+  src: local("Torus Light"), local("Torus");
+}
+@font-face {
+  font-family: "Torus Local";
+  font-style: normal;
+  font-weight: 400;
+  src: local("Torus Regular"), local("Torus");
+}
+@font-face {
+  font-family: "Torus Local";
+  font-style: normal;
+  font-weight: 600;
+  src: local("Torus SemiBold"), local("Torus Bold"), local("Torus");
+}
+@font-face {
+  font-family: "Torus Local";
+  font-style: normal;
+  font-weight: 700;
+  src: local("Torus SemiBold"), local("Torus Bold"), local("Torus");
+}
+@font-face {
+  font-family: "Torus Local";
+  font-style: normal;
+  font-weight: 800;
+  src: local("Torus SemiBold"), local("Torus Bold"), local("Torus");
+}
+
 /* Settings -> Appearance -> Font -> Torus: osu!'s own face where it is installed, Nunito where it is not. */
 :root[data-font="torus"] {
-  --font-default: "Torus", "Torus Pro", "Nunito", "Inter", "Segoe UI Variable Text", "Segoe UI",
+  --font-default: "Torus Local", "Torus", "Torus Pro", "Nunito", "Inter", "Segoe UI Variable Text", "Segoe UI",
     system-ui, "Helvetica Neue", Tahoma, Arial, sans-serif;
 }
 

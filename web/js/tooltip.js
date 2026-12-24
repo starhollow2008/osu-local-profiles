@@ -31,7 +31,7 @@ function position(target) {
   const box = target.getBoundingClientRect();
   const centre = box.left + box.width / 2;
   const left = Math.max(EDGE, Math.min(centre - el.offsetWidth / 2, window.innerWidth - el.offsetWidth - EDGE));
-  const below = box.top - el.offsetHeight - TIP < EDGE;
+  const below = target.dataset.tooltipPlacement === 'bottom' || box.top - el.offsetHeight - TIP < EDGE;
   el.style.left = `${left}px`;
   el.style.top = `${below ? box.bottom + TIP : box.top - el.offsetHeight - TIP}px`;
   el.style.setProperty('--tip-x', `${centre - left}px`);

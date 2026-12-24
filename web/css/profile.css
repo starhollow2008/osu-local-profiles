@@ -321,10 +321,110 @@
   min-width: 0;
 }
 
+.profile-info__name-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  max-width: 100%;
+  min-width: 0;
+}
+
 .profile-info__name {
   font-size: var(--fs-large);
   line-height: normal;
   max-width: 100%;
+}
+
+.profile-info__previous-usernames {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  margin-top: 2px;
+  flex: none;
+}
+
+.profile-info__previous-usernames[hidden] {
+  display: none;
+}
+
+.user-previous-usernames__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--hsl-c1));
+  font-size: 14px;
+  cursor: pointer;
+  opacity: 0.9;
+}
+
+.user-previous-usernames__trigger:hover,
+.user-previous-usernames__trigger:focus-visible {
+  opacity: 1;
+}
+
+.user-previous-usernames__trigger svg,
+.user-previous-usernames__popup-icon svg {
+  width: 1.125em;
+  height: 1em;
+  display: block;
+}
+
+.user-previous-usernames__popup {
+  position: absolute;
+  top: 50%;
+  left: -12px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 10px 18px 10px 12px;
+  border-radius: var(--radius-large);
+  background-color: hsl(var(--hsl-b6));
+  box-shadow: var(--box-shadow);
+  color: hsl(var(--hsl-c1));
+  text-shadow: none;
+  white-space: nowrap;
+  z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.profile-info__previous-usernames:hover .user-previous-usernames__popup,
+.profile-info__previous-usernames:focus-within .user-previous-usernames__popup {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.user-previous-usernames__popup-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  font-size: 14px;
+  color: hsl(var(--hsl-c1));
+}
+
+.user-previous-usernames__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.3;
+}
+
+.user-previous-usernames__label {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: hsl(var(--hsl-c1));
+}
+
+.user-previous-usernames__names {
+  font-size: var(--fs-normal);
+  font-weight: 700;
+  color: hsl(var(--hsl-c1));
 }
 
 /*
@@ -345,6 +445,24 @@
   display: grid;
   gap: 4px;
   align-items: center;
+}
+
+.profile-info__team {
+  color: inherit;
+  text-decoration: none;
+}
+
+.profile-info__team:hover {
+  text-decoration: underline;
+}
+
+.profile-info__team-flag {
+  display: block;
+  height: 1em;
+  width: 2em;
+  object-fit: cover;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
 .profile-info__flag-text {
@@ -440,7 +558,7 @@
   }
 
   .profile-info__info {
-    margin-left: 20px;
+    margin-left: 10px;
   }
 
   /* @flag-size-medium, and the country's name appears beside it only here. */
@@ -1115,9 +1233,10 @@
 
 .profile-stats {
   font-size: var(--fs-normal);
+  line-height: 1.35;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px 20px;
+  gap: 2px 20px;
   align-self: center;
   background-color: hsl(var(--hsl-b4));
   border-radius: var(--radius-large);
@@ -1778,6 +1897,7 @@
 
 @media (min-width: 900px) {
   .profile-links {
+    --gutter: 50px;
     padding-right: 90px;
   }
 }
@@ -1848,6 +1968,16 @@
 
 .profile-links__value--link:hover {
   text-decoration: underline;
+}
+
+.profile-links__value--copy {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
 }
 
 .profile-links__refresh {
@@ -1979,15 +2109,15 @@
 }
 
 .profile-social-count {
-  min-width: 80px;
+  min-width: 95px;
   width: auto;
   height: 40px;
-  padding: 10px;
+  padding: 10px 18px;
   border-radius: 10000px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 15px;
   background: hsl(var(--hsl-b6));
   color: hsl(var(--hsl-c1));
   font-size: var(--fs-title-small);
@@ -2113,19 +2243,6 @@ html.sticky-section-tabs {
   padding-bottom: 10px;
 }
 
-/*
- * The tabs start where the links band above and the sections below start their text. The
- * sections' column is 20px wider than the page's, so it sits 10px further out until the window
- * is too narrow for it, and the text inside it 10px further in: the gutter follows it, from 40px
- * down to the page's 50px. A percentage in padding is of the window's width, scrollbar excepted.
- */
-@media (min-width: 900px) {
-  .page-mode,
-  .profile-links {
-    --gutter: clamp(40px, 50px - (100% - var(--container)) / 2, 50px);
-  }
-}
-
 .page-mode__inner {
   display: flex;
   align-items: center;
@@ -2148,9 +2265,11 @@ html.sticky-section-tabs {
   display: grid;
   gap: 10px;
   grid-template-columns: minmax(0, 1fr);
-  padding: 10px 0;
-  max-width: calc(var(--container) + 20px);
+  width: 100%;
+  max-width: var(--container);
   margin: 0 auto;
+  padding: 0 2px 10px;
+  background-color: hsl(var(--hsl-b5));
 }
 
 .page-extra {
@@ -2158,8 +2277,7 @@ html.sticky-section-tabs {
   position: relative;
   box-shadow: var(--box-shadow);
   padding: 20px var(--inner-gutter);
-  margin: 0 2px;
-  position: relative;
+  margin: 0;
   background-color: hsl(var(--hsl-b4));
   font-size: var(--fs-title-small);
   border-radius: var(--radius-large);
@@ -2177,9 +2295,13 @@ html.sticky-section-tabs {
 /* The chart brings its own layout; this only gives it a box to fill. */
 
 @media (min-width: 900px) {
+  .user-profile-pages {
+    padding: 0 10px 10px;
+  }
+
   .page-extra {
     --inner-gutter: 40px;
-    margin: 0 10px;
+    margin: 0;
   }
 }
 
@@ -3826,6 +3948,8 @@ html.sticky-section-tabs {
  */
 .about {
   color: hsl(var(--hsl-c1));
+  font-family: "Inter", "Segoe UI Variable Text", "Segoe UI",
+    system-ui, "Helvetica Neue", Tahoma, Arial, sans-serif;
   cursor: text;
   border-radius: var(--radius-base);
   padding: 4px 6px;
@@ -4149,6 +4273,7 @@ html.sticky-section-tabs {
   user-select: none;
 }
 .image-crop__frame--cover { aspect-ratio: 4 / 1; }
+.image-crop__frame--team { aspect-ratio: 2 / 1; }
 .image-crop__frame:active { cursor: grabbing; }
 .image-crop__frame img {
   position: absolute;
@@ -5468,6 +5593,49 @@ html.sticky-section-tabs {
   background-color: hsl(var(--hsl-b3));
 }
 
+.beatmap-pick-set {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.beatmap-pick-set__header {
+  width: 100%;
+}
+
+.beatmap-pick-set__count {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: hsla(var(--hsl-c1), 0.12);
+  font-size: var(--fs-small);
+}
+
+.beatmap-pick-set__difficulties {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 18px;
+}
+
+.pp-calc__beatmap.beatmap-pick-set__difficulty {
+  --row-bg: var(--hsl-b5);
+  min-height: 0;
+  padding: 3px 10px 3px 12px;
+  background-color: hsl(var(--hsl-b5));
+}
+
+.pp-calc__beatmap.beatmap-pick-set__difficulty::before {
+  display: none;
+}
+
+.pp-calc__beatmap.beatmap-pick-set__difficulty .beatmap-pick__stars {
+  flex: none;
+  min-width: 46px;
+  margin-left: 2px;
+  text-align: left;
+}
+
 .manual-beatmap .u-ellipsis {
   flex: 1;
   min-width: 0;
@@ -5526,6 +5694,22 @@ html.sticky-section-tabs {
 }
 
 /* ------------------------------------------------------------- pp calculator */
+.pp-calc__rework { display: flex; align-items: center; gap: .55rem; margin-top: 12px; color: hsl(var(--hsl-c2)); font-size: .82rem; }
+.pp-calc__rework select {
+  max-width: 15rem;
+  min-width: 0;
+  background-color: hsl(var(--hsl-b6));
+  color: hsl(var(--hsl-c1));
+  border: 1px solid hsl(var(--hsl-b3));
+  border-radius: var(--radius-base);
+  padding: 6px 8px;
+  font: inherit;
+  color-scheme: dark;
+}
+.pp-calc__rework-delta { margin: .45rem 0; color: var(--text-secondary); font-size: .85rem; }
+.pp-calc__rework-change--up { color: hsl(var(--hsl-green-1)); }
+.pp-calc__rework-change--down { color: hsl(var(--hsl-red-1)); }
+.pp-calc__rework-change--same { color: hsl(var(--hsl-c2)); }
 
 /* The inputs on the left and what they come to on the right; one above the other when narrow. */
 .pp-calc__body {
@@ -6741,7 +6925,7 @@ html.sticky-section-tabs {
 }
 
 .beatmapset-panel__mapper-link {
-  color: hsl(var(--hsl-c1));
+  color: hsl(var(--hsl-l2));
   pointer-events: auto;
 }
 
@@ -6853,6 +7037,14 @@ html.sticky-section-tabs {
 
 .beatmapset-panel__menu-item:hover {
   color: hsl(var(--hsl-c1));
+}
+
+.beatmapset-panel__menu-item--unfavourited {
+  color: hsl(var(--hsl-f1));
+}
+
+.beatmapset-panel__menu-item--unfavourited:hover {
+  color: hsl(var(--hsl-l1));
 }
 
 .beatmapset-panel__menu-item .icon {
@@ -8290,7 +8482,8 @@ body:has(#audioPlayer[data-audio-visible="1"]) .toasts {
 }
 
 .bbcode__notice {
-  padding: 10px;
+  margin: 10px 0;
+  padding: 20px 15px;
   border: 2px solid hsl(var(--hsl-b1));
   border-radius: 4px;
   background-color: hsl(var(--hsl-b5));

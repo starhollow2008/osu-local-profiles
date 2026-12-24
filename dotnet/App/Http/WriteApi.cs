@@ -264,6 +264,49 @@ internal static partial class Server
             }
             patch["lowerGrades"] = lowerGrades;
         }
+        if (Js.Get(body, "globalRankProvider") is { } grProvider)
+        {
+            if (!Js.IsString(grProvider, out var provider) || provider is not ("official" or "osudaily" or "osuv2"))
+            {
+                await Json(context, new { error = "globalRankProvider must be official or osudaily" }, 400);
+                return;
+            }
+            patch["globalRankProvider"] = grProvider;
+        }
+        if (Js.Get(body, "countryRankProvider") is { } countryProviderRaw)
+        {
+            if (!Js.IsString(countryProviderRaw, out var countryProvider) || countryProvider is not ("disabled" or "osuworld" or "osuv2"))
+            {
+                await Json(context, new { error = "countryRankProvider must be disabled, osuworld or osuv2" }, 400);
+                return;
+            }
+            patch["countryRankProvider"] = JsonText.From(countryProvider);
+        }
+        foreach (var (key, max) in new[] { ("osuApiV2ClientId", 32), ("osuApiV2ClientSecret", 256) })
+        {
+            if (Js.Get(body, key) is not { } raw) continue;
+            if (!Js.IsString(raw, out var value) || Js.Trim(value).Length > max)
+            {
+                await Json(context, new { error = $"{key} must be a string of at most {max} characters" }, 400);
+                return;
+            }
+            patch[key] = JsonText.From(Js.Trim(value));
+        }
+        if (Js.Get(body, "osuDailyApiKey") is { } odKeyRaw)
+        {
+            if (!Js.IsString(odKeyRaw, out var odKey))
+            {
+                await Json(context, new { error = "osuDailyApiKey must be a string" }, 400);
+                return;
+            }
+            var trimmed = Js.Trim(odKey);
+            if (trimmed.Length > 128)
+            {
+                await Json(context, new { error = "osuDailyApiKey is too long" }, 400);
+                return;
+            }
+            patch["osuDailyApiKey"] = JsonText.From(trimmed);
+        }
         foreach (var key in new[] { "profileBehavior", "ppCalcBehavior", "backfillBehavior", "filterBehavior" })
         {
             if (Js.Get(body, key) is not { } behavior) continue;
@@ -317,7 +360,7 @@ internal static partial class Server
                 current[key] = value;
                 opts.Config[key] = value;
             }
-            foreach (var key in new[] { "openBrowser", "language", "originalMetadata", "font", "starRating", "starRatingBadge", "judgements", "scoreBackgrounds", "otherClientMods", "otherClientModsNote", "rankTiers", "lowerGrades", "ppDecimals", "scoreBackgroundDim", "scoreBackgroundBlur", "scoreThumbnails", "sharedFavorites", "fontTorusChecked", "stickySectionTabs", "profileBehavior", "ppCalcBehavior", "backfillBehavior", "filterBehavior", "showCountryRank", "showOnlineStats", "updateRankEstimates", "readStableMemory" })
+            foreach (var key in new[] { "openBrowser", "language", "originalMetadata", "font", "starRating", "starRatingBadge", "judgements", "scoreBackgrounds", "otherClientMods", "otherClientModsNote", "rankTiers", "lowerGrades", "ppDecimals", "scoreBackgroundDim", "scoreBackgroundBlur", "scoreThumbnails", "sharedFavorites", "fontTorusChecked", "stickySectionTabs", "profileBehavior", "ppCalcBehavior", "backfillBehavior", "filterBehavior", "showCountryRank", "globalRankProvider", "countryRankProvider", "osuDailyApiKey", "osuApiV2ClientId", "osuApiV2ClientSecret", "showOnlineStats", "updateRankEstimates", "readStableMemory" })
             {
                 if (patch.TryGetValue(key, out var value)) Set(key, value);
             }
@@ -653,7 +696,7 @@ internal static partial class Server
                     await IdentityImport(context, opts, id, body);
                     return;
                 case "unlink":
-                    SettingsStore.Update(opts.Db, id, JsonText.From(new { linkedUserId = 0, linkedUsername = "", linkedProfile = (object?)null }), fallbacks);
+                    SettingsStore.Update(opts.Db, id, JsonText.From(new { linkedUserId = 0, linkedUsername = "", linkedProfile = (object?)null, linkedPreviousNames = Array.Empty<string>(), linkedNamesKnown = false }), fallbacks);
                     // The account's own beatmapsets go with it (#64).
                     MappedBeatmapsets.Clear(opts.Db, id);
                     opts.Events.Broadcast("identity", new { linked = 0 });
@@ -662,9 +705,9 @@ internal static partial class Server
                 case "clear-image":
                 {
                     var kind = Str(body, "kind");
-                    if (kind is not ("avatar" or "cover"))
+                    if (kind is not ("avatar" or "cover" or "team"))
                     {
-                        await Json(context, new { error = "kind must be \"avatar\" or \"cover\"" }, 400);
+                        await Json(context, new { error = "kind must be \"avatar\", \"cover\" or \"team\"" }, 400);
                         return;
                     }
                     Identity.ClearImage(opts.Paths.DataDir, id, kind);

@@ -900,7 +900,7 @@ internal static partial class Server
     /// <summary>The port this app's pages are on, for a browser to load one: the configured one, or the one asked on.</summary>
     private static int OwnPort(HttpContext context, ServerOptions opts) => opts.Port > 0 ? opts.Port : context.Connection.LocalPort;
 
-    [GeneratedRegex(@"^/api/image/(avatar|cover)\z")]
+    [GeneratedRegex(@"^/api/image/(avatar|cover|team)\z")]
     private static partial Regex ImageRoute();
 
     [GeneratedRegex(@"^/api/scores/([0-9]+)(/replay|/screenshot)?\z")]

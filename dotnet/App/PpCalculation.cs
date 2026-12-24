@@ -30,7 +30,10 @@ internal sealed record CalculatedPlay(
     double? SliderEnds,
     double? SliderTicks,
     bool? StableScoreUsed,
-    PlayPpChange? Profile = null);
+    PlayPpChange? Profile = null,
+    double? ReworkPp = null,
+    double? ReworkDelta = null,
+    string? Rework = null);
 
 /// <summary>
 /// What the play would do to the profile's total pp in its ruleset (#58): the total now and with it,
@@ -324,6 +327,12 @@ internal static partial class PpCalculation
     public static async Task<CalculatedPlay> Calculate(EntryDeps deps, JsonElement input)
     {
         var play = await Read(deps, input);
+        var selectedRework = Js.IsString(Js.Get(input, "rework"), out var requestedRework)
+            && RosuHelper.Reworks.Contains(requestedRework) ? requestedRework : null;
+        var (comparison, _) = selectedRework is not null && play.Mode == 0 && RosuHelper.Built(deps.DataDir) is not null
+            ? OfficialCalculator.CreateRework(selectedRework, deps.DataDir)
+            : (null, null);
+        double? reworkPp = null;
         async Task<PpResult> Price(double withCombo)
         {
             var file = Path.Combine(Path.GetTempPath(), $"olp-calc-{Guid.NewGuid():N}.osr");
@@ -331,13 +340,26 @@ internal static partial class PpCalculation
             try
             {
                 return await deps.PriceReplay(file, play.Pricing) is { MaxCombo: > 0 } priced
-                    ? priced
+                    ? await AddComparison(priced, file, withCombo)
                     : throw new InvalidOperationException("osu!’s calculator could not price this play");
             }
             finally
             {
                 File.Delete(file);
             }
+        }
+
+        async Task<PpResult> AddComparison(PpResult priced, string file, double withCombo)
+        {
+            if (comparison is null || deps.Resolver.Resolve(play.Beatmap.Md5).OsuPath is not { } osuPath) return priced;
+            try
+            {
+                var alternate = await comparison.Calculate(file, osuPath, mods: play.Pricing.Mods,
+                    ignoreLegacyTotalScore: play.Pricing.IgnoreLegacyTotalScore);
+                if (alternate?.Pp is { } pp) reworkPp = pp;
+            }
+            catch (Exception e) when (e is not OutOfMemoryException) { }
+            return priced;
         }
 
         // The beatmap's maximum combo is osu!'s to say, so a full combo is priced once it has.
@@ -356,9 +378,11 @@ internal static partial class PpCalculation
             priced["tailMiss"] = play.TailMiss;
             priced["tickMiss"] = play.TickMiss;
         }
+        comparison?.Dispose();
         return new CalculatedPlay(result.Value, result.Stars, play.Combo ?? full, result.MaxCombo, result.Accuracy, Silvered(result.Rank, play.Mods),
             result.Breakdown, result.Version, await deps.ModsRanked(play.Mode, JsonText.From(play.Mods)), priced, play.Perfect, play.Classic,
-            play.Ends?[SliderTails], play.Ends?[SliderTicks], play.StableScore is > 0 ? play.StableTotal is not null : null);
+            play.Ends?[SliderTails], play.Ends?[SliderTicks], play.StableScore is > 0 ? play.StableTotal is not null : null,
+            ReworkPp: reworkPp, ReworkDelta: reworkPp is null ? null : reworkPp - result.Value, Rework: reworkPp is null ? null : selectedRework);
     }
 
     /// <summary>Why osu! without Classic can't be priced: a calculator that can't count a beatmap's slider ends and ticks.</summary>

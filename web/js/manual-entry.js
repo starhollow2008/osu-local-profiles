@@ -197,6 +197,14 @@ $('manualBeatmapQuery').onkeydown = async (e) => {
 };
 
 $('manualBeatmapResults').onclick = (e) => {
+  const toggle = e.target.closest('[data-set-toggle]');
+  if (toggle) {
+    const list = $(toggle.getAttribute('aria-controls'));
+    const open = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded', String(open));
+    list.hidden = !open;
+    return;
+  }
   const button = e.target.closest('[data-found]');
   if (button) void choose(found[Number(button.dataset.found)]);
 };

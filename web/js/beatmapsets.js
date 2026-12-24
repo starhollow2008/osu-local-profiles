@@ -171,7 +171,7 @@ function dot(d) {
 }
 
 /** One card. `card` is a FavoriteCard from dotnet/App/Favorites.cs. */
-export function beatmapsetCard(card) {
+export function beatmapsetCard(card, favorited = true) {
   const url = setUrl(card.id);
   const cover = (size) =>
     `--bg-default: linear-gradient(135deg, hsl(var(--hsl-b4)), hsl(var(--hsl-b6))); --bg: url('${coverUrl(card.id, size)}'); --bg-2x: url('${coverUrl(card.id, `${size}@2x`)}')`;
@@ -222,6 +222,7 @@ export function beatmapsetCard(card) {
       ? ' aria-description="Only locally cached information is available. Full beatmapset details will appear if the metadata queue can retrieve this set from osu.ppy.sh."'
       : '';
 
+  const favTitle = escapeHtml(favorited ? t('beatmap.unfavorite') : t('beatmap.favorite'));
   return `<div class="beatmapset-panel${card.source === 'local' ? ' beatmapset-panel--local' : ''}" data-set-id="${card.id}"${local}>
   <a class="beatmapset-panel__cover-container" href="${url}" target="_blank" rel="noreferrer noopener" tabindex="-1" aria-hidden="true">
     <div class="beatmapset-panel__cover-col beatmapset-panel__cover-col--play">
@@ -259,8 +260,10 @@ export function beatmapsetCard(card) {
     </div>
     <div class="beatmapset-panel__menu-container">
       <div class="beatmapset-panel__menu">
-        <button type="button" class="beatmapset-panel__menu-item beatmapset-panel__menu-item--favourite"
-                data-unfavorite="${card.id}" title="${escapeHtml(t('beatmap.unfavorite'))}" aria-label="${escapeHtml(t('beatmap.unfavorite'))}">${ICON.heart}</button>
+        <button type="button" class="beatmapset-panel__menu-item ${favorited ? 'beatmapset-panel__menu-item--favourite' : 'beatmapset-panel__menu-item--unfavourited'}"
+                data-${favorited ? 'unfavorite' : 'favorite'}="${card.id}"
+                title="${favTitle}"
+                aria-label="${favTitle}">${ICON.heart}</button>
         ${external(`${url}/download`, 'beatmapset-panel__menu-item', ICON.download, 'download')}
       </div>
     </div>
@@ -333,7 +336,7 @@ export function beatmapsPopupContent(card) {
     .join('')}</div>`;
 }
 
-export function favoriteList(cards) {
+export function favoriteList(cards, favoriteIds = null) {
   if (!cards || cards.length === 0) return '';
-  return `<div class="page-extra__beatmapsets">${cards.map(beatmapsetCard).join('')}</div>`;
+  return `<div class="page-extra__beatmapsets">${cards.map((card) => beatmapsetCard(card, favoriteIds ? favoriteIds.has(card.id) : true)).join('')}</div>`;
 }

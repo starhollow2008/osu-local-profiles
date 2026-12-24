@@ -90,10 +90,15 @@ internal sealed class AppConfig
         ["otherClientMods"] = JsonText.From(false),
         ["otherClientModsNote"] = JsonText.From(true),
         // osu-web's tier colour on the global rank (issue #30), and where the B, C and D counts show (issue #31).
-        // The tier colour, and Ranked Play with Daily Challenge, are off by default in the view osu! shows
-        // first, and Country Ranking on; Show more details always shows them all.
+        // The tier colour, Country Ranking, and Ranked Play with Daily Challenge are off by default
+        // in the view osu! shows first; Show more details always shows them all.
         ["rankTiers"] = JsonText.From(false),
-        ["showCountryRank"] = JsonText.From(true),
+        ["showCountryRank"] = JsonText.From(false),
+        ["globalRankProvider"] = JsonText.From("official"),
+        ["countryRankProvider"] = JsonText.From("disabled"),
+        ["osuDailyApiKey"] = JsonText.From(""),
+        ["osuApiV2ClientId"] = JsonText.From(""),
+        ["osuApiV2ClientSecret"] = JsonText.From(""),
         ["showOnlineStats"] = JsonText.From(false),
         ["lowerGrades"] = JsonText.From("hover"),
         // The profile's section links kept at the top of the window as it scrolls (#57).
@@ -316,7 +321,12 @@ internal sealed class AppConfig
         ["otherClientModsNote"] = this["otherClientModsNote"] is not { ValueKind: JsonValueKind.False },
         // Off unless turned on; a hand-edited value that is not a switch is the default.
         ["rankTiers"] = this["rankTiers"] is { ValueKind: JsonValueKind.True },
-        ["showCountryRank"] = this["showCountryRank"] is not { ValueKind: JsonValueKind.False },
+        ["showCountryRank"] = this["showCountryRank"] is { ValueKind: JsonValueKind.True },
+        ["globalRankProvider"] = Js.IsString(this["globalRankProvider"], out var grp) && grp is "osudaily" or "osuv2" ? grp : "official",
+        ["countryRankProvider"] = Js.IsString(this["countryRankProvider"], out var crp) && crp is "osuworld" or "osuv2" ? crp : "disabled",
+        ["osuDailyApiKey"] = Js.IsString(this["osuDailyApiKey"], out var odKey) ? Js.Trim(odKey) : "",
+        ["osuApiV2ClientId"] = Js.IsString(this["osuApiV2ClientId"], out var v2Id) ? Js.Trim(v2Id) : "",
+        ["osuApiV2ClientSecret"] = Js.IsString(this["osuApiV2ClientSecret"], out var v2Secret) ? Js.Trim(v2Secret) : "",
         ["showOnlineStats"] = this["showOnlineStats"] is { ValueKind: JsonValueKind.True },
         ["stickySectionTabs"] = this["stickySectionTabs"] is { ValueKind: JsonValueKind.True },
         ["profileBehavior"] = Js.IsString(this["profileBehavior"], out var profileBehavior) && profileBehavior == "settings" ? "settings" : "card",

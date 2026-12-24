@@ -232,8 +232,11 @@
       <button class="profile-info__avatar" id="avatar" type="button"
               title="Change this profile's picture" data-i18n-attr="title:avatar.title"></button>
       <div class="profile-info__info">
-        <h1 class="profile-info__name u-ellipsis u-text-shadow" id="pname"
-            role="button" tabindex="0" title="Rename this profile" data-i18n-attr="title:pname.title">Local Profile</h1>
+        <div class="profile-info__name-row">
+          <h1 class="profile-info__name u-ellipsis u-text-shadow" id="pname"
+              role="button" tabindex="0" title="Rename this profile" data-i18n-attr="title:pname.title">Local Profile</h1>
+          <div class="profile-info__previous-usernames" id="previousNames" hidden></div>
+        </div>
         <div class="profile-info__flags u-text-shadow" id="pflags"></div>
       </div>
     </div>
@@ -320,7 +323,7 @@
           </div>
           <div class="value-display value-display--rank value-display--rank-small">
             <div class="value-display__label" data-i18n="page.countryRanking">Country Ranking</div>
-            <div class="value-display__value"
+            <div class="value-display__value" id="v2CountryRank"
                  title="Not shown: the offline player sample is far too thin to estimate a per-country rank" data-i18n-attr="title:countryRank.title">-</div>
           </div>
         </div>
@@ -991,12 +994,26 @@
                   <button type="button" data-clear="cover" data-i18n="profileEdit.remove">Remove</button>
                 </div>
               </div>
+              <div class="identity-image">
+                <div class="identity-image__label" data-i18n="profileEdit.teamIcon">Team icon</div>
+                <div class="identity-image__preview identity-image__preview--team" id="identityTeam"></div>
+                <div class="identity-image__actions">
+                  <button type="button" data-upload="team" data-i18n="profileEdit.upload">Upload&hellip;</button>
+                  <button type="button" data-crop="team" data-i18n="imageCrop.crop">Crop</button>
+                  <button type="button" data-clear="team" data-i18n="profileEdit.remove">Remove</button>
+                </div>
+              </div>
             </div>
 
             <label class="field">
               <span data-i18n="profileEdit.name">Name</span>
               <input type="text" id="identityName" maxlength="60">
             </label>
+            <label class="field">
+              <span data-i18n="profileEdit.previousUsernames">Previous usernames</span>
+              <input type="text" id="identityPreviousNames" maxlength="300" placeholder="e.g. oldname1, oldname2" data-i18n-attr="placeholder:profileEdit.previousUsernamesPlaceholder">
+            </label>
+            <div class="setting__hint" data-i18n="profileEdit.previousUsernamesHint">Comma-separated</div>
             <label class="field">
               <span data-i18n="profileEdit.country">Country</span>
               <input type="text" id="identityCountry" maxlength="2" placeholder="e.g. US" data-i18n-attr="placeholder:identityCountry.placeholder">
@@ -1007,6 +1024,10 @@
               <input type="text" id="identityTagline" maxlength="120" placeholder="e.g. left hand, mouse only" data-i18n-attr="placeholder:identityTagline.placeholder">
             </label>
             <div class="setting__hint" data-i18n="profileEdit.whatThisProfileIsTracking">Short description next to name - e.g. mod, playstyle</div>
+            <label class="field">
+              <span data-i18n="profileEdit.team">Team</span>
+              <input type="text" id="identityTeamName" maxlength="64">
+            </label>
 
             <h4 class="identity-heading" data-i18n="profileLinks.title">Profile links</h4>
             <p class="setting__hint" data-i18n="profileLinks.customHint">Clear a field to hide it.</p>
@@ -1082,6 +1103,7 @@
               <label class="checkgroup__item"><input type="checkbox" data-import="aboutMe"> me!</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="profileHue"> Colour</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="profileLinks"> Profile links</label>
+              <label class="checkgroup__item"><input type="checkbox" data-import="team"> Team</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="favorites"> Favorite beatmaps</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="mappedBeatmaps"> Mapped beatmaps</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="bestPerformances"> Best performances</label>
@@ -1415,6 +1437,36 @@
               <input type="checkbox" id="otherClientModsSetting">
             </label>
             <div class="setting__hint" data-i18n="installSettings.otherClientModsHint">McOsu, neomod, Torii and Ritsu. A client found on this computer has its mods shown anyway.</div>
+          </div>
+          <div class="setting">
+            <label class="field">
+              <span data-i18n="installSettings.globalRankProvider">Global ranking source</span>
+              <select id="globalRankProviderSetting">
+                <option value="official" data-i18n="installSettings.globalRankOfficial">Official osu! data dumps</option>
+                <option value="osudaily">osu!daily</option>
+                <option value="osuv2">osu! API v2</option>
+              </select>
+            </label>
+          </div>
+          <div class="setting">
+            <label class="field">
+              <span>Country ranking source</span>
+              <select id="countryRankProviderSetting">
+                <option value="disabled">Disabled</option>
+                <option value="osuworld">osu!world</option>
+                <option value="osuv2">osu! API v2</option>
+              </select>
+            </label>
+          </div>
+          <div class="setting" id="osuDailyApiKeyRow" hidden>
+            <label class="field field--wide">
+              <span data-i18n="installSettings.osuDailyApiKey">osu!daily API key</span>
+              <input type="password" id="osuDailyApiKeySetting" autocomplete="off" spellcheck="false" maxlength="128">
+            </label>
+          </div>
+          <div class="setting" id="osuApiV2CredentialsRow" hidden>
+            <label class="field"><span>osu! API v2 client ID</span><input type="text" id="osuApiV2ClientIdSetting" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="32"></label>
+            <label class="field"><span>osu! API v2 client secret</span><input type="password" id="osuApiV2ClientSecretSetting" autocomplete="new-password" spellcheck="false" maxlength="256"></label>
           </div>
 
           <h5 class="settings-group" data-i18n="foldersTitle">osu! folders</h5>
@@ -1991,6 +2043,8 @@
         <div class="pp-calc__stats" id="ppCalcStats" hidden></div>
       </div>
     </div>
+
+    <label class="pp-calc__rework" id="ppCalcReworkWrap" hidden><span>Rework</span><select id="ppCalcRework"></select></label>
 
     <div class="profile-hint" id="ppCalcHint">&nbsp;</div>
     <div class="actions">

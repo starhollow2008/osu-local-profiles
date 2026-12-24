@@ -23,7 +23,7 @@ import {
   fullDate,
   timeAgo,
 } from './format.js';
-import { hideTooltip } from './tooltip.js';
+import { hideTooltip, showTooltip } from './tooltip.js';
 import { watchJudgements } from './row-align.js';
 import {
   guestAvatar,
@@ -39,6 +39,7 @@ import {
   copyScoreLink,
   downloadReplay,
   saveScoreImage,
+  writeText,
 } from './score-share.js';
 import { closeOnBackdrop, downloadBlob, hint, postJson, toast } from './ui.js';
 import { joinTabs } from './one-tab.js';
@@ -98,6 +99,7 @@ import {
   scorePlay,
   setClassicDefault,
   setNoPpMods,
+  setRosuReworks,
 } from './pp-calculator.js';
 import { closeManual, openManual, setManualMods } from './manual-entry.js';
 import { syncPlayers } from './audio-player.js';
@@ -365,7 +367,44 @@ function renderIdentity() {
       <span class="profile-info__flag-text">${escapeHtml(name)}</span>
     </span>`);
   }
+  const linkedTeam = Number(settings.linkedUserId) > 0 ? settings.linkedProfile?.team : null;
+  const teamName = (settings.teamName || linkedTeam?.name || '').trim();
+  if (teamName) {
+    const teamFlag = profile.teamFlagUrl
+      ? `<img class="profile-info__team-flag" src="${escapeHtml(assetUrl(profile.teamFlagUrl))}" alt="">`
+      : '';
+    const inner = `${teamFlag}<span class="profile-info__flag-text">${escapeHtml(teamName)}</span>`;
+    bits.push(linkedTeam?.id
+      ? `<a class="profile-info__flag profile-info__team" href="https://osu.ppy.sh/teams/${encodeURIComponent(linkedTeam.id)}" target="_blank" rel="noreferrer noopener">${inner}</a>`
+      : `<span class="profile-info__flag profile-info__team">${inner}</span>`);
+  }
   $('pflags').innerHTML = bits.join('');
+  renderPreviousNames();
+}
+
+function previousNamesFallback() {
+  return Number(settings.linkedUserId) > 0 && Array.isArray(settings.linkedPreviousNames)
+    ? settings.linkedPreviousNames
+    : [];
+}
+
+function effectivePreviousNames() {
+  return Array.isArray(settings.previousUsernames) ? settings.previousUsernames : previousNamesFallback();
+}
+
+function renderPreviousNames() {
+  const el = $('previousNames');
+  if (!el) return;
+  const names = effectivePreviousNames();
+  if (!names.length) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  const label = escapeHtml(t('profile.formerlyKnownAs'));
+  const text = escapeHtml(names.join(', '));
+  el.hidden = false;
+  el.innerHTML = `<button type="button" class="user-previous-usernames__trigger" aria-label="${label}: ${text}">${FA_ADDRESS_CARD}</button><div class="user-previous-usernames__popup" role="tooltip"><span class="user-previous-usernames__popup-icon" aria-hidden="true">${FA_ADDRESS_CARD}</span><div class="user-previous-usernames__body"><span class="user-previous-usernames__label">${label}</span><span class="user-previous-usernames__names">${text}</span></div></div>`;
 }
 
 /**
@@ -830,11 +869,16 @@ function renderStats(next, medalTotal, imported) {
 function renderRank(data) {
   // osu-web's tier colour (issue #30): always in Show more details, and in the first view when Settings asks.
   const rankedTier = data.rank ? rankTier(data.rank.rank, data.rankSource?.players) : null;
-  const title = data.rank
-    ? t('rank.estimatedFrom', { dump: data.rankSource?.dump ?? data.rank.dump }) +
-      (data.rankSource
-        ? t('rank.sampleSize', { n: fmt(data.rankSource.sampled) })
-        : '') +
+  const apiV2Global = app.config?.globalRankProvider === 'osuv2';
+  const title = apiV2Global
+    ? t('rank.estimatedFromOsuApiV2')
+    : data.rank
+    ? (data.rank.dump === 'osu!daily'
+        ? t('rank.estimatedFromDaily')
+        : t('rank.estimatedFrom', { dump: data.rankSource?.dump ?? data.rank.dump }) +
+          (data.rankSource
+            ? t('rank.sampleSize', { n: fmt(data.rankSource.sampled) })
+            : '')) +
       '. ' +
       t('rank.approximate') +
       // The ladder is release pp; pp from the player's own source is measured against it anyway.
@@ -859,6 +903,18 @@ function renderRank(data) {
   $('scoreListRank').hidden = !data.rank;
   $('scoreListRank').textContent = data.rank ? t('scoreList.rankGlobal', { rank: fmt(data.rank.rank) }) : '';
   $('scoreListRank').title = data.rank ? title : '';
+
+  const cr = data.countryRank;
+  const apiV2Country = app.config?.countryRankProvider === 'osuv2';
+  const crTitle = apiV2Country
+    ? t('countryRank.estimatedFromOsuApiV2', { country: countryName(cr?.country ?? settings.country ?? '') })
+    : cr
+    ? t('countryRank.estimatedFrom', { n: fmt(cr.sampled), country: countryName(cr.country) })
+    : t('countryRank.title');
+  for (const el of [$('countryRank'), $('v2CountryRank')]) {
+    el.textContent = cr ? `#${fmt(cr.rank)}` : '-';
+    el.title = crTitle;
+  }
 }
 
 /* ------------------------------------------------------ more details */
@@ -899,7 +955,7 @@ $('detailToggle').onclick = () => {
 function renderOnline(next) {
   online = next ?? null;
   $('detailBoxes').hidden = app.config?.showOnlineStats !== true;
-  $('countryRankBox').hidden = app.config?.showCountryRank === false;
+  $('countryRankBox').hidden = !app.config?.showCountryRank;
   $('detailBoxes').innerHTML = rankedPlayBox(online) + dailyChallengeBox(online);
   $('v2RankedPlay').innerHTML = rankedPlayCard(online, rankedPool);
   $('v2DailyChallenge').innerHTML = dailyChallengeBig(online);
@@ -1110,6 +1166,19 @@ let profileLoads = 0;
 
 async function loadProfile() {
   const mine = ++profileLoads;
+  // The next profile may have no cached estimate yet. Clear the previous profile's ranks while
+  // its response is loading, so a missing API v2 estimate cannot look like the old profile's.
+  for (const id of ['globalRank', 'v2GlobalRank', 'countryRank', 'v2CountryRank']) {
+    const el = $(id);
+    el.textContent = '-';
+    el.title = '';
+    el.classList.remove('rank-value');
+    for (const name of [...el.classList]) if (name.startsWith('rank-value--')) el.classList.remove(name);
+    el.style.removeProperty('--colour');
+  }
+  $('scoreListRank').hidden = true;
+  $('scoreListRank').textContent = '';
+  $('scoreListRank').title = '';
   const query = new URLSearchParams({ mode: String(mode) });
   for (const section of PAGED) query.set(section, String(shown[section]));
   const data = await (await fetch(`/api/profile?${query}`)).json();
@@ -1238,7 +1307,7 @@ async function loadProfile() {
     .map((m) => {
       const section = `mapped_${m.kind}`;
       return `<h3 class="title title--sub"><span>${escapeHtml(mappedTitle(m.kind))}</span><span class="title__count">${fmt(m.count)}</span></h3>` +
-        favoriteList(m.items) +
+        favoriteList(m.items, favoriteSetIds) +
         showMore(section, (m.items ?? []).length, shown[section], m.count, settings.showMoreAll);
     })
     .join('');
@@ -1285,6 +1354,7 @@ async function loadState() {
   profile = s.profile;
   profiles = s.profiles ?? [];
   settings = s.settings ?? {};
+  renderPreviousNames();
   renderProfileLinks(s.linkedProfile ?? settings.linkedProfile, settings.linkedUserId);
   renderProfileSocialCounts();
   stableReading = s.stableReading ?? null;
@@ -1294,6 +1364,7 @@ async function loadState() {
   staleScores = s.staleScores ?? 0;
   ppCalculator = s.ppCalculator ?? ppCalculator;
   setNoPpMods(ppCalculator.noPp);
+  setRosuReworks(ppCalculator.rosuBuilt ? ['2014-05', '2014-07', '2015-02', '2015-04', '2018-05', '2019-02', '2021-01', '2021-07', '2021-11', '2022-09', '2024-10', '2025-03', '2025-11', '2026-07'] : [], ppCalculator.rework);
   setManualMods(s.manualEntry);
   setClassicDefault(settings.ppCalcClassic === true, savePpCalcClassic);
   renderPpCalculator();
@@ -1422,11 +1493,13 @@ function renderProfileLinks(user, linkedUserId = 0) {
   }
   const shown = (key) => custom[key] !== '';
 
-  const item = (icon, label, value, href = null) => {
+  const item = (icon, label, value, href = null, { copy = false } = {}) => {
     if (value == null || String(value).trim() === '') return '';
     const content = href
       ? `<a class="profile-links__value profile-links__value--link" href="${escapeHtml(href)}" target="_blank" rel="noreferrer noopener">${escapeHtml(value)}</a>`
-      : `<span class="profile-links__value">${escapeHtml(value)}</span>`;
+      : copy
+        ? `<button type="button" class="profile-links__value profile-links__value--link profile-links__value--copy" data-copy-text="${escapeHtml(value)}" data-tooltip="${escapeHtml(t('profileLinks.clickToCopy'))}" data-tooltip-placement="bottom">${escapeHtml(value)}</button>`
+        : `<span class="profile-links__value">${escapeHtml(value)}</span>`;
     return `<div class="profile-links__item"><span class="profile-links__icon" title="${escapeHtml(label)}">${FA_PROFILE_LINK_ICONS[icon]}</span>${content}</div>`;
   };
   // osu-web's sentences: the value sits where its placeholder is, wherever the language puts it.
@@ -1508,7 +1581,7 @@ function renderProfileLinks(user, linkedUserId = 0) {
     ],
     [
       item('twitter', t('profileLinks.twitter'), user.twitter ? `@${user.twitter}` : '', user.twitter ? `https://twitter.com/${encodeURIComponent(user.twitter)}` : null),
-      item('discord', t('profileLinks.discord'), user.discord),
+      item('discord', t('profileLinks.discord'), user.discord, null, { copy: true }),
       item('link', t('profileLinks.website'), user.website?.replace(/^https?:\/\//, ''), user.website ? (/^https?:\/\//i.test(user.website) ? user.website : `https://${user.website}`) : null),
     ],
   ].map((row) => row.filter(Boolean)).filter((row) => row.length);
@@ -1526,6 +1599,24 @@ function renderProfileLinks(user, linkedUserId = 0) {
   root.innerHTML = `${rows.map((row, index) => `<div class="profile-links__row profile-links__row--${index}">${row.join('')}</div>`).join('')}${edit}`;
   root.hidden = isStatic && !tagline && rows.length === 0;
   $('profileLinksEdit')?.addEventListener('click', () => openSettings('profile', { section: 'profileEdit' }));
+  root.querySelectorAll('.profile-links__value--copy').forEach((btn) => {
+    const resetTooltip = () => {
+      btn.dataset.tooltip = t('profileLinks.clickToCopy');
+    };
+    btn.addEventListener('click', async () => {
+      const text = btn.getAttribute('data-copy-text') ?? '';
+      if (!text) return;
+      try {
+        await writeText(text);
+        btn.dataset.tooltip = t('profileLinks.copiedToClipboard');
+        showTooltip(btn);
+      } catch {
+        /* ignore */
+      }
+    });
+    btn.addEventListener('mouseleave', resetTooltip);
+    btn.addEventListener('blur', resetTooltip);
+  });
 }
 
 /* ------------------------------------------------------------------ views */
@@ -2872,6 +2963,8 @@ const FA_EDIT = `<svg viewBox="0 0 576 512" aria-hidden="true"><path fill="curre
 
 const FA_PENCIL = `<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M497.9 142.1l-46.1 46.1c-4.7 4.7-12.3 4.7-17 0l-111-111c-4.7-4.7-4.7-12.3 0-17l46.1-46.1c18.7-18.7 49.1-18.7 67.9 0l60.1 60.1c18.8 18.7 18.8 49.1 0 67.9zM284.2 99.8L21.6 362.4.4 483.9c-2.9 16.4 11.4 30.6 27.8 27.8l121.5-21.3 262.6-262.6c4.7-4.7 4.7-12.3 0-17l-111-111c-4.8-4.7-12.4-4.7-17.1 0zM124.1 339.9c-5.5-5.5-5.5-14.3 0-19.8l154-154c5.5-5.5 14.3-5.5 19.8 0s5.5 14.3 0 19.8l-154 154c-5.5 5.5-14.3 5.5-19.8 0zM88 424h48v36.3l-64.5 11.3-31.1-31.1L51.7 376H88v48z"/></svg>`;
 
+const FA_ADDRESS_CARD = `<svg viewBox="0 0 576 512" aria-hidden="true"><path fill="currentColor" d="M528 32H48C21.5 32 0 53.5 0 80v352c0 26.5 21.5 48 48 48h480c26.5 0 48-21.5 48-48V80c0-26.5-21.5-48-48-48zm-352 96c35.3 0 64 28.7 64 64s-28.7 64-64 64-64-28.7-64-64 28.7-64 64-64zm112 236.8c0 10.6-10 19.2-22.4 19.2H86.4C74 384 64 375.4 64 364.8v-19.2c0-31.8 30.1-57.6 67.2-57.6h5c12.3 5.1 25.7 8 39.8 8s27.6-2.9 39.8-8h5c37.1 0 67.2 25.8 67.2 57.6v19.2zM512 312c0 4.4-3.6 8-8 8H360c-4.4 0-8-3.6-8-8v-16c0-4.4 3.6-8 8-8h144c4.4 0 8 3.6 8 8v16zm0-64c0 4.4-3.6 8-8 8H360c-4.4 0-8-3.6-8-8v-16c0-4.4 3.6-8 8-8h144c4.4 0 8 3.6 8 8v16zm0-64c0 4.4-3.6 8-8 8H360c-4.4 0-8-3.6-8-8v-16c0-4.4 3.6-8 8-8h144c4.4 0 8 3.6 8 8v16z"/></svg>`;
+
 /* Font Awesome Free 5.15.4 SVG paths, matching osu-web's profile-page/links.tsx icons. */
 const FA_PROFILE_LINK_ICONS = {
   mapMarker: `<svg viewBox="0 0 384 512" aria-hidden="true"><path fill="currentColor" d="M172.268 501.67C26.97 291.031 0 269.413 0 192 0 85.961 85.961 0 192 0s192 85.961 192 192c0 77.413-26.97 99.031-172.268 309.67-9.535 13.774-29.93 13.773-39.464 0zM192 272c44.183 0 80-35.817 80-80s-35.817-80-80-80-80 35.817-80 80 35.817 80 80 80z"/></svg>`,
@@ -3105,6 +3198,8 @@ function renderIdentityPreviews() {
     : guestAvatar(profile?.name ?? '');
   $('identityCover').style.backgroundImage = profile?.coverUrl ? `url('${profile.coverUrl}')` : 'none';
   $('identityCover').classList.toggle('identity-image__preview--empty', !profile?.coverUrl);
+  $('identityTeam').style.backgroundImage = profile?.teamFlagUrl ? `url('${profile.teamFlagUrl}')` : 'none';
+  $('identityTeam').classList.toggle('identity-image__preview--empty', !profile?.teamFlagUrl);
   const coverMenuPreview = $('profileCoverMenuPreview');
   if (coverMenuPreview) {
     coverMenuPreview.hidden = !profile?.coverUrl;
@@ -3117,10 +3212,11 @@ function renderIdentityPreviews() {
     coverRemove.disabled = !profile?.hasCover;
   }
 
-  for (const kind of ['avatar', 'cover']) {
-    const has = kind === 'avatar' ? profile?.hasAvatar : profile?.hasCover;
+  for (const kind of ['avatar', 'cover', 'team']) {
+    const has = kind === 'avatar' ? profile?.hasAvatar : kind === 'cover' ? profile?.hasCover : Boolean(profile?.teamFlagUrl);
     $('profileEdit').querySelector(`[data-clear="${kind}"]`).disabled = !has;
-    $('profileEdit').querySelector(`[data-crop="${kind}"]`).disabled = !has;
+    const crop = $('profileEdit').querySelector(`[data-crop="${kind}"]`);
+    if (crop) crop.disabled = !has;
   }
 }
 
@@ -3186,8 +3282,11 @@ function renderProfileEdit() {
   const name = profile?.name ?? 'this profile';
   $('importProfileName').textContent = name;
   $('identityName').value = profile?.name ?? '';
+  $('identityPreviousNames').value = effectivePreviousNames().join(', ');
   $('identityCountry').value = settings.country ?? '';
   $('identityTagline').value = settings.tagline ?? '';
+  const linkedTeamName = Number(settings.linkedUserId) > 0 ? (settings.linkedProfile?.team?.name ?? '') : '';
+  $('identityTeamName').value = settings.teamName || linkedTeamName;
   const legacyDevices = settings.profileLinks?.playstyle
     ? settings.profileLinks.playstyle.split(/,\s*/).map((value) => value.toLowerCase())
     : null;
@@ -3263,6 +3362,17 @@ async function saveIdentity() {
   }
   const country = $('identityCountry').value.trim();
   const tagline = $('identityTagline').value.trim();
+  const rawTeamName = $('identityTeamName').value.trim();
+  const linkedTeamName = Number(settings.linkedUserId) > 0 ? (settings.linkedProfile?.team?.name ?? '') : '';
+  const teamName = rawTeamName === linkedTeamName ? '' : rawTeamName;
+  const rawPrev = $('identityPreviousNames').value
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const fallbackPrev = previousNamesFallback();
+  const previousUsernames = rawPrev.length === fallbackPrev.length && rawPrev.every((n, i) => n.toLowerCase() === fallbackPrev[i].toLowerCase())
+    ? null
+    : rawPrev;
   const checkedDevices = [...$('identityDevices').querySelectorAll('input[type="checkbox"]:checked')].map((box) => box.value);
   const fallbackDevices = linkFallbackDevices();
   // Unchanged from the linked account's, it keeps following them.
@@ -3282,7 +3392,7 @@ async function saveIdentity() {
 
   try {
     if (name !== profile?.name) await profileAction({ action: 'rename', id: profile.id, name });
-    const d = await postJson('/api/settings', { country, tagline, profileLinks, profileDevices, profileDefaultMode }, 'saving failed');
+    const d = await postJson('/api/settings', { country, tagline, teamName, previousUsernames, profileLinks, profileDevices, profileDefaultMode }, 'saving failed');
     settings = d.settings;
     await Promise.all([loadState(), loadProfile()]);
     // Only what the server may have changed: the other fields may be being typed in.
@@ -3302,7 +3412,7 @@ async function saveIdentity() {
   }
 }
 
-for (const id of ['identityName', 'identityCountry', 'identityTagline', ...LINK_FIELDS.map((key) => `identityLink-${key}`)]) {
+for (const id of ['identityName', 'identityPreviousNames', 'identityCountry', 'identityTagline', 'identityTeamName', ...LINK_FIELDS.map((key) => `identityLink-${key}`)]) {
   $(id).onchange = () => void saveIdentity();
 }
 $('identityDevices').addEventListener('change', () => void saveIdentity());
@@ -3401,9 +3511,9 @@ async function isAnimatedImage(file) {
   return type === 'image/png' ? header.includes('acTL') : header.includes('ANIM') || header.includes('ANMF');
 }
 
-/** Opens a square avatar or 4:1 banner cropper before the image is sent to the server. */
+/** Opens a square avatar cropper, 2:1 team flag cropper, or 4:1 banner cropper. */
 async function openImageCrop(file, kind) {
-  if (!['avatar', 'cover'].includes(kind)) throw new Error('Unknown image type');
+  if (!['avatar', 'cover', 'team'].includes(kind)) throw new Error('Unknown image type');
   if (await isAnimatedImage(file)) throw new Error(t('imageCrop.animated'));
   const url = URL.createObjectURL(file);
   const image = new Image();
@@ -3416,7 +3526,8 @@ async function openImageCrop(file, kind) {
   }
   const frame = $('imageCropFrame');
   frame.classList.toggle('image-crop__frame--cover', kind === 'cover');
-  $('imageCropTitle').textContent = kind === 'cover' ? t('profileEdit.banner') : t('profileEdit.picture');
+  frame.classList.toggle('image-crop__frame--team', kind === 'team');
+  $('imageCropTitle').textContent = kind === 'cover' ? t('profileEdit.banner') : kind === 'team' ? t('profileEdit.teamIcon') : t('profileEdit.picture');
   const source = $('imageCropSource');
   source.src = url;
   try {
@@ -3455,7 +3566,7 @@ async function openImageCrop(file, kind) {
 
 /** Re-open a saved picture in the cropper, including images copied by osu! import. */
 async function cropExistingImage(kind) {
-  const url = kind === 'avatar' ? profile?.avatarUrl : profile?.coverUrl;
+  const url = kind === 'avatar' ? profile?.avatarUrl : kind === 'cover' ? profile?.coverUrl : profile?.teamFlagUrl;
   if (!url) return;
   try {
     const response = await fetch(url);
@@ -3543,8 +3654,9 @@ $('imageCropApply').onclick = async () => {
   try {
     const frame = $('imageCropFrame');
     const cover = uploadKind === 'cover';
-    const outputWidth = cover ? 1600 : 512;
-    const outputHeight = cover ? 400 : 512;
+    const team = uploadKind === 'team';
+    const outputWidth = cover ? 1600 : team ? 1024 : 512;
+    const outputHeight = cover ? 400 : team ? 512 : 512;
     const canvas = document.createElement('canvas');
     canvas.width = outputWidth;
     canvas.height = outputHeight;
@@ -3605,11 +3717,11 @@ async function uploadIdentityImage(file, kind) {
  * while it was tracking. Wanting that overruled is a decision worth ticking a box for.
  */
 const IMPORT_DEFAULTS = {
-  avatar: true, cover: true, country: true, aboutMe: true, profileHue: true, profileLinks: true, mappedBeatmaps: false,
+  avatar: true, cover: true, country: true, aboutMe: true, profileHue: true, profileLinks: true, team: true, mappedBeatmaps: false,
   favorites: false, bestPerformances: false, pinnedScores: false, firstPlaces: false, medals: false,
 };
 const IMPORT_FAVORITES_ONLY = {
-  avatar: false, cover: false, country: false, aboutMe: false, profileHue: false, profileLinks: false, mappedBeatmaps: false,
+  avatar: false, cover: false, country: false, aboutMe: false, profileHue: false, profileLinks: false, team: false, mappedBeatmaps: false,
   favorites: true, bestPerformances: false, pinnedScores: false, firstPlaces: false, medals: false,
 };
 
@@ -4420,7 +4532,16 @@ function fillInstallSettings() {
   fillCoverLook(coverLook(app.config));
   $('otherClientModsSetting').checked = app.config?.otherClientMods === true;
   $('rankTiersSetting').checked = app.config?.rankTiers === true;
-  $('showCountryRankSetting').checked = app.config?.showCountryRank !== false;
+  $('showCountryRankSetting').checked = Boolean(app.config?.showCountryRank);
+  const grProvider = ['osudaily', 'osuv2'].includes(app.config?.globalRankProvider) ? app.config.globalRankProvider : 'official';
+  $('globalRankProviderSetting').value = grProvider;
+  const countryProvider = ['osuworld', 'osuv2'].includes(app.config?.countryRankProvider) ? app.config.countryRankProvider : 'disabled';
+  $('countryRankProviderSetting').value = countryProvider;
+  $('osuDailyApiKeySetting').value = app.config?.osuDailyApiKey ?? '';
+  $('osuDailyApiKeyRow').hidden = grProvider !== 'osudaily';
+  $('osuApiV2CredentialsRow').hidden = grProvider !== 'osuv2' && countryProvider !== 'osuv2';
+  $('osuApiV2ClientIdSetting').value = app.config?.osuApiV2ClientId ?? '';
+  $('osuApiV2ClientSecretSetting').value = app.config?.osuApiV2ClientSecret ?? '';
   $('showOnlineStatsSetting').checked = app.config?.showOnlineStats === true;
   $('stickySectionTabsSetting').checked = app.config?.stickySectionTabs === true;
   for (const [key, id] of [
@@ -4692,6 +4813,31 @@ $('readStableMemorySetting').onchange = async () => {
   setTimeout(() => void loadState().catch(() => {}), 3500);
 };
 $('lowerGradesSetting').onchange = () => void saveInstallSetting({ lowerGrades: $('lowerGradesSetting').value });
+$('globalRankProviderSetting').onchange = async () => {
+  const provider = ['osudaily', 'osuv2'].includes($('globalRankProviderSetting').value) ? $('globalRankProviderSetting').value : 'official';
+  $('osuDailyApiKeyRow').hidden = provider !== 'osudaily';
+  $('osuApiV2CredentialsRow').hidden = provider !== 'osuv2' && $('countryRankProviderSetting').value !== 'osuv2';
+  await saveInstallSetting({ globalRankProvider: provider });
+  await loadProfile();
+};
+$('countryRankProviderSetting').onchange = async () => {
+  const provider = ['osuworld', 'osuv2'].includes($('countryRankProviderSetting').value) ? $('countryRankProviderSetting').value : 'disabled';
+  $('osuApiV2CredentialsRow').hidden = provider !== 'osuv2' && $('globalRankProviderSetting').value !== 'osuv2';
+  await saveInstallSetting({ countryRankProvider: provider });
+  await loadProfile();
+};
+$('osuApiV2ClientIdSetting').onchange = async () => {
+  await saveInstallSetting({ osuApiV2ClientId: $('osuApiV2ClientIdSetting').value.trim() });
+  await loadProfile();
+};
+$('osuApiV2ClientSecretSetting').onchange = async () => {
+  await saveInstallSetting({ osuApiV2ClientSecret: $('osuApiV2ClientSecretSetting').value.trim() });
+  await loadProfile();
+};
+$('osuDailyApiKeySetting').onchange = async () => {
+  await saveInstallSetting({ osuDailyApiKey: $('osuDailyApiKeySetting').value.trim() });
+  await loadProfile();
+};
 
 /*
  * Settings -> Appearance -> Custom CSS: data/custom.css, read when Settings opens and saved with
@@ -4900,12 +5046,18 @@ async function favoriteAction(action, beatmapsetId) {
   }
 }
 
-// The heart on a card: unfavourite it, as osu!'s does for your own favourites.
+// The heart on a card: favourite or unfavourite it.
 document.addEventListener('click', (e) => {
-  const heart = e.target.closest('[data-unfavorite]');
-  if (!heart) return;
+  const unfav = e.target.closest('[data-unfavorite]');
+  if (unfav) {
+    e.preventDefault();
+    void favoriteAction('remove', Number(unfav.dataset.unfavorite));
+    return;
+  }
+  const fav = e.target.closest('[data-favorite]');
+  if (!fav) return;
   e.preventDefault();
-  void favoriteAction('remove', Number(heart.dataset.unfavorite));
+  void favoriteAction('add', Number(fav.dataset.favorite));
 });
 
 const scoreAction = (payload) => postJson('/api/scores', payload);
@@ -6791,6 +6943,8 @@ function inProfile(play, text) {
   const name = profiles.find((p) => p.id === play.profileId)?.name;
   return name ? t('live.inProfile', { name, text }) : text;
 }
+
+on('country-rank', () => loadProfile());
 
 on('score', (e) => {
   const s = JSON.parse(e.data);

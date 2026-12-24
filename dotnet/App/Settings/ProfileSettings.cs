@@ -17,10 +17,14 @@ internal sealed class ProfileSettings
 {
     public string Country { get; set; } = "";
     public string Tagline { get; set; } = "";
+    /// <summary>Locally entered team name, or empty to follow the linked account.</summary>
+    public string TeamName { get; set; } = "";
     /// <summary>Locally editable public links shown beneath this profile's level bar.</summary>
     public Dictionary<string, string> ProfileLinks { get; set; } = new(StringComparer.Ordinal);
     /// <summary>Devices used to play, as selected in the local profile editor.</summary>
     public List<string>? ProfileDevices { get; set; }
+    /// <summary>Locally edited previous usernames shown beside the profile's name, or null to follow the linked account.</summary>
+    public List<string>? PreviousUsernames { get; set; }
     /// <summary>Preferred osu! ruleset, independent of the currently viewed ruleset.</summary>
     public int? ProfileDefaultMode { get; set; }
     /// <summary>
@@ -149,10 +153,13 @@ internal static partial class SettingsStore
         // truncated to "US": a wrong country is worse than no country.
         new("country", (s, raw) =>
         {
-            var code = Js.ToUpper(CleanText(raw, 16));
-            s.Country = CountryCode().IsMatch(code) ? code : "";
+            var entered = Js.ToUpper(CleanText(raw, 16));
+            // UK is commonly entered, but GB is the ISO flag and osu! country code.
+            var code = entered == "UK" ? "GB" : entered;
+            s.Country = CountryCode().IsMatch(code) && CountryCodes.IsKnown(code) ? code : "";
         }, s => s.Country),
         new("tagline", (s, raw) => s.Tagline = CleanText(raw, 120), s => s.Tagline),
+        new("teamName", (s, raw) => s.TeamName = CleanText(raw, 64), s => s.TeamName),
         new("profileLinks", (s, raw) =>
         {
             var links = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -249,6 +256,11 @@ internal static partial class SettingsStore
         new("linkedProfile", (s, raw) => s.LinkedProfile = raw is { ValueKind: JsonValueKind.Object } obj ? obj.Clone() : null, s => s.LinkedProfile),
         new("linkedNamesKnown", (s, raw) => s.LinkedNamesKnown = raw is { ValueKind: JsonValueKind.True }, s => s.LinkedNamesKnown),
         new("linkedPreviousNames", (s, raw) => s.LinkedPreviousNames = NameList(raw), s => s.LinkedPreviousNames),
+        new("previousUsernames", (s, raw) => s.PreviousUsernames = raw is null or { ValueKind: JsonValueKind.Null }
+            ? null
+            : Js.IsString(raw, out var text)
+                ? NameList(text.Split(',').Select(JsonText.From))
+                : NameList(raw), s => s.PreviousUsernames),
         new("accountNames", (s, raw) => s.AccountNames = NameList(raw), s => s.AccountNames),
         // A list from the page, or the box's text as typed.
         new("ownNames", (s, raw) => s.OwnNames = Js.IsString(raw, out var text)
@@ -281,7 +293,7 @@ internal static partial class SettingsStore
     /// names it is linked to.
     /// </summary>
     public static readonly string[] IdentityKeys =
-        ["country", "tagline", "profileLinks", "profileDevices", "profileDefaultMode", "profileHue", "aboutMe", "linkedUserId", "linkedUsername", "linkedProfile", "linkedNamesKnown", "linkedPreviousNames", "accountNames", "ownNames"];
+        ["country", "tagline", "teamName", "profileLinks", "profileDevices", "profileDefaultMode", "profileHue", "aboutMe", "linkedUserId", "linkedUsername", "linkedProfile", "linkedNamesKnown", "linkedPreviousNames", "previousUsernames", "accountNames", "ownNames"];
 
     public static ProfileSettings Defaults() => new();
 
