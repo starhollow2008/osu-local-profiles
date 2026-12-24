@@ -710,6 +710,12 @@ with **Share** uses Nunito.
 **me! font** is only for the me! section. It's **Inter** by default, as on osu!'s site, and comes with
 the app.
 
+### Tangy's tweaks
+
+Layout changes the app's creator likes better than osu!'s, all off by default: each section on a
+background of its own, and a taller rank graph and stats. **Select all** gives the whole look, and
+tweaks added in later versions are then on too.
+
 ### Custom CSS
 
 Your own stylesheet, applied over the page's, for looks no setting covers: corner roundness, the

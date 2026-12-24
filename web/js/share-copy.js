@@ -204,7 +204,7 @@ export async function buildInteractiveHtml(progress = () => {}) {
           starRating: state.app?.config?.starRating === true,
           rankTiers: state.app?.config?.rankTiers === true,
           showCountryRank: state.app?.config?.showCountryRank !== false,
-          sectionColumn: state.app?.config?.sectionColumn !== false,
+          tweaks: state.app?.config?.tweaks,
           aboutFont: state.app?.config?.aboutFont,
           showOnlineStats: state.app?.config?.showOnlineStats === true,
           starRatingBadge: state.app?.config?.starRatingBadge === true,

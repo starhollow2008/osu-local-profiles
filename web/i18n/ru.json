@@ -1267,7 +1267,13 @@
   "osuApi.refused": "osu! не принял эти данные. Введите их снова.",
   "installSettings.aboutFont": "Шрифт me!",
   "installSettings.fontPage": "Как на странице",
-  "installSettings.sectionColumn": "Показывать разделы на общем фоне",
   "installSettings.globalRankSource": "Источник места в мире",
-  "installSettings.globalRankDumps": "Дампы данных osu!"
+  "installSettings.globalRankDumps": "Дампы данных osu!",
+  "tweaks.title": "Правки Tangy",
+  "tweaks.hint": "Изменения оформления, которые автору приложения нравятся больше, чем вид osu!.",
+  "tweaks.choose": "Выбрать…",
+  "tweaks.separateSections": "Отдельные разделы",
+  "tweaks.tallStats": "График ранга и статистика выше",
+  "tweaks.selectAll": "Выбрать все",
+  "tweaks.deselectAll": "Снять все"
 }

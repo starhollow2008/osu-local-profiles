@@ -1266,7 +1266,13 @@
   "osuApi.refused": "osu! odrzuciło te dane. Wpisz je ponownie.",
   "installSettings.aboutFont": "Czcionka me!",
   "installSettings.fontPage": "Taka jak na stronie",
-  "installSettings.sectionColumn": "Pokaż sekcje na jednym tle",
   "installSettings.globalRankSource": "Źródło miejsca globalnego",
-  "installSettings.globalRankDumps": "Zrzuty danych osu!"
+  "installSettings.globalRankDumps": "Zrzuty danych osu!",
+  "tweaks.title": "Poprawki Tangy",
+  "tweaks.hint": "Zmiany układu, które twórca aplikacji woli od układu osu!.",
+  "tweaks.choose": "Wybierz…",
+  "tweaks.separateSections": "Oddzielne sekcje",
+  "tweaks.tallStats": "Wyższy wykres rankingu i statystyki",
+  "tweaks.selectAll": "Zaznacz wszystko",
+  "tweaks.deselectAll": "Odznacz wszystko"
 }

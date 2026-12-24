@@ -1213,7 +1213,13 @@
   "osuApi.refused": "osu! a refusé ces identifiants. Saisissez-les à nouveau.",
   "installSettings.aboutFont": "Police de me!",
   "installSettings.fontPage": "Comme la page",
-  "installSettings.sectionColumn": "Afficher les sections sur un même fond",
   "installSettings.globalRankSource": "Source du rang mondial",
-  "installSettings.globalRankDumps": "Exports de données d'osu!"
+  "installSettings.globalRankDumps": "Exports de données d'osu!",
+  "tweaks.title": "Les retouches de Tangy",
+  "tweaks.hint": "Des changements de mise en page que le créateur de l'application préfère à ceux d'osu!.",
+  "tweaks.choose": "Choisir…",
+  "tweaks.separateSections": "Sections séparées",
+  "tweaks.tallStats": "Graphique de rang et statistiques plus hauts",
+  "tweaks.selectAll": "Tout sélectionner",
+  "tweaks.deselectAll": "Tout désélectionner"
 }

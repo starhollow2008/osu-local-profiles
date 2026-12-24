@@ -100,8 +100,8 @@ internal sealed class AppConfig
         ["lowerGrades"] = JsonText.From("hover"),
         // The profile's section links kept at the top of the window as it scrolls (#57).
         ["stickySectionTabs"] = JsonText.From(false),
-        // The profile's sections on one background the page's width, as osu-web's, or each on its own.
-        ["sectionColumn"] = JsonText.From(true),
+        // Tangy's tweaks (web/js/tweaks.js): osu!'s look, or Tangy's, and the tweaks changed by hand in it.
+        ["tweaks"] = JsonText.From(new { look = "osu", changed = Array.Empty<string>() }),
         // me!'s own typeface: osu-web sets it in Inter whatever the page is in.
         ["aboutFont"] = JsonText.From("inter"),
         // Where Options -> Profiles opens; the compact card is the default.
@@ -304,6 +304,23 @@ internal sealed class AppConfig
     public static string? AboutFont(JsonElement? value) =>
         Js.IsString(value, out var font) && font is "inter" or "page" or "nunito" or "torus" or "custom" ? font : null;
 
+    /// <summary>
+    /// A saved look, <c>osu</c> or <c>tangy</c>, and the ids changed in it; null for anything else. The
+    /// ids are the page's (web/js/tweaks.js), which leaves out one it does not have.
+    /// </summary>
+    public static TweaksView? Tweaks(JsonElement? value)
+    {
+        if (!Js.IsString(Js.Get(value, "look"), out var look) || look is not ("osu" or "tangy")) return null;
+        if (Js.Get(value, "changed") is not { ValueKind: JsonValueKind.Array } changed || changed.GetArrayLength() > 100) return null;
+        var ids = new List<string>();
+        foreach (var item in changed.EnumerateArray())
+        {
+            if (!Js.IsString(item, out var id) || id.Length is 0 or > 40 || !id.All(char.IsAsciiLetter)) return null;
+            ids.Add(id);
+        }
+        return new TweaksView(look, ids);
+    }
+
     private static int? WholeNumber(JsonElement? value, int max) =>
         value is { ValueKind: JsonValueKind.Number } number && number.TryGetInt32(out var n) && n >= 0 && n <= max ? n : null;
 
@@ -333,7 +350,7 @@ internal sealed class AppConfig
         ["globalRankSource"] = GlobalRankSource(this["globalRankSource"]) ?? "dumps",
         ["showOnlineStats"] = this["showOnlineStats"] is { ValueKind: JsonValueKind.True },
         ["stickySectionTabs"] = this["stickySectionTabs"] is { ValueKind: JsonValueKind.True },
-        ["sectionColumn"] = this["sectionColumn"] is not { ValueKind: JsonValueKind.False },
+        ["tweaks"] = Tweaks(this["tweaks"]) ?? new TweaksView("osu", []),
         ["aboutFont"] = AboutFont(this["aboutFont"]) ?? "inter",
         ["profileBehavior"] = Js.IsString(this["profileBehavior"], out var profileBehavior) && profileBehavior == "settings" ? "settings" : "card",
         ["ppCalcBehavior"] = Js.IsString(this["ppCalcBehavior"], out var ppCalcBehavior) && ppCalcBehavior == "settings" ? "settings" : "card",
@@ -365,3 +382,6 @@ internal sealed class AppConfig
         return fallbacks;
     }
 }
+
+/// <summary>Tangy's tweaks as config.json and the page have them.</summary>
+internal sealed record TweaksView(string Look, List<string> Changed);

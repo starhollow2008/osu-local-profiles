@@ -22,9 +22,13 @@
 - **Beatmaps can be favorited from any beatmap card.**
   By [@cooperative3035](https://github.com/cooperative3035).
 
-- **The profile's sections share one background, as on osu!.** Turn off **Show sections on one
-  background** in **Settings → Appearance** for the old look. me! has its own font setting there too.
+- **The profile's sections share one background, as on osu!, and the rank graph and stats are
+  shorter.** me! is in Inter, with its own font setting in **Settings → Appearance**.
   By [@cooperative3035](https://github.com/cooperative3035).
+
+- **Tangy's tweaks.** **Settings → Appearance → Tangy's tweaks** has layout changes the app's creator
+  likes better than osu!'s, to tick one by one or all at once. The first two are separate sections and
+  the taller rank graph, both as they were before this version.
 
 - **Anything imported from osu! can be removed again.** **Settings → Profile** lists the scores,
   medals, first places and mapped beatmaps copied from osu!, each with Remove. Removed scores can be

@@ -1313,7 +1313,13 @@
   "installSettings.aboutFont": "me! font",
   "installSettings.fontInter": "Inter",
   "installSettings.fontPage": "Same as the page",
-  "installSettings.sectionColumn": "Show sections on one background",
   "installSettings.globalRankSource": "Global ranking source",
-  "installSettings.globalRankDumps": "osu! data dumps"
+  "installSettings.globalRankDumps": "osu! data dumps",
+  "tweaks.title": "Tangy's tweaks",
+  "tweaks.hint": "Layout changes the app's creator likes better than osu!'s.",
+  "tweaks.choose": "Choose…",
+  "tweaks.separateSections": "Separate sections",
+  "tweaks.tallStats": "Taller rank graph and stats",
+  "tweaks.selectAll": "Select all",
+  "tweaks.deselectAll": "Deselect all"
 }

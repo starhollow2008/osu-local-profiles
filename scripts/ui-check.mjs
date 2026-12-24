@@ -849,6 +849,31 @@ check('Escape closes it', await shown('filterModal'), 'none');
 check('and leaves Settings open beneath it', await shown('settingsModal'), 'grid');
 await closeSettingsDialog();
 
+console.log("\nsettings: Tangy's tweaks");
+{
+  const before = await evaluate("fetch('/api/app-config').then((r) => r.json()).then((d) => JSON.stringify(d.config.tweaks))");
+  const look = () => evaluate(`JSON.stringify([
+    document.querySelector('.profile-stats').offsetHeight,
+    getComputedStyle(document.querySelector('.user-profile-pages')).backgroundColor === 'rgba(0, 0, 0, 0)',
+  ])`).then(JSON.parse);
+  await openSettingsAt('appearance');
+  await evaluate("document.getElementById('tweaksOpen').click()");
+  check('Choose opens them over Settings', await shown('tweaksModal'), 'grid');
+  await evaluate("document.getElementById('tweaksNone').click()");
+  const osu = await look();
+  await evaluate("document.getElementById('tweaksAll').click()");
+  const tangy = await look();
+  check("Deselect all is osu!'s layout, on one background", osu[1], false);
+  check('Select all separates the sections', tangy[1], true);
+  check('and makes the stats taller', tangy[0] > osu[0], true);
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+  check('Escape closes them', await shown('tweaksModal'), 'none');
+  check('and leaves Settings open', await shown('settingsModal'), 'grid');
+  await evaluate(`import('/js/tweaks.js').then((m) => m.applyTweaks(${before}))`);
+  await evaluate(`fetch('/api/app-config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tweaks: ${before} }) }).then((r) => r.ok)`);
+  await closeSettingsDialog();
+}
+
 await evaluate("document.getElementById('optionsBtn').click()");
 await evaluate("document.getElementById('optFilter').click()");
 await evaluate(`(async () => {

@@ -1232,7 +1232,13 @@
   "osuApi.refused": "osu! ha rifiutato questi dati. Inseriscili di nuovo.",
   "installSettings.aboutFont": "Carattere di me!",
   "installSettings.fontPage": "Come la pagina",
-  "installSettings.sectionColumn": "Mostra le sezioni su un unico sfondo",
   "installSettings.globalRankSource": "Fonte della posizione globale",
-  "installSettings.globalRankDumps": "Dump dei dati di osu!"
+  "installSettings.globalRankDumps": "Dump dei dati di osu!",
+  "tweaks.title": "Le modifiche di Tangy",
+  "tweaks.hint": "Modifiche al layout che il creatore dell'app preferisce a quello di osu!.",
+  "tweaks.choose": "Scegli…",
+  "tweaks.separateSections": "Sezioni separate",
+  "tweaks.tallStats": "Grafico del rank e statistiche più alti",
+  "tweaks.selectAll": "Seleziona tutto",
+  "tweaks.deselectAll": "Deseleziona tutto"
 }

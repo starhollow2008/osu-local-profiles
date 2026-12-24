@@ -66,6 +66,7 @@ import {
 } from './language-picker.js';
 import { original, preferOriginalMetadata, setPreferOriginalMetadata } from './metadata.js';
 import { applyAboutFont, applyConfigFont, pageFont, setPageFont, torusCheck } from './font.js';
+import { applyRememberedTweaks, applyTweaks, tweaksOn, tweaksWith } from './tweaks.js';
 import { bindOsuFolders, loadOsuFolders } from './osu-folders.js';
 import { bbcodeHtml } from './bbcode.js';
 import { buildInteractiveHtml } from './share-copy.js';
@@ -1386,7 +1387,7 @@ async function loadState() {
   applyConfigOriginalMetadata();
   applyConfigFont(app.config);
   applyStickySectionTabs(app.config);
-  applySectionColumn(app.config);
+  applyTweaks(app.config?.tweaks);
   checkInstalledTorus();
   $('footerVersion').textContent = app.version
     ? `osu! local profiles v${app.version}`
@@ -1662,10 +1663,7 @@ window.addEventListener('popstate', () => showView(viewFromAddress(), { push: fa
 // Score rows' judgements, one width per list, so the mods line up (Settings -> judgements and combo).
 watchJudgements();
 
-/** Settings -> Appearance: the sections on one background, as on osu!, or each on its own. */
-function applySectionColumn(config) {
-  document.documentElement.classList.toggle('separate-sections', config?.sectionColumn === false);
-}
+applyRememberedTweaks();
 
 /** Settings -> Appearance: the section links kept at the top as the page scrolls (#57), off by default. */
 function applyStickySectionTabs(config) {
@@ -1967,6 +1965,7 @@ document.addEventListener('keydown', (e) => {
   // The Scores view's Filters, Export or Custom sort first, as any menu.
   if (scoreListPopoverOpen()) return closeScoreListPopovers();
   if (profileEditOpen()) return closeProfileEdit();
+  if (!$('tweaksModal').hidden) return closeTweaks();
   // These two open over Import scores: Escape closes the one on top, not both.
   if (!$('scoreLinkModal').hidden) return closeScoreLink();
   if (!$('manualModal').hidden) return closeManual();
@@ -4599,7 +4598,7 @@ function fillInstallSettings() {
   $('showCountryRankSetting').checked = app.config?.showCountryRank !== false;
   $('globalRankSourceSetting').value = app.config?.globalRankSource ?? 'dumps';
   $('showOnlineStatsSetting').checked = app.config?.showOnlineStats === true;
-  $('sectionColumnSetting').checked = app.config?.sectionColumn !== false;
+  renderTweaks();
   $('stickySectionTabsSetting').checked = app.config?.stickySectionTabs === true;
   for (const [key, id] of [
     ['profileBehavior', 'profileBehaviorSetting'],
@@ -4956,16 +4955,50 @@ $('customCssSetting').addEventListener('keydown', (e) => {
   document.execCommand('insertText', false, '  ');
 });
 // The section links kept at the top (#57): only the page's look, so nothing is drawn again.
-$('sectionColumnSetting').onchange = () => {
-  const sectionColumn = $('sectionColumnSetting').checked;
-  applySectionColumn({ sectionColumn });
-  void saveInstallSetting({ sectionColumn }, { redraw: false });
-};
 $('stickySectionTabsSetting').onchange = () => {
   const stickySectionTabs = $('stickySectionTabsSetting').checked;
   applyStickySectionTabs({ stickySectionTabs });
   void saveInstallSetting({ stickySectionTabs }, { redraw: false });
 };
+
+/* --- Tangy's tweaks ------------------------------------------------------ */
+
+const tweakBoxes = () => [...$('tweaksList').querySelectorAll('[data-tweak]')];
+
+function renderTweaks() {
+  const on = tweaksOn(app.config?.tweaks);
+  for (const box of tweakBoxes()) box.checked = on.includes(box.dataset.tweak);
+}
+
+/** The page changes behind the dialog at once; what is ticked is kept. */
+function saveTweaks() {
+  const on = tweakBoxes().filter((box) => box.checked).map((box) => box.dataset.tweak);
+  const tweaks = tweaksWith(app.config?.tweaks, on);
+  app = { ...app, config: { ...app.config, tweaks } };
+  applyTweaks(tweaks);
+  void saveInstallSetting({ tweaks }, { redraw: false });
+}
+
+function tickAllTweaks(checked) {
+  for (const box of tweakBoxes()) box.checked = checked;
+  saveTweaks();
+}
+
+function closeTweaks() {
+  $('tweaksModal').hidden = true;
+  $('tweaksOpen').focus();
+}
+
+$('tweaksOpen').onclick = () => {
+  renderTweaks();
+  $('tweaksModal').hidden = false;
+  tweakBoxes()[0].focus();
+};
+$('tweaksList').addEventListener('change', saveTweaks);
+$('tweaksAll').onclick = () => tickAllTweaks(true);
+$('tweaksNone').onclick = () => tickAllTweaks(false);
+$('tweaksClose').onclick = closeTweaks;
+closeOnBackdrop($('tweaksModal'), closeTweaks);
 
 // Each Options shortcut can open its card directly or take the longer route through Settings.
 for (const [key, id] of [

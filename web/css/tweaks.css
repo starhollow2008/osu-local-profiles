@@ -1,0 +1,39 @@
+/*
+ * Tangy's tweaks (web/js/tweaks.js): each on while its id is in <html>'s data-tweaks. Loaded after
+ * the page's own sheets and before the player's custom CSS. The id sits in :where(), which adds no
+ * weight, so custom CSS written for a class still wins over a tweak of it.
+ */
+
+/*
+ * separateSections: each section on the page itself, 20px wider than the bands above. The tabs start
+ * where the links band above and the sections below start their text: the sections sit 10px further
+ * out until the window is too narrow for it, and the text inside them 10px further in, so the gutter
+ * follows, from 40px down to the page's 50px. A percentage in padding is of the window's width,
+ * scrollbar excepted.
+ */
+:where([data-tweaks~="separateSections"]) .user-profile-pages {
+  max-width: calc(var(--container) + 20px);
+  padding: 10px 0;
+  background-color: transparent;
+}
+
+:where([data-tweaks~="separateSections"]) .page-extra {
+  margin: 0 2px;
+}
+
+@media (min-width: 900px) {
+  :where([data-tweaks~="separateSections"]) .page-mode,
+  :where([data-tweaks~="separateSections"]) .profile-links {
+    --gutter: clamp(40px, 50px - (100% - var(--container)) / 2, 50px);
+  }
+
+  :where([data-tweaks~="separateSections"]) .page-extra {
+    margin: 0 10px;
+  }
+}
+
+/* tallStats: more room between the figures, and the rank graph beside them grows to match. */
+:where([data-tweaks~="tallStats"]) .profile-stats {
+  line-height: inherit;
+  row-gap: 4px;
+}

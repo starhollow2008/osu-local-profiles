@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/css/base.css">
 <link rel="stylesheet" href="/css/profile.css">
 <link rel="stylesheet" href="/css/osu-web-art.css">
+<link rel="stylesheet" href="/css/tweaks.css">
 <!-- The player's own, data/custom.css, after the page's own (web/js/custom-css.js). Empty when there is none. -->
 <link rel="stylesheet" href="/custom.css">
 </head>
@@ -1317,12 +1318,6 @@
           </div>
           <div class="setting">
             <label class="field">
-              <span data-i18n="installSettings.sectionColumn">Show sections on one background</span>
-              <input type="checkbox" id="sectionColumnSetting">
-            </label>
-          </div>
-          <div class="setting">
-            <label class="field">
               <span data-i18n="installSettings.stickySectionTabs">Keep the section links at the top when scrolling</span>
               <input type="checkbox" id="stickySectionTabsSetting">
             </label>
@@ -1397,6 +1392,14 @@
           </div>
           <div class="setting" data-setting="showIncompleteInRecent"></div>
           <div class="setting" data-setting="showMoreRows"></div>
+
+          <h5 class="settings-group" data-i18n="tweaks.title">Tangy's tweaks</h5>
+          <div class="share-option">
+            <div class="share-option__detail">
+              <div class="setting__hint" data-i18n="tweaks.hint">Layout changes the app's creator likes better than osu!'s.</div>
+            </div>
+            <button type="button" id="tweaksOpen" data-i18n="tweaks.choose">Choose…</button>
+          </div>
 
           <!--
             The player's own stylesheet, data/custom.css (web/js/custom-css.js): for looks no setting
@@ -1867,6 +1870,23 @@
 </div>
 
 <!-- Options -> Profiles: switch, create and delete profiles. Identity editing remains in Settings -> Profile. -->
+<!-- Opened over Settings -> Appearance. Each box is a tweak in web/js/tweaks.js, and applies as it is ticked. -->
+<div class="backdrop backdrop--over" id="tweaksModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tweaksTitle">
+    <h3 id="tweaksTitle" data-i18n="tweaks.title">Tangy's tweaks</h3>
+    <p data-i18n="tweaks.hint">Layout changes the app's creator likes better than osu!'s.</p>
+    <div id="tweaksList">
+      <div class="setting"><label class="field"><span data-i18n="tweaks.separateSections">Separate sections</span> <input type="checkbox" data-tweak="separateSections"></label></div>
+      <div class="setting"><label class="field"><span data-i18n="tweaks.tallStats">Taller rank graph and stats</span> <input type="checkbox" data-tweak="tallStats"></label></div>
+    </div>
+    <div class="actions">
+      <button id="tweaksAll" type="button" data-i18n="tweaks.selectAll">Select all</button>
+      <button id="tweaksNone" class="actions__aside" type="button" data-i18n="tweaks.deselectAll">Deselect all</button>
+      <button id="tweaksClose" class="primary" type="button" data-i18n="profilesClose">Close</button>
+    </div>
+  </div>
+</div>
+
 <div class="backdrop" id="profilesModal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profilesTitle">
     <h3 id="profilesTitle" data-i18n="profilesTitle">Profiles</h3>

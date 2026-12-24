@@ -1215,7 +1215,13 @@
   "osuApi.refused": "osu! afviste oplysningerne. Indtast dem igen.",
   "installSettings.aboutFont": "Skrifttype i me!",
   "installSettings.fontPage": "Samme som siden",
-  "installSettings.sectionColumn": "Vis sektioner på én baggrund",
   "installSettings.globalRankSource": "Kilde til global placering",
-  "installSettings.globalRankDumps": "osu!s datadumps"
+  "installSettings.globalRankDumps": "osu!s datadumps",
+  "tweaks.title": "Tangys justeringer",
+  "tweaks.hint": "Ændringer i layoutet, som appens skaber bedre kan lide end osu!s.",
+  "tweaks.choose": "Vælg…",
+  "tweaks.separateSections": "Adskilte sektioner",
+  "tweaks.tallStats": "Højere ranggraf og statistik",
+  "tweaks.selectAll": "Vælg alle",
+  "tweaks.deselectAll": "Fravælg alle"
 }

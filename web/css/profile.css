@@ -2307,33 +2307,6 @@ html.sticky-section-tabs {
   }
 }
 
-/*
- * Settings -> Appearance, Show sections on one background off: each section on the page itself, 20px
- * wider than the bands above. The tabs start where the links band above and the sections below start
- * their text: the sections sit 10px further out until the window is too narrow for it, and the text
- * inside them 10px further in, so the gutter follows, from 40px down to the page's 50px. A percentage
- * in padding is of the window's width, scrollbar excepted.
- */
-.separate-sections .user-profile-pages {
-  max-width: calc(var(--container) + 20px);
-  padding: 10px 0;
-  background-color: transparent;
-}
-
-.separate-sections .page-extra {
-  margin: 0 2px;
-}
-
-@media (min-width: 900px) {
-  .separate-sections :is(.page-mode, .profile-links) {
-    --gutter: clamp(40px, 50px - (100% - var(--container)) / 2, 50px);
-  }
-
-  .separate-sections .page-extra {
-    margin: 0 10px;
-  }
-}
-
 .title {
   width: max-content;
   max-width: 100%;

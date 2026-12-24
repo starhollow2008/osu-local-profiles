@@ -1198,7 +1198,13 @@
   "osuApi.refused": "osu! weigerde deze gegevens. Voer ze opnieuw in.",
   "installSettings.aboutFont": "Lettertype van me!",
   "installSettings.fontPage": "Zelfde als de pagina",
-  "installSettings.sectionColumn": "Secties op één achtergrond tonen",
   "installSettings.globalRankSource": "Bron van de wereldwijde rang",
-  "installSettings.globalRankDumps": "Datadumps van osu!"
+  "installSettings.globalRankDumps": "Datadumps van osu!",
+  "tweaks.title": "Tangy's aanpassingen",
+  "tweaks.hint": "Wijzigingen in de indeling die de maker van de app mooier vindt dan die van osu!.",
+  "tweaks.choose": "Kiezen…",
+  "tweaks.separateSections": "Losse secties",
+  "tweaks.tallStats": "Hogere ranggrafiek en statistieken",
+  "tweaks.selectAll": "Alles selecteren",
+  "tweaks.deselectAll": "Alles deselecteren"
 }

@@ -1253,7 +1253,13 @@
   "osuApi.refused": "osu! hylkäsi nämä tiedot. Anna ne uudelleen.",
   "installSettings.aboutFont": "me!-osion fontti",
   "installSettings.fontPage": "Sama kuin sivulla",
-  "installSettings.sectionColumn": "Näytä osiot yhdellä taustalla",
   "installSettings.globalRankSource": "Maailmansijoituksen lähde",
-  "installSettings.globalRankDumps": "osu!n datavedokset"
+  "installSettings.globalRankDumps": "osu!n datavedokset",
+  "tweaks.title": "Tangyn säädöt",
+  "tweaks.hint": "Asettelumuutoksia, joista sovelluksen tekijä pitää enemmän kuin osu!n omasta asettelusta.",
+  "tweaks.choose": "Valitse…",
+  "tweaks.separateSections": "Erilliset osiot",
+  "tweaks.tallStats": "Korkeampi sijoituskaavio ja tilastot",
+  "tweaks.selectAll": "Valitse kaikki",
+  "tweaks.deselectAll": "Poista valinnat"
 }

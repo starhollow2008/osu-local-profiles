@@ -1227,7 +1227,13 @@
   "osuApi.refused": "osu! nekade uppgifterna. Ange dem igen.",
   "installSettings.aboutFont": "Typsnitt i me!",
   "installSettings.fontPage": "Samma som sidan",
-  "installSettings.sectionColumn": "Visa sektioner på en gemensam bakgrund",
   "installSettings.globalRankSource": "Källa för global placering",
-  "installSettings.globalRankDumps": "osu!s datadumpar"
+  "installSettings.globalRankDumps": "osu!s datadumpar",
+  "tweaks.title": "Tangys justeringar",
+  "tweaks.hint": "Layoutändringar som appens skapare gillar bättre än osu!s.",
+  "tweaks.choose": "Välj…",
+  "tweaks.separateSections": "Separata sektioner",
+  "tweaks.tallStats": "Högre rankgraf och statistik",
+  "tweaks.selectAll": "Markera alla",
+  "tweaks.deselectAll": "Avmarkera alla"
 }

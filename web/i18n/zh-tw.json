@@ -1257,7 +1257,13 @@
   "osuApi.refused": "osu! 拒絕了這些資訊。請重新輸入。",
   "installSettings.aboutFont": "me! 字型",
   "installSettings.fontPage": "與頁面相同",
-  "installSettings.sectionColumn": "在同一背景上顯示各區塊",
   "installSettings.globalRankSource": "全球排名來源",
-  "installSettings.globalRankDumps": "osu! 資料傾印"
+  "installSettings.globalRankDumps": "osu! 資料傾印",
+  "tweaks.title": "Tangy 的偏好",
+  "tweaks.hint": "應用程式作者比 osu! 原版更喜歡的版面改動。",
+  "tweaks.choose": "選擇…",
+  "tweaks.separateSections": "分開各區塊",
+  "tweaks.tallStats": "更高的排名圖表和統計",
+  "tweaks.selectAll": "全選",
+  "tweaks.deselectAll": "取消全選"
 }

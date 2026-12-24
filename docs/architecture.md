@@ -575,6 +575,12 @@ Plain HTML, CSS and ES modules, with no framework and no build step. The page is
 an SSE event triggers a refetch and a re-render of the affected block, which is plenty for a page
 that changes when a play lands, and editing `web/` is just a reload.
 
+**Tangy's tweaks are CSS alone** (`web/js/tweaks.js`, `web/css/tweaks.css`, Settings -> Appearance):
+layout the owner prefers to osu!'s. Anything that changes what the page shows or does is an ordinary
+setting. `config.json` keeps `tweaks: { look, changed }`, the look (`osu` or `tangy`) and what was
+changed by hand in it, so a tweak added later is on for whoever has them all. Their selectors sit in
+`:where()`, so custom CSS still wins.
+
 **Custom CSS is a stylesheet, not settings.** Looks that come down to taste (corners, spacing, a
 thumbnail's place) go in `data/custom.css` (`CustomCss`, `/api/custom-css`, Settings -> Appearance), linked
 after the page's own as `/custom.css`, which is served empty when there is none. `?safe` disables the

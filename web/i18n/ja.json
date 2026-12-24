@@ -1256,7 +1256,13 @@
   "osuApi.refused": "osu! がこの情報を拒否しました。入力し直してください。",
   "installSettings.aboutFont": "me! のフォント",
   "installSettings.fontPage": "ページと同じ",
-  "installSettings.sectionColumn": "セクションを一つの背景にまとめて表示",
   "installSettings.globalRankSource": "グローバルランクの取得元",
-  "installSettings.globalRankDumps": "osu! のデータダンプ"
+  "installSettings.globalRankDumps": "osu! のデータダンプ",
+  "tweaks.title": "Tangy のこだわり",
+  "tweaks.hint": "アプリの作者が osu! のものより気に入っているレイアウトの変更です。",
+  "tweaks.choose": "選択…",
+  "tweaks.separateSections": "セクションを分ける",
+  "tweaks.tallStats": "ランクグラフと統計を高くする",
+  "tweaks.selectAll": "すべて選択",
+  "tweaks.deselectAll": "すべて解除"
 }

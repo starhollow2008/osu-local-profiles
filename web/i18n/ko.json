@@ -1251,7 +1251,13 @@
   "osuApi.refused": "osu!가 이 정보를 거부했습니다. 다시 입력하세요.",
   "installSettings.aboutFont": "me! 글꼴",
   "installSettings.fontPage": "페이지와 동일",
-  "installSettings.sectionColumn": "섹션을 하나의 배경에 표시",
   "installSettings.globalRankSource": "세계 순위 출처",
-  "installSettings.globalRankDumps": "osu! 데이터 덤프"
+  "installSettings.globalRankDumps": "osu! 데이터 덤프",
+  "tweaks.title": "Tangy의 취향",
+  "tweaks.hint": "앱 제작자가 osu!의 것보다 더 좋아하는 레이아웃 변경입니다.",
+  "tweaks.choose": "선택…",
+  "tweaks.separateSections": "섹션 나누기",
+  "tweaks.tallStats": "더 높은 순위 그래프와 통계",
+  "tweaks.selectAll": "모두 선택",
+  "tweaks.deselectAll": "모두 해제"
 }

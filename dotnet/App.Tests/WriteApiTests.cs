@@ -996,11 +996,15 @@ public sealed class WriteApiTests : IAsyncLifetime
     public async Task The_look_and_ranking_options_take_only_their_own_values()
     {
         var config = (await client.GetFromJson("/api/app-config")).GetProperty("config");
-        Assert.True(config.GetProperty("sectionColumn").GetBoolean());
+        Assert.Equal("""{"look":"osu","changed":[]}""", config.GetProperty("tweaks").GetRawText());
         Assert.Equal("inter", config.GetProperty("aboutFont").GetString());
         Assert.Equal("dumps", config.GetProperty("globalRankSource").GetString());
-        var saved = (await Post("/api/app-config", new { sectionColumn = false, aboutFont = "page", globalRankSource = "osu-api" })).Body.GetProperty("config");
-        Assert.False(saved.GetProperty("sectionColumn").GetBoolean());
+        var saved = (await Post("/api/app-config", new { tweaks = new { look = "tangy", changed = new[] { "tallStats" } }, aboutFont = "page", globalRankSource = "osu-api" })).Body.GetProperty("config");
+        Assert.Equal("""{"look":"tangy","changed":["tallStats"]}""", saved.GetProperty("tweaks").GetRawText());
+        foreach (var bad in new[] { """{"tweaks":true}""", """{"tweaks":{"look":"mine","changed":[]}}""", """{"tweaks":{"look":"osu"}}""", """{"tweaks":{"look":"osu","changed":["a b"]}}""" })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await Post("/api/app-config", bad)).Status);
+        }
         Assert.Equal("page", saved.GetProperty("aboutFont").GetString());
         Assert.Equal("osu-api", saved.GetProperty("globalRankSource").GetString());
         Assert.NotNull(Error((await Post("/api/app-config", new { aboutFont = "comic" })).Body));
