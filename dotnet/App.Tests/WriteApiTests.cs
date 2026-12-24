@@ -55,6 +55,7 @@ public sealed class WriteApiTests : IAsyncLifetime
             Port = 0,
             Tracker = tracker,
             Osu = (osu ??= new FakeOsu(url => osuAnswers(url))).Client(),
+            OsuApi = new OsuApi(osu.Client(), paths.DataDir),
             Folders = new OsuFolders(config, OsuFolders.SaveInto(paths.DataDir), [], new DiscoveryResult([], [], false), Path.Combine(paths.DataDir, "mcosu")),
         };
         var app = Server.Build(options);
@@ -210,14 +211,14 @@ public sealed class WriteApiTests : IAsyncLifetime
     [Fact]
     public async Task The_rank_tiers_and_lower_grades_options_start_on_and_on_hover_and_take_only_their_values()
     {
-        // Issue #31: on hover by default. The tier colour (issue #30), Country Ranking, and Ranked Play
-        // with Daily Challenge are off by default in the first view; Show more details shows them all.
+        // Issue #31: on hover by default. The tier colour (issue #30), and Ranked Play with Daily Challenge,
+        // are off by default in the first view, and Country Ranking on; Show more details shows them all.
         var config = (await client.GetFromJson("/api/app-config")).GetProperty("config");
         Assert.False(config.GetProperty("rankTiers").GetBoolean());
-        Assert.False(config.GetProperty("showCountryRank").GetBoolean());
+        Assert.True(config.GetProperty("showCountryRank").GetBoolean());
         Assert.False(config.GetProperty("showOnlineStats").GetBoolean());
-        var shown = (await Post("/api/app-config", new { showCountryRank = true, showOnlineStats = true })).Body.GetProperty("config");
-        Assert.True(shown.GetProperty("showCountryRank").GetBoolean());
+        var shown = (await Post("/api/app-config", new { showCountryRank = false, showOnlineStats = true })).Body.GetProperty("config");
+        Assert.False(shown.GetProperty("showCountryRank").GetBoolean());
         Assert.True(shown.GetProperty("showOnlineStats").GetBoolean());
         Assert.Equal("showOnlineStats must be true or false", Error((await Post("/api/app-config", new { showOnlineStats = "yes" })).Body));
         Assert.True((await Post("/api/app-config", new { rankTiers = true })).Body.GetProperty("config").GetProperty("rankTiers").GetBoolean());
@@ -682,7 +683,7 @@ public sealed class WriteApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, tooLarge);
         Assert.Equal("that image is too large (8MB max)", Error(large));
 
-        Assert.Equal("kind must be \"avatar\" or \"cover\"", Error((await Post("/api/identity", new { action = "clear-image", kind = "banner" })).Body));
+        Assert.Equal("kind must be \"avatar\", \"cover\" or \"team\"", Error((await Post("/api/identity", new { action = "clear-image", kind = "banner" })).Body));
         var (_, cleared) = await Post("/api/identity", new { action = "clear-image", kind = "avatar" });
         Assert.False(cleared.GetProperty("hasAvatar").GetBoolean());
         Assert.Equal("unknown action \"nope\"", Error((await Post("/api/identity", new { action = "nope" })).Body));
@@ -888,6 +889,122 @@ public sealed class WriteApiTests : IAsyncLifetime
         var (_, again) = await Post("/api/identity", new { action = "refresh-profile", auto = true });
         Assert.False(again.GetProperty("fetched").GetBoolean());
         Assert.Equal(asked, osu.Asked.Count);
+    }
+
+    /// <summary>osu!'s page for an account in this team (none when null), and any picture as a PNG.</summary>
+    private static Func<string, HttpResponseMessage> Account(string? team) => url =>
+        url.EndsWith(".png", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Png()) { Headers = { ContentType = new("image/png") } } }
+            : FakeOsu.Answer($"<div data-initial-data=\"{WebUtility.HtmlEncode($$$"""{"user":{"id":42,"username":"player","team":{{{(team is null ? "null" : $$"""{"id":7,"name":"{{team}}","flag_url":"https://assets.ppy.sh/{{team}}.png"}""")}}}}}""")}\"></div>");
+
+    private string TeamIcon => Path.Combine(DataDir, $"profile-{data.ProfileId}-team.png");
+
+    private OsuLocalProfiles.Settings.ProfileSettings Saved => OsuLocalProfiles.Settings.SettingsStore.Get(data.Db, data.ProfileId);
+
+    [Fact]
+    public async Task A_linked_team_follows_osu_until_it_is_edited_hidden_or_unlinked()
+    {
+        osuAnswers = Account("Reds");
+        Assert.Equal(HttpStatusCode.OK, (await Post("/api/identity", new { action = "link", query = "player" })).Status);
+        Assert.Null(Saved.TeamName);
+        Assert.True(File.Exists(TeamIcon));
+
+        // Hidden, and shown again as osu! has it.
+        await Post("/api/identity", new { action = "team", show = false });
+        Assert.Equal("", Saved.TeamName);
+        await Post("/api/identity", new { action = "team", show = true });
+        Assert.Null(Saved.TeamName);
+
+        // The player's own icon is left alone by a refresh, and so is a removed one.
+        byte[] own = [.. Png(), 9];
+        await Put("/api/image/team", own);
+        osuAnswers = Account("Blues");
+        await Post("/api/identity", new { action = "refresh-profile" });
+        Assert.Equal(own, File.ReadAllBytes(TeamIcon));
+        await Post("/api/identity", new { action = "clear-image", kind = "team" });
+        await Post("/api/identity", new { action = "refresh-profile" });
+        Assert.False(File.Exists(TeamIcon));
+        await Post("/api/identity", new { action = "team", show = true });
+        Assert.Equal(Png(), File.ReadAllBytes(TeamIcon));
+
+        // Left on osu!, gone here.
+        osuAnswers = Account(null);
+        await Post("/api/identity", new { action = "refresh-profile" });
+        Assert.False(File.Exists(TeamIcon));
+
+        // Unlinked, nothing of the account's team stays.
+        osuAnswers = Account("Reds");
+        await Post("/api/identity", new { action = "refresh-profile" });
+        Assert.True(File.Exists(TeamIcon));
+        await Post("/api/identity", new { action = "unlink" });
+        Assert.False(File.Exists(TeamIcon));
+    }
+
+    [Fact]
+    public async Task What_an_import_copied_can_be_taken_out_again_and_nothing_else_goes_with_it()
+    {
+        var id = data.ProfileId;
+        foreach (var key in new[] { "played", "waiting", "linked" }) data.InsertScore(id, key);
+        data.Db.Run("UPDATE scores SET imported_at = 1, pinned_at = 1 WHERE dedupe_key = 'waiting'");
+        data.Db.Run("UPDATE scores SET origin = 'link' WHERE dedupe_key = 'linked'");
+        data.Db.Run("INSERT INTO imported_standing (profile_id, mode, bonus_pp, imported_at) VALUES (?, 0, 400, 1)", id);
+        data.Db.Run("INSERT INTO imported_medals (profile_id, slug, achieved_at, imported_at) VALUES (?, 'a', 1, 1)", id);
+        data.Db.Run("INSERT INTO first_places (profile_id, mode, beatmap_id, since) VALUES (?, 0, 5, 1)", id);
+        data.Db.Run("INSERT INTO first_place_counts (profile_id, mode, count, read_at) VALUES (?, 0, 1, 1)", id);
+        data.Db.Run("INSERT INTO mapped_beatmapsets (profile_id, kind, position, beatmapset_id) VALUES (?, 'ranked', 0, 9)", id);
+
+        var counts = (await Post("/api/identity", new { action = "suggestions" })).Body.GetProperty("imported");
+        Assert.Equal("""{"scores":2,"medals":1,"firstPlaces":1,"mappedBeatmaps":1}""", counts.GetRawText());
+
+        JsonElement left = default;
+        foreach (var what in new[] { "scores", "medals", "firstPlaces", "mappedBeatmaps" })
+        {
+            var (status, body) = await Post("/api/identity", new { action = "remove-imported", what });
+            Assert.Equal(HttpStatusCode.OK, status);
+            left = body.GetProperty("imported");
+        }
+        Assert.Equal("""{"scores":0,"medals":0,"firstPlaces":0,"mappedBeatmaps":0}""", left.GetRawText());
+        // Hidden, never deleted: they are in Removed scores.
+        Assert.Equal(3L, data.Db.Scalar("SELECT COUNT(*) FROM scores"));
+        Assert.Equal("played", data.Db.Scalar("SELECT dedupe_key FROM scores WHERE hidden_at IS NULL"));
+        Assert.Equal(0L, data.Db.Scalar("SELECT COUNT(*) FROM scores WHERE pinned_at IS NOT NULL"));
+        Assert.Equal(0L, data.Db.Scalar("SELECT COUNT(*) FROM imported_standing"));
+        Assert.Equal(0L, data.Db.Scalar("SELECT COUNT(*) FROM first_place_counts"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("/api/identity", new { action = "remove-imported", what = "everything" })).Status);
+    }
+
+    [Fact]
+    public async Task The_osu_api_is_connected_only_from_the_apps_own_page_and_its_secret_never_comes_back()
+    {
+        osuAnswers = _ => FakeOsu.Answer("""{"access_token":"t","expires_in":86400}""");
+        using var foreign = new HttpRequestMessage(HttpMethod.Post, "/api/osu-api") { Content = new StringContent("""{"clientId":"1","clientSecret":"s3cret"}""", Encoding.UTF8, "application/json") };
+        foreign.Headers.Add("Origin", "https://example.com");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(foreign)).StatusCode);
+        Assert.False((await client.GetFromJson("/api/osu-api")).GetProperty("connected").GetBoolean());
+
+        using var own = new HttpRequestMessage(HttpMethod.Post, "/api/osu-api") { Content = new StringContent("""{"clientId":"1","clientSecret":"s3cret"}""", Encoding.UTF8, "application/json") };
+        own.Headers.Add("Origin", client.BaseAddress!.GetLeftPart(UriPartial.Authority));
+        Assert.DoesNotContain("s3cret", await (await client.SendAsync(own)).Content.ReadAsStringAsync());
+        var state = await client.GetFromJson("/api/osu-api");
+        Assert.True(state.GetProperty("connected").GetBoolean());
+        Assert.DoesNotContain("s3cret", state.GetRawText());
+        Assert.DoesNotContain("s3cret", (await client.GetFromJson("/api/state")).GetRawText());
+        Assert.DoesNotContain("s3cret", (await client.GetFromJson("/api/app-config")).GetRawText());
+    }
+
+    [Fact]
+    public async Task The_look_and_ranking_options_take_only_their_own_values()
+    {
+        var config = (await client.GetFromJson("/api/app-config")).GetProperty("config");
+        Assert.True(config.GetProperty("sectionColumn").GetBoolean());
+        Assert.Equal("inter", config.GetProperty("aboutFont").GetString());
+        Assert.Equal("dumps", config.GetProperty("globalRankSource").GetString());
+        var saved = (await Post("/api/app-config", new { sectionColumn = false, aboutFont = "page", globalRankSource = "osu-api" })).Body.GetProperty("config");
+        Assert.False(saved.GetProperty("sectionColumn").GetBoolean());
+        Assert.Equal("page", saved.GetProperty("aboutFont").GetString());
+        Assert.Equal("osu-api", saved.GetProperty("globalRankSource").GetString());
+        Assert.NotNull(Error((await Post("/api/app-config", new { aboutFont = "comic" })).Body));
+        Assert.NotNull(Error((await Post("/api/app-config", new { globalRankSource = "osudaily" })).Body));
     }
 
     [Fact]

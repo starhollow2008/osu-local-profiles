@@ -81,6 +81,12 @@ internal sealed class ServerOptions
     /// <summary>Backups to Google Drive; null where nothing backs up (the tests).</summary>
     public Cloud.GoogleDrive? Drive { get; init; }
 
+    /// <summary>osu! API v2 once the player connects it; null where nothing can (the tests).</summary>
+    public Clients.OsuApi? OsuApi { get; init; }
+
+    /// <summary>The country rank and osu!'s own global rank, made with the server where there is an API.</summary>
+    internal Calc.OnlineRanks? OnlineRanks { get; set; }
+
     /// <summary>
     /// Exit with this code once an update is handed to its swapper, which waits for this process to
     /// end. Null where nothing may stop the process (the tests).
@@ -138,6 +144,8 @@ internal static partial class Server
         if (opts.PpSource is { } ppSource) ppSource.Changed += state => opts.Events.Broadcast("pp-source", state);
         // An import from an osu! account: every open page shows how far it has got.
         opts.OsuImport.Changed += state => opts.Events.Broadcast("osu-import", state);
+        // osu!'s own rankings, once its API is connected: the page asks again when an answer comes.
+        if (opts.OsuApi is { } osuApi) opts.OnlineRanks = new Calc.OnlineRanks(opts.Db, osuApi, () => opts.Events.Broadcast("online-rank", new { }));
         if (opts.Tracker is { } tracker)
         {
             opts.Events.Follow(tracker);
@@ -539,6 +547,13 @@ internal static partial class Server
             return;
         }
 
+        // osu! API v2's client ID and secret: written here, and never given back.
+        if (pathname == "/api/osu-api")
+        {
+            await OsuApiRoute(context, opts);
+            return;
+        }
+
         if (pathname == "/api/custom-css")
         {
             if (method == "PUT") await PutCustomCss(context, opts);
@@ -633,7 +648,8 @@ internal static partial class Server
                 // The page after the ones already listed, for a list that loads more as it scrolls.
                 var offset = request.Query.TryGetValue("offset", out var from) && int.TryParse(from.ToString(), out var n) && n is >= 0 and <= 100_000 ? n : 0;
                 var (beatmaps, more) = ScoreEntry.SearchPage(EntryFor(opts, t, Current()), q, offset);
-                await Json(context, new { beatmaps, more });
+                // Where the next page starts: not how many were listed, since one whose file has gone is left out.
+                await Json(context, new { beatmaps, more, next = offset + ScoreEntry.PageLength });
             }
             return;
         }
@@ -645,7 +661,7 @@ internal static partial class Server
             {
                 var offset = request.Query.TryGetValue("offset", out var from) && int.TryParse(from.ToString(), out var n) && n is >= 0 and <= 100_000 ? n : 0;
                 var (beatmaps, more) = ScoreEntry.RecentPage(EntryFor(opts, t, Current()), offset);
-                await Json(context, new { beatmaps, more });
+                await Json(context, new { beatmaps, more, next = offset + ScoreEntry.PageLength });
             }
             return;
         }

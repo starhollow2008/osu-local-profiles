@@ -60,5 +60,9 @@ internal static class OnlineStats
         };
     }
 
+    /// <summary>Gone with the link.</summary>
+    public static void Clear(Database db, long profileId) =>
+        db.Serialized(() => db.Run("DELETE FROM online_stats WHERE profile_id = ?", profileId));
+
     private static JsonElement? Element(string? json) => json is not null && JsonText.TryParse(json, out var value) ? value : null;
 }

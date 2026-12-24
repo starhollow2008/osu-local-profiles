@@ -329,9 +329,11 @@ internal static partial class PpCalculation
         var play = await Read(deps, input);
         var selectedRework = Js.IsString(Js.Get(input, "rework"), out var requestedRework)
             && RosuHelper.Reworks.Contains(requestedRework) ? requestedRework : null;
-        var (comparison, _) = selectedRework is not null && play.Mode == 0 && RosuHelper.Built(deps.DataDir) is not null
+        var (made, _) = selectedRework is not null && play.Mode == 0 && RosuHelper.Built(deps.DataDir) is not null
             ? OfficialCalculator.CreateRework(selectedRework, deps.DataDir)
             : (null, null);
+        // Its own process: ended however this ends.
+        using var comparison = made;
         double? reworkPp = null;
         async Task<PpResult> Price(double withCombo)
         {
@@ -339,9 +341,9 @@ internal static partial class PpCalculation
             File.WriteAllBytes(file, play.Replay(withCombo, Js.Now()));
             try
             {
-                return await deps.PriceReplay(file, play.Pricing) is { MaxCombo: > 0 } priced
-                    ? await AddComparison(priced, file, withCombo)
-                    : throw new InvalidOperationException("osu!’s calculator could not price this play");
+                if (await deps.PriceReplay(file, play.Pricing) is not { MaxCombo: > 0 } priced) throw new InvalidOperationException("osu!’s calculator could not price this play");
+                await Compare(file);
+                return priced;
             }
             finally
             {
@@ -349,17 +351,20 @@ internal static partial class PpCalculation
             }
         }
 
-        async Task<PpResult> AddComparison(PpResult priced, string file, double withCombo)
+        // The same replay under the rework to compare with. One that can't price it leaves the comparison out.
+        async Task Compare(string file)
         {
-            if (comparison is null || deps.Resolver.Resolve(play.Beatmap.Md5).OsuPath is not { } osuPath) return priced;
+            if (comparison is null || deps.Resolver.Resolve(play.Beatmap.Md5).OsuPath is not { } osuPath) return;
             try
             {
                 var alternate = await comparison.Calculate(file, osuPath, mods: play.Pricing.Mods,
                     ignoreLegacyTotalScore: play.Pricing.IgnoreLegacyTotalScore);
-                if (alternate?.Pp is { } pp) reworkPp = pp;
+                reworkPp = alternate?.Pp;
             }
-            catch (Exception e) when (e is not OutOfMemoryException) { }
-            return priced;
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                reworkPp = null;
+            }
         }
 
         // The beatmap's maximum combo is osu!'s to say, so a full combo is priced once it has.
@@ -378,7 +383,6 @@ internal static partial class PpCalculation
             priced["tailMiss"] = play.TailMiss;
             priced["tickMiss"] = play.TickMiss;
         }
-        comparison?.Dispose();
         return new CalculatedPlay(result.Value, result.Stars, play.Combo ?? full, result.MaxCombo, result.Accuracy, Silvered(result.Rank, play.Mods),
             result.Breakdown, result.Version, await deps.ModsRanked(play.Mode, JsonText.From(play.Mods)), priced, play.Perfect, play.Classic,
             play.Ends?[SliderTails], play.Ends?[SliderTicks], play.StableScore is > 0 ? play.StableTotal is not null : null,

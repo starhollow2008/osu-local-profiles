@@ -151,11 +151,12 @@ internal static partial class Server
         var db = opts.Db;
         var fallbacks = opts.Config.SettingsFallbacks();
         var user = await opts.Osu.LookupUser(Str(body, "query"));
+        var before = Settings.SettingsStore.Get(db, id, fallbacks);
         Settings.SettingsStore.Update(db, id, JsonText.From(new { linkedUserId = user.Id, linkedUsername = user.Username, linkedProfile = LinkedProfile(user), linkedPreviousNames = user.PreviousUsernames, linkedNamesKnown = true }), fallbacks);
 
         // Best effort: a linked account with an unreachable image is still linked.
         var failures = new List<string>();
-        foreach (var (kind, source) in new[] { ("avatar", user.AvatarUrl), ("cover", user.CoverUrl), ("team", user.Team?.FlagUrl) })
+        foreach (var (kind, source) in new[] { ("avatar", user.AvatarUrl), ("cover", user.CoverUrl) })
         {
             if (string.IsNullOrEmpty(source) || Js.Get(body, kind) is { ValueKind: JsonValueKind.False }) continue;
             try
@@ -168,6 +169,7 @@ internal static partial class Server
                 failures.Add($"{kind}: {e.Message}");
             }
         }
+        await FollowTeamIcon(opts, id, before, user.Team);
         opts.Events.Broadcast("identity", new { linked = user.Id });
         // Just linked: where this profile's plays placed, if the account is the player's own.
         if (opts.RankEvents is { } rank) _ = rank.CatchUp();
@@ -200,20 +202,92 @@ internal static partial class Server
         }
         var user = await opts.Osu.LookupUser(Js.NumberToString(current.LinkedUserId));
         Settings.SettingsStore.Update(db, id, JsonText.From(new { linkedUsername = user.Username, linkedProfile = LinkedProfile(user), linkedPreviousNames = user.PreviousUsernames, linkedNamesKnown = true }), fallbacks);
-        if (!string.IsNullOrEmpty(user.Team?.FlagUrl))
-        {
-            try
-            {
-                var downloaded = await opts.Osu.DownloadImage(user.Team.FlagUrl);
-                Identity.SaveImage(opts.Paths.DataDir, id, "team", downloaded.Bytes, downloaded.Extension);
-            }
-            catch (Exception e) when (e is not OutOfMemoryException)
-            {
-                // Best effort: team details still update without the flag image.
-            }
-        }
+        await FollowTeamIcon(opts, id, current, user.Team);
         opts.Events.Broadcast("identity", new { linked = user.Id });
         await Json(context, IdentityAnswer(opts, id, new { ok = true, fetched = true, user, settings = Settings.SettingsStore.Get(db, id, fallbacks) }));
+    }
+
+    /// <summary>
+    /// The team icon kept as the linked account's: downloaded when it is new or missing, and gone with
+    /// the team. One the player uploaded or removed is left alone (<see cref="Settings.ProfileSettings.TeamIcon"/>).
+    /// Best effort: the team's name shows without it.
+    /// </summary>
+    /// <param name="before">The settings from before the account was read, whose icon the file is.</param>
+    private static async Task FollowTeamIcon(ServerOptions opts, long id, Settings.ProfileSettings before, OsuWebTeam? team)
+    {
+        if (before.TeamIcon != "") return;
+        try
+        {
+            if (string.IsNullOrEmpty(team?.FlagUrl))
+            {
+                Identity.ClearImage(opts.Paths.DataDir, id, "team");
+                return;
+            }
+            var had = Js.IsString(Js.Get(Js.Get(before.LinkedProfile, "team"), "flagUrl"), out var url) ? url : null;
+            if (had == team.FlagUrl && Identity.FindImage(opts.Paths.DataDir, id, "team") is not null) return;
+            var downloaded = await opts.Osu.DownloadImage(team.FlagUrl);
+            Identity.ClearImage(opts.Paths.DataDir, id, "team");
+            Identity.SaveImage(opts.Paths.DataDir, id, "team", downloaded.Bytes, downloaded.Extension);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            /* without it, until the next refresh */
+        }
+    }
+
+    /// <summary>
+    /// Show the linked account's team, or hide it. Shown again, it is osu!'s name and icon, in place of
+    /// the player's own.
+    /// </summary>
+    private static async Task IdentityTeam(HttpContext context, ServerOptions opts, long id, JsonElement body)
+    {
+        var fallbacks = opts.Config.SettingsFallbacks();
+        if (!IsTrue(body, "show"))
+        {
+            Settings.SettingsStore.Update(opts.Db, id, JsonText.From(new { teamName = "" }), fallbacks);
+        }
+        else
+        {
+            var shown = Settings.SettingsStore.Update(opts.Db, id, JsonText.From(new { teamName = (string?)null, teamIcon = "" }), fallbacks);
+            var team = Js.Get(shown.LinkedProfile, "team");
+            var flag = Js.IsString(Js.Get(team, "flagUrl"), out var url) ? url : null;
+            // As if nothing were there yet, so the icon is osu!'s even where the player's own was.
+            Identity.ClearImage(opts.Paths.DataDir, id, "team");
+            await FollowTeamIcon(opts, id, shown, flag is null ? null : new OsuWebTeam(0, "", flag));
+        }
+        opts.Events.Broadcast("identity", new { kind = "team" });
+        await Json(context, new { ok = true, settings = Settings.SettingsStore.Get(opts.Db, id, fallbacks) });
+    }
+
+    /// <summary>
+    /// osu! API v2's connection (<see cref="OsuApi"/>). GET says whether there is one, POST connects or
+    /// disconnects it, from the app's own page only. The secret is never in an answer.
+    /// </summary>
+    private static async Task OsuApiRoute(HttpContext context, ServerOptions opts)
+    {
+        if (opts.OsuApi is not { } api)
+        {
+            await Json(context, new { error = "not available in this copy" }, 404);
+            return;
+        }
+        if (context.Request.Method != "POST")
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            await Json(context, api.State());
+            return;
+        }
+        if (!FromOwnPage(context))
+        {
+            await Json(context, new { error = "only this app's own page can do that" }, 403);
+            return;
+        }
+        await WithBody(context, async body =>
+        {
+            if (Str(body, "action") == "disconnect") api.Disconnect();
+            else await api.Connect(Str(body, "clientId"), Str(body, "clientSecret"));
+            opts.Events.Broadcast("online-rank", new { });
+            await Json(context, api.State());
+        }, errorStatus: 400);
     }
 
     /// <summary>
@@ -306,14 +380,11 @@ internal static partial class Server
             patch["previousUsernames"] = null;
             done.Add("profile links");
         }
-        if (Want("team", true))
-        {
-            patch["teamName"] = "";
-            if (user.Team is not null) done.Add("team");
-        }
+        var before = Settings.SettingsStore.Get(db, id, fallbacks);
         Settings.SettingsStore.Update(db, id, JsonText.From(patch), fallbacks);
+        await FollowTeamIcon(opts, id, before, user.Team);
 
-        foreach (var (kind, source, label) in new[] { ("avatar", user.AvatarUrl, "avatar"), ("cover", user.CoverUrl, "banner"), ("team", user.Team?.FlagUrl, "team") })
+        foreach (var (kind, source, label) in new[] { ("avatar", user.AvatarUrl, "avatar"), ("cover", user.CoverUrl, "banner") })
         {
             if (!Want(kind, true) || stop.IsCancellationRequested) continue;
             if (string.IsNullOrEmpty(source))

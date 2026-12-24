@@ -90,7 +90,7 @@ public sealed class BackupTests : IDisposable
     [Fact]
     public void Profile_data_is_the_database_the_pictures_the_me_images_and_what_was_uploaded_or_downloaded()
     {
-        foreach (var name in new[] { "profiles.db", "profile-1-avatar.png", "profile-12-cover.jpeg", "avatar.png", "cover.jpg",
+        foreach (var name in new[] { "profiles.db", "profile-1-avatar.png", "profile-12-cover.jpeg", "profile-2-team.png", "avatar.png", "cover.jpg",
             "about-images/3/0123456789abcdef.webp", $"replays/{new string('a', 32)}.osr", $"beatmaps/{new string('b', 32)}.osu" })
         {
             Assert.True(Backup.IsProfileFile(name), name);

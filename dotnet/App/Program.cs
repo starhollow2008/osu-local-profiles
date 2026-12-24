@@ -282,6 +282,7 @@ var app = Server.Build(new ServerOptions
     Updater = updater,
     GitHub = github,
     Drive = drive,
+    OsuApi = new OsuLocalProfiles.Clients.OsuApi(OsuLocalProfiles.Clients.OsuWeb.Shared, paths.DataDir),
     OnUpdateExit = code =>
     {
         handedOff = true;

@@ -287,7 +287,7 @@ internal sealed partial class OsuWeb
         }
     }
 
-    /// <summary>osu! API v2 request using the same one-request-per-second gate as every other osu! call.</summary>
+    /// <summary>One osu! API v2 request, for <see cref="OsuApi"/>, through the same gate as every other.</summary>
     internal async Task<string> ApiV2(string url, string? token = null, string? json = null)
     {
         for (var attempt = 0; ; attempt++)
@@ -306,7 +306,7 @@ internal sealed partial class OsuWeb
                 if (attempt >= SlowDownRetries) throw new SlowDown();
                 continue;
             }
-            if (!response.IsSuccessStatusCode) throw Answered((int)response.StatusCode);
+            if (!response.IsSuccessStatusCode) throw new OsuApiAnswer((int)response.StatusCode);
             return await response.Content.ReadAsStringAsync(cancel.Token);
         }
     }

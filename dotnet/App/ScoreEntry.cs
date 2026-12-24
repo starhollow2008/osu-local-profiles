@@ -162,7 +162,7 @@ internal sealed record LinkPreview(
 /// <summary>A beatmap a score can be entered on: one whose file is here, installed or downloaded.</summary>
 /// <summary>A beatmap to enter a score on or price: with its set, for its cover, and its mapper.</summary>
 internal sealed record EntryBeatmap(string Md5, object? BeatmapId, string Title, string? TitleOriginal, int Mode, int Objects,
-    object? BeatmapsetId = null, string? Creator = null);
+    object? BeatmapsetId = null, string? Creator = null, string? SetTitle = null, string? SetTitleOriginal = null, string? Version = null);
 
 /// <summary>What converting a profile's imported best performances came to.</summary>
 internal sealed record Conversion(int Converted, int Left);
@@ -349,7 +349,9 @@ internal static partial class ScoreEntry
         var name = Metadata.BeatmapName(n);
         return new EntryBeatmap(md5, beatmap.BeatmapId, WithVersion(name.Length > 0 ? name : md5[..Math.Min(12, md5.Length)]),
             original is null ? null : WithVersion(original), Clients.Beatmaps.Mode(path), objects,
-            beatmap.BeatmapsetId, string.IsNullOrEmpty(beatmap.Creator) ? null : beatmap.Creator);
+            beatmap.BeatmapsetId, string.IsNullOrEmpty(beatmap.Creator) ? null : beatmap.Creator,
+            // The two halves of the name, for a list that groups a set's difficulties.
+            name.Length > 0 ? name : null, original, string.IsNullOrEmpty(beatmap.Version) ? null : beatmap.Version);
     }
 
     /// <summary>JavaScript's <c>split(/\s+/)</c> with the empty pieces dropped.</summary>
@@ -371,14 +373,17 @@ internal static partial class ScoreEntry
         if (word.Length > 0) yield return word.ToString();
     }
 
+    /// <summary>How many beatmaps a page of the list has.</summary>
+    public const int PageLength = 20;
+
     /// <summary>Installed beatmaps whose name has every word typed, for picking one to enter a score on.</summary>
-    public static List<EntryBeatmap> Search(EntryDeps deps, string query, int limit = 20) => SearchPage(deps, query, 0, limit).Beatmaps;
+    public static List<EntryBeatmap> Search(EntryDeps deps, string query, int limit = PageLength) => SearchPage(deps, query, 0, limit).Beatmaps;
 
     /// <summary>
     /// One page of <see cref="Search"/>: <paramref name="limit"/> names from <paramref name="offset"/>,
     /// and whether there are more after them, for a list that loads more as it is scrolled.
     /// </summary>
-    public static (List<EntryBeatmap> Beatmaps, bool More) SearchPage(EntryDeps deps, string query, int offset, int limit = 20)
+    public static (List<EntryBeatmap> Beatmaps, bool More) SearchPage(EntryDeps deps, string query, int offset, int limit = PageLength)
     {
         var words = Words(Js.ToLower(Js.Trim(query))).Take(8).ToList();
         if (words.Count == 0) return ([], false);
@@ -401,7 +406,7 @@ internal static partial class ScoreEntry
     /// profile counts them (removed ones never, unsubmitted ones as it says), and only beatmaps
     /// whose file is here.
     /// </summary>
-    public static (List<EntryBeatmap> Beatmaps, bool More) RecentPage(EntryDeps deps, int offset, int limit = 20)
+    public static (List<EntryBeatmap> Beatmaps, bool More) RecentPage(EntryDeps deps, int offset, int limit = PageLength)
     {
         var e = Calc.Eligibility.Of(SettingsStore.Get(deps.Db, deps.ProfileId));
         var rows = deps.Db.All($"""

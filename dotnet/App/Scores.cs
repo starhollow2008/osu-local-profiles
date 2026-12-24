@@ -316,6 +316,9 @@ internal static partial class Identity
         return MimeForExtension.TryGetValue($".{m.Groups[3].Value}", out var mime) && File.Exists(file) ? (file, mime) : null;
     }
 
+    /// <summary>The pictures a profile can have.</summary>
+    public static readonly string[] Kinds = ["avatar", "cover", "team"];
+
     private static readonly string[] Extensions = [".png", ".jpg", ".jpeg", ".webp", ".gif"];
 
     /// <summary>The names from before profiles had their own, kept working.</summary>

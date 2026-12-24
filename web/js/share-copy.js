@@ -138,6 +138,7 @@ export async function buildInteractiveHtml(progress = () => {}) {
   // Their addresses name the profile and the picture's version (issue #34).
   if (state.profile.avatarUrl) await carry(state.profile.avatarUrl);
   if (state.profile.coverUrl) await carry(state.profile.coverUrl);
+  if (state.profile.teamFlagUrl) await carry(state.profile.teamFlagUrl);
   await flag(state.profile.country);
   // The level-up and new-best icons in the Recent feed.
   await carry('/feed-icons/level-up.png');
@@ -202,7 +203,9 @@ export async function buildInteractiveHtml(progress = () => {}) {
         config: {
           starRating: state.app?.config?.starRating === true,
           rankTiers: state.app?.config?.rankTiers === true,
-          showCountryRank: Boolean(state.app?.config?.showCountryRank),
+          showCountryRank: state.app?.config?.showCountryRank !== false,
+          sectionColumn: state.app?.config?.sectionColumn !== false,
+          aboutFont: state.app?.config?.aboutFont,
           showOnlineStats: state.app?.config?.showOnlineStats === true,
           starRatingBadge: state.app?.config?.starRatingBadge === true,
           judgements: state.app?.config?.judgements === true,

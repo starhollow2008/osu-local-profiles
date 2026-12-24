@@ -169,7 +169,8 @@ internal static class StateApi
             ppCalculator = new
             {
                 version = opts.CalculatorVersion,
-                rosuBuilt = Calc.RosuHelper.Built(opts.Paths.DataDir) is not null,
+                // The reworks this computer can compare with, once rosu-pp is built on it.
+                reworks = Calc.RosuHelper.Built(opts.Paths.DataDir) is not null ? Calc.RosuHelper.Reworks : [],
                 rework = Calc.RosuHelper.Rework(opts.PpSource?.State().Source),
                 // The player's own osu! source, when that is what prices (roadmap 5.70); null when the
                 // page cannot offer it at all.

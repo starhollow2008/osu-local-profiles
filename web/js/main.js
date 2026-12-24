@@ -65,7 +65,7 @@ import {
   setLanguageMenuOpen,
 } from './language-picker.js';
 import { original, preferOriginalMetadata, setPreferOriginalMetadata } from './metadata.js';
-import { applyConfigFont, pageFont, setPageFont, torusCheck } from './font.js';
+import { applyAboutFont, applyConfigFont, pageFont, setPageFont, torusCheck } from './font.js';
 import { bindOsuFolders, loadOsuFolders } from './osu-folders.js';
 import { bbcodeHtml } from './bbcode.js';
 import { buildInteractiveHtml } from './share-copy.js';
@@ -368,13 +368,15 @@ function renderIdentity() {
     </span>`);
   }
   const linkedTeam = Number(settings.linkedUserId) > 0 ? settings.linkedProfile?.team : null;
-  const teamName = (settings.teamName || linkedTeam?.name || '').trim();
+  // Its name as edited here, '' for no team; null follows the linked account.
+  const teamName = settings.teamName ?? linkedTeam?.name ?? '';
   if (teamName) {
     const teamFlag = profile.teamFlagUrl
       ? `<img class="profile-info__team-flag" src="${escapeHtml(assetUrl(profile.teamFlagUrl))}" alt="">`
       : '';
     const inner = `${teamFlag}<span class="profile-info__flag-text">${escapeHtml(teamName)}</span>`;
-    bits.push(linkedTeam?.id
+    // A name of the player's own is not that team's page.
+    bits.push(linkedTeam?.id && settings.teamName == null
       ? `<a class="profile-info__flag profile-info__team" href="https://osu.ppy.sh/teams/${encodeURIComponent(linkedTeam.id)}" target="_blank" rel="noreferrer noopener">${inner}</a>`
       : `<span class="profile-info__flag profile-info__team">${inner}</span>`);
   }
@@ -394,7 +396,6 @@ function effectivePreviousNames() {
 
 function renderPreviousNames() {
   const el = $('previousNames');
-  if (!el) return;
   const names = effectivePreviousNames();
   if (!names.length) {
     el.hidden = true;
@@ -869,12 +870,9 @@ function renderStats(next, medalTotal, imported) {
 function renderRank(data) {
   // osu-web's tier colour (issue #30): always in Show more details, and in the first view when Settings asks.
   const rankedTier = data.rank ? rankTier(data.rank.rank, data.rankSource?.players) : null;
-  const apiV2Global = app.config?.globalRankProvider === 'osuv2';
-  const title = apiV2Global
-    ? t('rank.estimatedFromOsuApiV2')
-    : data.rank
-    ? (data.rank.dump === 'osu!daily'
-        ? t('rank.estimatedFromDaily')
+  const title = data.rank
+    ? (data.rank.dump === 'osu-api'
+        ? t('rank.fromOsuApi')
         : t('rank.estimatedFrom', { dump: data.rankSource?.dump ?? data.rank.dump }) +
           (data.rankSource
             ? t('rank.sampleSize', { n: fmt(data.rankSource.sampled) })
@@ -904,16 +902,27 @@ function renderRank(data) {
   $('scoreListRank').textContent = data.rank ? t('scoreList.rankGlobal', { rank: fmt(data.rank.rank) }) : '';
   $('scoreListRank').title = data.rank ? title : '';
 
-  const cr = data.countryRank;
-  const apiV2Country = app.config?.countryRankProvider === 'osuv2';
-  const crTitle = apiV2Country
-    ? t('countryRank.estimatedFromOsuApiV2', { country: countryName(cr?.country ?? settings.country ?? '') })
-    : cr
-    ? t('countryRank.estimatedFrom', { n: fmt(cr.sampled), country: countryName(cr.country) })
-    : t('countryRank.title');
+  const country = data.countryRank;
   for (const el of [$('countryRank'), $('v2CountryRank')]) {
-    el.textContent = cr ? `#${fmt(cr.rank)}` : '-';
-    el.title = crTitle;
+    el.textContent = country?.rank ? `#${fmt(country.rank)}` : '-';
+    el.title = countryRankTitle(country);
+  }
+}
+
+/** What the country rank is, or how to get one. A shared copy's reader can't do anything about it. */
+function countryRankTitle(country) {
+  if (!country) return '';
+  const name = country.country ? countryName(country.country) : '';
+  if (country.rank) return t('countryRank.from', { country: name });
+  if (isStatic) return '';
+  switch (country.reason) {
+    case 'connect': return t('countryRank.connect');
+    case 'country': return t('countryRank.needsCountry');
+    case 'refused': return t('countryRank.refused');
+    case 'pending': return t('countryRank.pending');
+    case 'beyond': return t('countryRank.beyond', { country: name });
+    case 'unavailable': return t('countryRank.unavailable');
+    default: return '';
   }
 }
 
@@ -955,7 +964,7 @@ $('detailToggle').onclick = () => {
 function renderOnline(next) {
   online = next ?? null;
   $('detailBoxes').hidden = app.config?.showOnlineStats !== true;
-  $('countryRankBox').hidden = !app.config?.showCountryRank;
+  $('countryRankBox').hidden = app.config?.showCountryRank === false;
   $('detailBoxes').innerHTML = rankedPlayBox(online) + dailyChallengeBox(online);
   $('v2RankedPlay').innerHTML = rankedPlayCard(online, rankedPool);
   $('v2DailyChallenge').innerHTML = dailyChallengeBig(online);
@@ -1166,19 +1175,6 @@ let profileLoads = 0;
 
 async function loadProfile() {
   const mine = ++profileLoads;
-  // The next profile may have no cached estimate yet. Clear the previous profile's ranks while
-  // its response is loading, so a missing API v2 estimate cannot look like the old profile's.
-  for (const id of ['globalRank', 'v2GlobalRank', 'countryRank', 'v2CountryRank']) {
-    const el = $(id);
-    el.textContent = '-';
-    el.title = '';
-    el.classList.remove('rank-value');
-    for (const name of [...el.classList]) if (name.startsWith('rank-value--')) el.classList.remove(name);
-    el.style.removeProperty('--colour');
-  }
-  $('scoreListRank').hidden = true;
-  $('scoreListRank').textContent = '';
-  $('scoreListRank').title = '';
   const query = new URLSearchParams({ mode: String(mode) });
   for (const section of PAGED) query.set(section, String(shown[section]));
   const data = await (await fetch(`/api/profile?${query}`)).json();
@@ -1354,7 +1350,6 @@ async function loadState() {
   profile = s.profile;
   profiles = s.profiles ?? [];
   settings = s.settings ?? {};
-  renderPreviousNames();
   renderProfileLinks(s.linkedProfile ?? settings.linkedProfile, settings.linkedUserId);
   renderProfileSocialCounts();
   stableReading = s.stableReading ?? null;
@@ -1364,7 +1359,7 @@ async function loadState() {
   staleScores = s.staleScores ?? 0;
   ppCalculator = s.ppCalculator ?? ppCalculator;
   setNoPpMods(ppCalculator.noPp);
-  setRosuReworks(ppCalculator.rosuBuilt ? ['2014-05', '2014-07', '2015-02', '2015-04', '2018-05', '2019-02', '2021-01', '2021-07', '2021-11', '2022-09', '2024-10', '2025-03', '2025-11', '2026-07'] : [], ppCalculator.rework);
+  setRosuReworks(ppCalculator.reworks, ppCalculator.rework);
   setManualMods(s.manualEntry);
   setClassicDefault(settings.ppCalcClassic === true, savePpCalcClassic);
   renderPpCalculator();
@@ -1388,6 +1383,7 @@ async function loadState() {
   applyConfigOriginalMetadata();
   applyConfigFont(app.config);
   applyStickySectionTabs(app.config);
+  applySectionColumn(app.config);
   checkInstalledTorus();
   $('footerVersion').textContent = app.version
     ? `osu! local profiles v${app.version}`
@@ -1662,6 +1658,11 @@ window.addEventListener('popstate', () => showView(viewFromAddress(), { push: fa
 
 // Score rows' judgements, one width per list, so the mods line up (Settings -> judgements and combo).
 watchJudgements();
+
+/** Settings -> Appearance: the sections on one background, as on osu!, or each on its own. */
+function applySectionColumn(config) {
+  document.documentElement.classList.toggle('separate-sections', config?.sectionColumn === false);
+}
 
 /** Settings -> Appearance: the section links kept at the top as the page scrolls (#57), off by default. */
 function applyStickySectionTabs(config) {
@@ -3276,6 +3277,9 @@ function linkFallbackDevices() {
   return Number(settings.linkedUserId) > 0 && Array.isArray(settings.linkedProfile?.playstyle) ? settings.linkedProfile.playstyle : [];
 }
 
+/** The linked account's team, or nothing. */
+const linkedTeamName = () => (Number(settings.linkedUserId) > 0 ? (settings.linkedProfile?.team?.name ?? '') : '');
+
 /** Edit profile, filled from the profile being tracked. */
 function renderProfileEdit() {
   editing = { id: profile?.id ?? null, name: profile?.name ?? null };
@@ -3285,8 +3289,7 @@ function renderProfileEdit() {
   $('identityPreviousNames').value = effectivePreviousNames().join(', ');
   $('identityCountry').value = settings.country ?? '';
   $('identityTagline').value = settings.tagline ?? '';
-  const linkedTeamName = Number(settings.linkedUserId) > 0 ? (settings.linkedProfile?.team?.name ?? '') : '';
-  $('identityTeamName').value = settings.teamName || linkedTeamName;
+  $('identityTeamName').value = settings.teamName ?? linkedTeamName();
   const legacyDevices = settings.profileLinks?.playstyle
     ? settings.profileLinks.playstyle.split(/,\s*/).map((value) => value.toLowerCase())
     : null;
@@ -3300,9 +3303,12 @@ function renderProfileEdit() {
   $('identityLink-joinDateLabel').textContent = linked ? t('profileLinks.joined') : t('profileLinks.created');
   for (const key of LINK_FIELDS) $(`identityLink-${key}`).value = settings.profileLinks?.[key] ?? linkFallback(key);
   $('identityShow').hidden = !linked;
-  for (const box of $('identityShow').querySelectorAll('input[type="checkbox"]')) {
+  for (const box of $('identityShow').querySelectorAll('input[value]')) {
     box.checked = settings.profileLinks?.[box.value] !== '';
   }
+  // Only for an account in a team. Ticked is osu!'s own name and icon.
+  $('identityShowTeamRow').hidden = linkedTeamName() === '';
+  $('identityShowTeam').checked = settings.teamName == null;
   identityHint('\u00a0');
   renderIdentityPreviews();
 }
@@ -3317,6 +3323,7 @@ async function loadSuggestions() {
   }
   renderIdentitySuggestions();
   renderImportSuggestions();
+  renderImported();
 }
 
 /*
@@ -3362,15 +3369,15 @@ async function saveIdentity() {
   }
   const country = $('identityCountry').value.trim();
   const tagline = $('identityTagline').value.trim();
-  const rawTeamName = $('identityTeamName').value.trim();
-  const linkedTeamName = Number(settings.linkedUserId) > 0 ? (settings.linkedProfile?.team?.name ?? '') : '';
-  const teamName = rawTeamName === linkedTeamName ? '' : rawTeamName;
+  // As the account's, it keeps following it; cleared, there is no team.
+  const typedTeam = $('identityTeamName').value.trim();
+  const teamName = typedTeam === linkedTeamName() ? null : typedTeam;
   const rawPrev = $('identityPreviousNames').value
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
   const fallbackPrev = previousNamesFallback();
-  const previousUsernames = rawPrev.length === fallbackPrev.length && rawPrev.every((n, i) => n.toLowerCase() === fallbackPrev[i].toLowerCase())
+  const previousUsernames = rawPrev.length === fallbackPrev.length && rawPrev.every((n, i) => n === fallbackPrev[i])
     ? null
     : rawPrev;
   const checkedDevices = [...$('identityDevices').querySelectorAll('input[type="checkbox"]:checked')].map((box) => box.value);
@@ -3386,7 +3393,7 @@ async function saveIdentity() {
   const profileLinks = Object.fromEntries(LINK_FIELDS
     .map((key) => [key, $(`identityLink-${key}`).value.trim()])
     .filter(([key, value]) => value !== linkFallback(key)));
-  for (const box of $('identityShow').querySelectorAll('input[type="checkbox"]')) {
+  for (const box of $('identityShow').querySelectorAll('input[value]')) {
     if (!box.checked) profileLinks[box.value] = '';
   }
 
@@ -3399,6 +3406,7 @@ async function saveIdentity() {
     editing = { id: profile?.id ?? null, name: profile?.name ?? null };
     $('importProfileName').textContent = profile?.name ?? '';
     $('identityCountry').value = settings.country ?? '';
+    $('identityShowTeam').checked = settings.teamName == null;
     if (country !== '' && !d.settings.country) {
       identityHint(
         t('identity.badCountry'),
@@ -3416,7 +3424,20 @@ for (const id of ['identityName', 'identityPreviousNames', 'identityCountry', 'i
   $(id).onchange = () => void saveIdentity();
 }
 $('identityDevices').addEventListener('change', () => void saveIdentity());
-$('identityShow').addEventListener('change', () => void saveIdentity());
+$('identityShow').addEventListener('change', (event) => void (event.target.id === 'identityShowTeam' ? showTeam(event.target.checked) : saveIdentity()));
+
+/** osu!'s team back with its own name and icon, or no team. */
+async function showTeam(show) {
+  try {
+    settings = (await identityAction({ action: 'team', show })).settings;
+    await loadState();
+    $('identityTeamName').value = settings.teamName ?? linkedTeamName();
+    renderIdentityPreviews();
+    identityHint(t('common.saved'));
+  } catch (err) {
+    identityHint(err.message, true);
+  }
+}
 $('identityDefaultMode').addEventListener('change', (event) => {
   event.target.dataset.touched = 'true';
   void saveIdentity();
@@ -3470,8 +3491,9 @@ $('profileEdit').addEventListener('click', async (e) => {
   if (e.target.id === 'identityUnlink') {
     try {
       await identityAction({ action: 'unlink' });
-      identitySuggestions.linked = null;
-      renderIdentitySuggestions();
+      await loadState();
+      renderProfileEdit();
+      await Promise.all([loadProfile(), loadSuggestions()]);
       identityHint(t('identity.unlinked'));
     } catch (err) {
       identityHint(err.message, true);
@@ -3717,11 +3739,11 @@ async function uploadIdentityImage(file, kind) {
  * while it was tracking. Wanting that overruled is a decision worth ticking a box for.
  */
 const IMPORT_DEFAULTS = {
-  avatar: true, cover: true, country: true, aboutMe: true, profileHue: true, profileLinks: true, team: true, mappedBeatmaps: false,
+  avatar: true, cover: true, country: true, aboutMe: true, profileHue: true, profileLinks: true, mappedBeatmaps: false,
   favorites: false, bestPerformances: false, pinnedScores: false, firstPlaces: false, medals: false,
 };
 const IMPORT_FAVORITES_ONLY = {
-  avatar: false, cover: false, country: false, aboutMe: false, profileHue: false, profileLinks: false, team: false, mappedBeatmaps: false,
+  avatar: false, cover: false, country: false, aboutMe: false, profileHue: false, profileLinks: false, mappedBeatmaps: false,
   favorites: true, bestPerformances: false, pinnedScores: false, firstPlaces: false, medals: false,
 };
 
@@ -3802,6 +3824,45 @@ function renderImportSuggestions() {
     )
     .join('');
 }
+
+/** What an import copied that Edit profile can't take out, each with its own Remove. */
+function renderImported() {
+  const counts = identitySuggestions.imported ?? {};
+  const rows = [
+    ['scores', t('imported.scores'), t('imported.scoresHint')],
+    ['medals', t('imported.medals'), ''],
+    ['firstPlaces', t('imported.firstPlaces'), ''],
+    ['mappedBeatmaps', t('imported.mappedBeatmaps'), ''],
+  ].filter(([kind]) => counts[kind] > 0);
+  $('importedList').hidden = rows.length === 0;
+  $('importedRows').innerHTML = rows
+    .map(([kind, label, note]) => `<div class="share-option">
+      <div class="share-option__detail">
+        <b>${escapeHtml(label)} (${fmt(counts[kind])})</b>
+        ${note ? `<div class="setting__hint">${escapeHtml(note)}</div>` : ''}
+      </div>
+      <button type="button" data-remove-imported="${kind}">${escapeHtml(t('profileEdit.remove'))}</button>
+    </div>`)
+    .join('');
+}
+
+$('importedRows').onclick = async (e) => {
+  const button = e.target.closest('[data-remove-imported]');
+  if (!button) return;
+  const label = button.closest('.share-option').querySelector('b').textContent;
+  if (!confirm(t('imported.ask', { what: label, name: profile?.name ?? '' }))) return;
+  button.disabled = true;
+  try {
+    const d = await identityAction({ action: 'remove-imported', what: button.dataset.removeImported });
+    identitySuggestions.imported = d.imported;
+    renderImported();
+    await Promise.all([loadState(), loadProfile()]);
+    importHint(t('identity.removed'));
+  } catch (err) {
+    button.disabled = false;
+    importHint(err.message, true);
+  }
+};
 
 $('importSection').addEventListener('change', (e) => {
   if (e.target.closest('[data-import]')) renderImportNote();
@@ -4532,17 +4593,10 @@ function fillInstallSettings() {
   fillCoverLook(coverLook(app.config));
   $('otherClientModsSetting').checked = app.config?.otherClientMods === true;
   $('rankTiersSetting').checked = app.config?.rankTiers === true;
-  $('showCountryRankSetting').checked = Boolean(app.config?.showCountryRank);
-  const grProvider = ['osudaily', 'osuv2'].includes(app.config?.globalRankProvider) ? app.config.globalRankProvider : 'official';
-  $('globalRankProviderSetting').value = grProvider;
-  const countryProvider = ['osuworld', 'osuv2'].includes(app.config?.countryRankProvider) ? app.config.countryRankProvider : 'disabled';
-  $('countryRankProviderSetting').value = countryProvider;
-  $('osuDailyApiKeySetting').value = app.config?.osuDailyApiKey ?? '';
-  $('osuDailyApiKeyRow').hidden = grProvider !== 'osudaily';
-  $('osuApiV2CredentialsRow').hidden = grProvider !== 'osuv2' && countryProvider !== 'osuv2';
-  $('osuApiV2ClientIdSetting').value = app.config?.osuApiV2ClientId ?? '';
-  $('osuApiV2ClientSecretSetting').value = app.config?.osuApiV2ClientSecret ?? '';
+  $('showCountryRankSetting').checked = app.config?.showCountryRank !== false;
+  $('globalRankSourceSetting').value = app.config?.globalRankSource ?? 'dumps';
   $('showOnlineStatsSetting').checked = app.config?.showOnlineStats === true;
+  $('sectionColumnSetting').checked = app.config?.sectionColumn !== false;
   $('stickySectionTabsSetting').checked = app.config?.stickySectionTabs === true;
   for (const [key, id] of [
     ['profileBehavior', 'profileBehaviorSetting'],
@@ -4556,6 +4610,9 @@ function fillInstallSettings() {
   const customName = app.config?.customFont ? app.config.customFontName ?? '' : '';
   $('fontCustomOption').textContent = customName;
   $('fontCustomOption').hidden = !app.config?.customFont;
+  $('aboutFontCustomOption').hidden = !app.config?.customFont;
+  $('aboutFontCustomOption').textContent = $('fontCustomOption').textContent;
+  $('aboutFontSetting').value = app.config?.aboutFont === 'custom' && !app.config?.customFont ? 'inter' : (app.config?.aboutFont ?? 'inter');
   $('fontSetting').value = pageFont() === 'custom' && !app.config?.customFont ? 'nunito' : pageFont();
   $('ppDecimalsSetting').value = String(app.config?.ppDecimals ?? 0);
   $('autoUpdateSetting').checked = app.config?.autoUpdate === true;
@@ -4630,6 +4687,7 @@ function openSettings(page = settingsPage, { section = null, favoritesOnly = fal
   renderSettingsFields();
   fillInstallSettings();
   void loadCustomCss();
+  void loadOsuApi();
   renderSettingsNav();
   renderFilterStatus();
   renderProfileEdit();
@@ -4813,30 +4871,51 @@ $('readStableMemorySetting').onchange = async () => {
   setTimeout(() => void loadState().catch(() => {}), 3500);
 };
 $('lowerGradesSetting').onchange = () => void saveInstallSetting({ lowerGrades: $('lowerGradesSetting').value });
-$('globalRankProviderSetting').onchange = async () => {
-  const provider = ['osudaily', 'osuv2'].includes($('globalRankProviderSetting').value) ? $('globalRankProviderSetting').value : 'official';
-  $('osuDailyApiKeyRow').hidden = provider !== 'osudaily';
-  $('osuApiV2CredentialsRow').hidden = provider !== 'osuv2' && $('countryRankProviderSetting').value !== 'osuv2';
-  await saveInstallSetting({ globalRankProvider: provider });
-  await loadProfile();
+$('globalRankSourceSetting').onchange = () => void saveInstallSetting({ globalRankSource: $('globalRankSourceSetting').value });
+
+/*
+ * Settings -> Tracking -> osu! API: the player's own OAuth application. The app checks it with osu!
+ * before keeping it, and never hands the secret back, so the box is empty once it is connected.
+ */
+async function loadOsuApi() {
+  try {
+    const r = await fetch('/api/osu-api');
+    if (r.ok) renderOsuApi(await r.json());
+  } catch {
+    /* the app is stopping */
+  }
+}
+
+function renderOsuApi(state) {
+  $('osuApiConnect').hidden = state.connected && !state.refused;
+  $('osuApiConnected').hidden = !state.connected;
+  $('osuApiState').textContent = state.refused ? t('osuApi.refused') : t('osuApi.connected', { id: state.clientId });
+  $('osuApiState').classList.toggle('is-error', state.refused);
+}
+
+$('osuApiForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('osuApiSave').disabled = true;
+  settingsHint(t('osuApi.checking'));
+  try {
+    renderOsuApi(await postJson('/api/osu-api', { clientId: $('osuApiId').value, clientSecret: $('osuApiSecret').value }));
+    $('osuApiForm').reset();
+    settingSaved();
+    await loadProfile();
+  } catch (err) {
+    settingsHint(err.message, true);
+  } finally {
+    $('osuApiSave').disabled = false;
+  }
 };
-$('countryRankProviderSetting').onchange = async () => {
-  const provider = ['osuworld', 'osuv2'].includes($('countryRankProviderSetting').value) ? $('countryRankProviderSetting').value : 'disabled';
-  $('osuApiV2CredentialsRow').hidden = provider !== 'osuv2' && $('globalRankProviderSetting').value !== 'osuv2';
-  await saveInstallSetting({ countryRankProvider: provider });
-  await loadProfile();
-};
-$('osuApiV2ClientIdSetting').onchange = async () => {
-  await saveInstallSetting({ osuApiV2ClientId: $('osuApiV2ClientIdSetting').value.trim() });
-  await loadProfile();
-};
-$('osuApiV2ClientSecretSetting').onchange = async () => {
-  await saveInstallSetting({ osuApiV2ClientSecret: $('osuApiV2ClientSecretSetting').value.trim() });
-  await loadProfile();
-};
-$('osuDailyApiKeySetting').onchange = async () => {
-  await saveInstallSetting({ osuDailyApiKey: $('osuDailyApiKeySetting').value.trim() });
-  await loadProfile();
+$('osuApiDisconnect').onclick = async () => {
+  try {
+    renderOsuApi(await postJson('/api/osu-api', { action: 'disconnect' }));
+    settingSaved();
+    await loadProfile();
+  } catch (err) {
+    settingsHint(err.message, true);
+  }
 };
 
 /*
@@ -4874,6 +4953,11 @@ $('customCssSetting').addEventListener('keydown', (e) => {
   document.execCommand('insertText', false, '  ');
 });
 // The section links kept at the top (#57): only the page's look, so nothing is drawn again.
+$('sectionColumnSetting').onchange = () => {
+  const sectionColumn = $('sectionColumnSetting').checked;
+  applySectionColumn({ sectionColumn });
+  void saveInstallSetting({ sectionColumn }, { redraw: false });
+};
 $('stickySectionTabsSetting').onchange = () => {
   const stickySectionTabs = $('stickySectionTabsSetting').checked;
   applyStickySectionTabs({ stickySectionTabs });
@@ -4979,6 +5063,13 @@ $('fontSetting').onchange = () => {
     return;
   }
   if (setPageFont(font)) void saveInstallSetting({ font }, { redraw: false });
+};
+
+// me!'s own typeface.
+$('aboutFontSetting').onchange = () => {
+  const aboutFont = $('aboutFontSetting').value;
+  applyAboutFont({ aboutFont });
+  void saveInstallSetting({ aboutFont }, { redraw: false });
 };
 
 // A font file, tried in this browser first: one it cannot draw is never sent.
@@ -6944,7 +7035,10 @@ function inProfile(play, text) {
   return name ? t('live.inProfile', { name, text }) : text;
 }
 
-on('country-rank', () => loadProfile());
+on('online-rank', () => {
+  void loadProfile();
+  if (!$('settingsModal').hidden) void loadOsuApi();
+});
 
 on('score', (e) => {
   const s = JSON.parse(e.data);

@@ -186,12 +186,13 @@ for high placings. They're asked for when the app starts and shortly after a pla
 fetched. osu! lists only the newest 100 events, so ranks set while you were offline for a long
 stretch may have gone.
 
-Global rank is an estimate (see [Known limitations](#known-limitations)). Country rank shows `-` on
-purpose.
+Global rank is an estimate (see [Known limitations](#known-limitations)). Country rank
+needs the osu! API: create an OAuth application in your osu! account settings and enter its ID and
+secret in **Settings → Tracking → osu! API**. The global rank can come from there too.
 
 The button at the right of the figures, **Show more details**, shows Ranked Play and Daily Challenge
 (from a linked osu! account), Country Ranking, and the global rank coloured by its tier. In the first
-view, all three are off by default; **Settings -> Appearance** changes
+view, only Country Ranking is on by default; **Settings -> Appearance** changes
 each.
 
 The page opens on the mode you played most recently.
@@ -900,7 +901,8 @@ as on osu!'s own site.
 - **A newly ranked map counts as unranked for a while.** Ranked status comes from osu!lazer's list of
   beatmaps, which lazer downloads about once a month. Once a newer list has the map, its plays are
   updated when the app next starts.
-- **Country rank isn't shown.** A 10,000-player sample over about 200 countries is far too thin.
+- **Country rank needs the osu! API**, and stops at your country's top 10,000. Further down it is
+  shown only for a linked account with the same pp.
 - **pp needs the beatmap.** A map you've never downloaded can't be priced offline, though a score
   imported from osu! downloads the one it needs.
 - **Unfinished plays have no score, and are lazer-only.** They need osu! signed in, since the play only

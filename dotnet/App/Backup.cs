@@ -30,7 +30,7 @@ internal static partial class Backup
     private static readonly byte[] SqliteMagic = "SQLite format 3\0"u8.ToArray();
     private static readonly byte[] ZipMagic = [0x50, 0x4b, 0x03, 0x04];
 
-    [GeneratedRegex(@"^profile-[0-9]+-(avatar|cover)\.(png|jpe?g|webp|gif)\z", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^profile-[0-9]+-(avatar|cover|team)\.(png|jpe?g|webp|gif)\z", RegexOptions.IgnoreCase)]
     private static partial Regex ProfilePicture();
 
     [GeneratedRegex(@"^(avatar|cover)\.(png|jpe?g|webp)\z", RegexOptions.IgnoreCase)]

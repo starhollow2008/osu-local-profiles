@@ -45,6 +45,14 @@ function apply() {
   document.documentElement.dataset.font = current;
 }
 
+/** The typefaces me! can be in, the first being the default, as on osu!. `page` is the page's own. */
+export const ABOUT_FONTS = ['inter', 'page', 'nunito', 'torus', 'custom'];
+
+/** me!'s typeface from the app's config, an attribute web/css/tokens.css reads. */
+export function applyAboutFont(config) {
+  document.documentElement.dataset.aboutFont = ABOUT_FONTS.includes(config?.aboutFont) ? config.aboutFont : ABOUT_FONTS[0];
+}
+
 /** The chosen file as this browser last heard of it, so the page starts in it. */
 function readCustom() {
   try {
@@ -140,6 +148,7 @@ export function torusCheck(config, installed = fontInstalled) {
  * config.json) leaves this browser's answer alone.
  */
 export function applyConfigFont(config) {
+  applyAboutFont(config);
   // An older app, and a shared copy, say nothing of a file: leave this browser's alone.
   if (config && 'customFont' in config) {
     const face = config.customFont ? { url: config.customFont, variable: config.customFontVariable === true } : null;

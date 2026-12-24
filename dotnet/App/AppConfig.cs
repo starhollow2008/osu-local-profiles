@@ -90,19 +90,20 @@ internal sealed class AppConfig
         ["otherClientMods"] = JsonText.From(false),
         ["otherClientModsNote"] = JsonText.From(true),
         // osu-web's tier colour on the global rank (issue #30), and where the B, C and D counts show (issue #31).
-        // The tier colour, Country Ranking, and Ranked Play with Daily Challenge are off by default
-        // in the view osu! shows first; Show more details always shows them all.
+        // The tier colour, and Ranked Play with Daily Challenge, are off by default in the view osu! shows
+        // first, and Country Ranking on; Show more details always shows them all.
         ["rankTiers"] = JsonText.From(false),
-        ["showCountryRank"] = JsonText.From(false),
-        ["globalRankProvider"] = JsonText.From("official"),
-        ["countryRankProvider"] = JsonText.From("disabled"),
-        ["osuDailyApiKey"] = JsonText.From(""),
-        ["osuApiV2ClientId"] = JsonText.From(""),
-        ["osuApiV2ClientSecret"] = JsonText.From(""),
+        ["showCountryRank"] = JsonText.From(true),
+        // Where the global rank comes from: osu!'s data dumps, or osu! API v2 once it is connected.
+        ["globalRankSource"] = JsonText.From("dumps"),
         ["showOnlineStats"] = JsonText.From(false),
         ["lowerGrades"] = JsonText.From("hover"),
         // The profile's section links kept at the top of the window as it scrolls (#57).
         ["stickySectionTabs"] = JsonText.From(false),
+        // The profile's sections on one background the page's width, as osu-web's, or each on its own.
+        ["sectionColumn"] = JsonText.From(true),
+        // me!'s own typeface: osu-web sets it in Inter whatever the page is in.
+        ["aboutFont"] = JsonText.From("inter"),
         // Where Options -> Profiles opens; the compact card is the default.
         ["profileBehavior"] = JsonText.From("card"),
         ["ppCalcBehavior"] = JsonText.From("card"),
@@ -296,6 +297,13 @@ internal sealed class AppConfig
     /// <summary>A background blur from 0 to <see cref="MaxScoreBackgroundBlur"/> pixels, or null when <paramref name="value"/> is not one.</summary>
     public static int? ScoreBackgroundBlur(JsonElement? value) => WholeNumber(value, MaxScoreBackgroundBlur);
 
+    /// <summary>Where the global rank comes from, <c>dumps</c> or <c>osu-api</c>, or null for anything else.</summary>
+    public static string? GlobalRankSource(JsonElement? value) => Js.IsString(value, out var source) && source is "dumps" or "osu-api" ? source : null;
+
+    /// <summary>me!'s typeface: Inter, the page's own (<c>page</c>), or one of its choices; null for anything else.</summary>
+    public static string? AboutFont(JsonElement? value) =>
+        Js.IsString(value, out var font) && font is "inter" or "page" or "nunito" or "torus" or "custom" ? font : null;
+
     private static int? WholeNumber(JsonElement? value, int max) =>
         value is { ValueKind: JsonValueKind.Number } number && number.TryGetInt32(out var n) && n >= 0 && n <= max ? n : null;
 
@@ -321,14 +329,12 @@ internal sealed class AppConfig
         ["otherClientModsNote"] = this["otherClientModsNote"] is not { ValueKind: JsonValueKind.False },
         // Off unless turned on; a hand-edited value that is not a switch is the default.
         ["rankTiers"] = this["rankTiers"] is { ValueKind: JsonValueKind.True },
-        ["showCountryRank"] = this["showCountryRank"] is { ValueKind: JsonValueKind.True },
-        ["globalRankProvider"] = Js.IsString(this["globalRankProvider"], out var grp) && grp is "osudaily" or "osuv2" ? grp : "official",
-        ["countryRankProvider"] = Js.IsString(this["countryRankProvider"], out var crp) && crp is "osuworld" or "osuv2" ? crp : "disabled",
-        ["osuDailyApiKey"] = Js.IsString(this["osuDailyApiKey"], out var odKey) ? Js.Trim(odKey) : "",
-        ["osuApiV2ClientId"] = Js.IsString(this["osuApiV2ClientId"], out var v2Id) ? Js.Trim(v2Id) : "",
-        ["osuApiV2ClientSecret"] = Js.IsString(this["osuApiV2ClientSecret"], out var v2Secret) ? Js.Trim(v2Secret) : "",
+        ["showCountryRank"] = this["showCountryRank"] is not { ValueKind: JsonValueKind.False },
+        ["globalRankSource"] = GlobalRankSource(this["globalRankSource"]) ?? "dumps",
         ["showOnlineStats"] = this["showOnlineStats"] is { ValueKind: JsonValueKind.True },
         ["stickySectionTabs"] = this["stickySectionTabs"] is { ValueKind: JsonValueKind.True },
+        ["sectionColumn"] = this["sectionColumn"] is not { ValueKind: JsonValueKind.False },
+        ["aboutFont"] = AboutFont(this["aboutFont"]) ?? "inter",
         ["profileBehavior"] = Js.IsString(this["profileBehavior"], out var profileBehavior) && profileBehavior == "settings" ? "settings" : "card",
         ["ppCalcBehavior"] = Js.IsString(this["ppCalcBehavior"], out var ppCalcBehavior) && ppCalcBehavior == "settings" ? "settings" : "card",
         ["backfillBehavior"] = Js.IsString(this["backfillBehavior"], out var backfillBehavior) && backfillBehavior == "settings" ? "settings" : "card",

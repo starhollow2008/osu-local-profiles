@@ -45,7 +45,7 @@ internal static partial class Identity
     }
 
     /// <summary>
-    /// Every file a profile has in <c>data/</c>: its avatar, banner and me! images. Deleting a profile
+    /// Every file a profile has in <c>data/</c>: its avatar, banner, team icon and me! images. Deleting a profile
     /// takes them with it, and a new profile clears any under its id, so it never starts with another's
     /// (issue #34). The legacy <c>avatar.png</c> and the rest are left alone.
     /// </summary>
@@ -55,7 +55,7 @@ internal static partial class Identity
     /// </summary>
     public static void CopyFiles(string dataDir, long fromId, long toId)
     {
-        foreach (var kind in new[] { "avatar", "cover" })
+        foreach (var kind in Kinds)
         {
             if (FindImage(dataDir, fromId, kind) is not { } file) continue;
             try
@@ -85,7 +85,7 @@ internal static partial class Identity
 
     public static void DeleteFiles(string dataDir, long profileId)
     {
-        foreach (var kind in new[] { "avatar", "cover" })
+        foreach (var kind in Kinds)
         {
             try
             {

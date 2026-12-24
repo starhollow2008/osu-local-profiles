@@ -159,7 +159,7 @@ internal static partial class Server
         });
     }
 
-    private static readonly string[] AppConfigSwitches = ["openBrowser", "sharedFavorites", "originalMetadata", "starRating", "starRatingBadge", "judgements", "scoreBackgrounds", "otherClientMods", "otherClientModsNote", "rankTiers", "autoUpdate", "scoreThumbnails", "fontTorusChecked", "stickySectionTabs", "showCountryRank", "showOnlineStats", "updateRankEstimates", "readStableMemory"];
+    private static readonly string[] AppConfigSwitches = ["openBrowser", "sharedFavorites", "originalMetadata", "starRating", "starRatingBadge", "judgements", "scoreBackgrounds", "otherClientMods", "otherClientModsNote", "rankTiers", "autoUpdate", "scoreThumbnails", "fontTorusChecked", "stickySectionTabs", "sectionColumn", "showCountryRank", "showOnlineStats", "updateRankEstimates", "readStableMemory"];
 
     /// <summary>
     /// The install's own options. Only these keys, each only to a value of the right type: this
@@ -264,48 +264,23 @@ internal static partial class Server
             }
             patch["lowerGrades"] = lowerGrades;
         }
-        if (Js.Get(body, "globalRankProvider") is { } grProvider)
+        if (Js.Get(body, "globalRankSource") is { } rankSource)
         {
-            if (!Js.IsString(grProvider, out var provider) || provider is not ("official" or "osudaily" or "osuv2"))
+            if (AppConfig.GlobalRankSource(rankSource) is null)
             {
-                await Json(context, new { error = "globalRankProvider must be official or osudaily" }, 400);
+                await Json(context, new { error = "globalRankSource must be dumps or osu-api" }, 400);
                 return;
             }
-            patch["globalRankProvider"] = grProvider;
+            patch["globalRankSource"] = rankSource;
         }
-        if (Js.Get(body, "countryRankProvider") is { } countryProviderRaw)
+        if (Js.Get(body, "aboutFont") is { } aboutFont)
         {
-            if (!Js.IsString(countryProviderRaw, out var countryProvider) || countryProvider is not ("disabled" or "osuworld" or "osuv2"))
+            if (AppConfig.AboutFont(aboutFont) is null)
             {
-                await Json(context, new { error = "countryRankProvider must be disabled, osuworld or osuv2" }, 400);
+                await Json(context, new { error = "aboutFont must be inter, page, nunito, torus or custom" }, 400);
                 return;
             }
-            patch["countryRankProvider"] = JsonText.From(countryProvider);
-        }
-        foreach (var (key, max) in new[] { ("osuApiV2ClientId", 32), ("osuApiV2ClientSecret", 256) })
-        {
-            if (Js.Get(body, key) is not { } raw) continue;
-            if (!Js.IsString(raw, out var value) || Js.Trim(value).Length > max)
-            {
-                await Json(context, new { error = $"{key} must be a string of at most {max} characters" }, 400);
-                return;
-            }
-            patch[key] = JsonText.From(Js.Trim(value));
-        }
-        if (Js.Get(body, "osuDailyApiKey") is { } odKeyRaw)
-        {
-            if (!Js.IsString(odKeyRaw, out var odKey))
-            {
-                await Json(context, new { error = "osuDailyApiKey must be a string" }, 400);
-                return;
-            }
-            var trimmed = Js.Trim(odKey);
-            if (trimmed.Length > 128)
-            {
-                await Json(context, new { error = "osuDailyApiKey is too long" }, 400);
-                return;
-            }
-            patch["osuDailyApiKey"] = JsonText.From(trimmed);
+            patch["aboutFont"] = aboutFont;
         }
         foreach (var key in new[] { "profileBehavior", "ppCalcBehavior", "backfillBehavior", "filterBehavior" })
         {
@@ -360,7 +335,7 @@ internal static partial class Server
                 current[key] = value;
                 opts.Config[key] = value;
             }
-            foreach (var key in new[] { "openBrowser", "language", "originalMetadata", "font", "starRating", "starRatingBadge", "judgements", "scoreBackgrounds", "otherClientMods", "otherClientModsNote", "rankTiers", "lowerGrades", "ppDecimals", "scoreBackgroundDim", "scoreBackgroundBlur", "scoreThumbnails", "sharedFavorites", "fontTorusChecked", "stickySectionTabs", "profileBehavior", "ppCalcBehavior", "backfillBehavior", "filterBehavior", "showCountryRank", "globalRankProvider", "countryRankProvider", "osuDailyApiKey", "osuApiV2ClientId", "osuApiV2ClientSecret", "showOnlineStats", "updateRankEstimates", "readStableMemory" })
+            foreach (var key in new[] { "openBrowser", "language", "originalMetadata", "font", "starRating", "starRatingBadge", "judgements", "scoreBackgrounds", "otherClientMods", "otherClientModsNote", "rankTiers", "lowerGrades", "ppDecimals", "scoreBackgroundDim", "scoreBackgroundBlur", "scoreThumbnails", "sharedFavorites", "fontTorusChecked", "stickySectionTabs", "profileBehavior", "ppCalcBehavior", "backfillBehavior", "filterBehavior", "showCountryRank", "globalRankSource", "sectionColumn", "aboutFont", "showOnlineStats", "updateRankEstimates", "readStableMemory" })
             {
                 if (patch.TryGetValue(key, out var value)) Set(key, value);
             }
@@ -497,6 +472,8 @@ internal static partial class Server
         try
         {
             Identity.SaveImage(opts.Paths.DataDir, profileId, kind, bytes, extension);
+            // The player's own from now on, so a refresh of the linked account leaves it.
+            if (kind == "team") SettingsStore.Update(opts.Db, profileId, JsonText.From(new { teamIcon = "uploaded" }), opts.Config.SettingsFallbacks());
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -676,6 +653,7 @@ internal static partial class Server
                     {
                         sessions = Session.DetectLocalSessions(opts.Installs),
                         linked = settings.LinkedUserId > 0 ? new { id = settings.LinkedUserId, username = settings.LinkedUsername } : null,
+                        imported = ImportedFromOsu.Counts(opts.Db, id),
                     });
                     return;
                 }
@@ -695,10 +673,31 @@ internal static partial class Server
                 case "import":
                     await IdentityImport(context, opts, id, body);
                     return;
+                case "team":
+                    await IdentityTeam(context, opts, id, body);
+                    return;
+                // What an import copied, taken out again (dotnet/App/ImportedFromOsu.cs).
+                case "remove-imported":
+                {
+                    var what = Str(body, "what");
+                    if (!ImportedFromOsu.Remove(opts.Db, id, what))
+                    {
+                        await Json(context, new { error = $"what must be one of {string.Join(", ", ImportedFromOsu.Kinds)}" }, 400);
+                        return;
+                    }
+                    if (what == "medals") opts.Events.Broadcast("medals", new { action = "import" });
+                    else if (what == "mappedBeatmaps") opts.Events.Broadcast("beatmapsets", new { });
+                    else opts.Events.Broadcast("scores", new { action = "import" });
+                    await Json(context, new { ok = true, imported = ImportedFromOsu.Counts(opts.Db, id) });
+                    return;
+                }
                 case "unlink":
+                    // Its team icon goes too; one uploaded here stays.
+                    if (SettingsStore.Get(opts.Db, id, fallbacks).TeamIcon == "") Identity.ClearImage(opts.Paths.DataDir, id, "team");
                     SettingsStore.Update(opts.Db, id, JsonText.From(new { linkedUserId = 0, linkedUsername = "", linkedProfile = (object?)null, linkedPreviousNames = Array.Empty<string>(), linkedNamesKnown = false }), fallbacks);
                     // The account's own beatmapsets go with it (#64).
                     MappedBeatmapsets.Clear(opts.Db, id);
+                    OnlineStats.Clear(opts.Db, id);
                     opts.Events.Broadcast("identity", new { linked = 0 });
                     await Json(context, new { ok = true, settings = SettingsStore.Get(opts.Db, id, fallbacks) });
                     return;
@@ -711,6 +710,7 @@ internal static partial class Server
                         return;
                     }
                     Identity.ClearImage(opts.Paths.DataDir, id, kind);
+                    if (kind == "team") SettingsStore.Update(opts.Db, id, JsonText.From(new { teamIcon = "removed" }), fallbacks);
                     opts.Events.Broadcast("identity", new { kind });
                     await Json(context, ImageAnswer(opts, id));
                     return;

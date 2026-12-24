@@ -17,14 +17,14 @@ internal sealed class ProfileSettings
 {
     public string Country { get; set; } = "";
     public string Tagline { get; set; } = "";
-    /// <summary>Locally entered team name, or empty to follow the linked account.</summary>
-    public string TeamName { get; set; } = "";
+    /// <summary>The team's name as edited here, empty for no team, or null to follow the linked account.</summary>
+    public string? TeamName { get; set; }
+    /// <summary>Whose the team icon is: empty for the linked account's, <c>uploaded</c>, or <c>removed</c>.</summary>
+    public string TeamIcon { get; set; } = "";
     /// <summary>Locally editable public links shown beneath this profile's level bar.</summary>
     public Dictionary<string, string> ProfileLinks { get; set; } = new(StringComparer.Ordinal);
     /// <summary>Devices used to play, as selected in the local profile editor.</summary>
     public List<string>? ProfileDevices { get; set; }
-    /// <summary>Locally edited previous usernames shown beside the profile's name, or null to follow the linked account.</summary>
-    public List<string>? PreviousUsernames { get; set; }
     /// <summary>Preferred osu! ruleset, independent of the currently viewed ruleset.</summary>
     public int? ProfileDefaultMode { get; set; }
     /// <summary>
@@ -59,6 +59,8 @@ internal sealed class ProfileSettings
     public JsonElement? LinkedProfile { get; set; }
     public bool LinkedNamesKnown { get; set; }
     public List<string> LinkedPreviousNames { get; set; } = [];
+    /// <summary>Previous usernames as edited here, or null to follow the linked account.</summary>
+    public List<string>? PreviousUsernames { get; set; }
     public List<string> AccountNames { get; set; } = [];
     public List<string> OwnNames { get; set; } = [];
     /// <summary>Every status there is, by default, so no play is left out of pp for its beatmap until asked.</summary>
@@ -159,7 +161,8 @@ internal static partial class SettingsStore
             s.Country = CountryCode().IsMatch(code) && CountryCodes.IsKnown(code) ? code : "";
         }, s => s.Country),
         new("tagline", (s, raw) => s.Tagline = CleanText(raw, 120), s => s.Tagline),
-        new("teamName", (s, raw) => s.TeamName = CleanText(raw, 64), s => s.TeamName),
+        new("teamName", (s, raw) => s.TeamName = raw is null or { ValueKind: JsonValueKind.Null } ? null : CleanText(raw, 64), s => s.TeamName),
+        new("teamIcon", (s, raw) => s.TeamIcon = Js.IsString(raw, out var icon) && icon is "uploaded" or "removed" ? icon : "", s => s.TeamIcon),
         new("profileLinks", (s, raw) =>
         {
             var links = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -293,7 +296,7 @@ internal static partial class SettingsStore
     /// names it is linked to.
     /// </summary>
     public static readonly string[] IdentityKeys =
-        ["country", "tagline", "teamName", "profileLinks", "profileDevices", "profileDefaultMode", "profileHue", "aboutMe", "linkedUserId", "linkedUsername", "linkedProfile", "linkedNamesKnown", "linkedPreviousNames", "previousUsernames", "accountNames", "ownNames"];
+        ["country", "tagline", "teamName", "teamIcon", "profileLinks", "profileDevices", "profileDefaultMode", "profileHue", "aboutMe", "linkedUserId", "linkedUsername", "linkedProfile", "linkedNamesKnown", "linkedPreviousNames", "previousUsernames", "accountNames", "ownNames"];
 
     public static ProfileSettings Defaults() => new();
 

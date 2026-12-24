@@ -140,11 +140,13 @@ public class ProfilesTests
         byte[] png = [0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10, 0, 0, 0, 0];
         Identity.SaveImage(data, 2, "avatar", png, ".png");
         Identity.SaveImage(data, 2, "cover", png, ".png");
+        Identity.SaveImage(data, 2, "team", png, ".png");
         Identity.SaveImage(data, 3, "cover", png, ".png");
         Assert.NotNull(Identity.SaveAboutImage(data, 2, png));
 
         Identity.DeleteFiles(data, 2);
         Assert.Equal((false, false), Identity.ImageState(data, 2));
+        Assert.Null(Identity.FindImage(data, 2, "team"));
         Assert.False(Directory.Exists(Path.Combine(data, "about-images", "2")));
         // Another profile's are its own.
         Assert.Equal((false, true), Identity.ImageState(data, 3));

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using OsuLocalProfiles.Calc;
 using OsuLocalProfiles.Db;
@@ -62,6 +61,9 @@ internal static class ProfileApi
         return double.IsNaN(mode) || mode == 0 ? 0 : mode;
     }
 
+    /// <summary>What a rank read from osu!'s own ranking names as its source, where an estimate names its dump.</summary>
+    public const string OnlineRankSource = "osu-api";
+
     public static object Answer(HttpRequest request, ServerOptions opts, ProfileCache cache, long profileId)
     {
         var db = opts.Db;
@@ -89,6 +91,8 @@ internal static class ProfileApi
         var recentTotal = cache.Remember($"recentTotal:{rulesKey}:{settings.ShowIncompleteInRecent}",
             () => Stats.RecentPlayTotal(db, profileId, mode, e, settings.ShowIncompleteInRecent));
         var table = Ranks.Table(mode);
+        var online = opts.OnlineRanks?.View(profileId, mode is 0 or 1 or 2 or 3 ? (int)mode : -1, stats.TotalPp, settings.Country, (long)settings.LinkedUserId,
+            withGlobal: AppConfig.GlobalRankSource(opts.Config["globalRankSource"]) == "osu-api");
 
         return new
         {
@@ -116,32 +120,9 @@ internal static class ProfileApi
                 ppSource = opts.PpSource is { } service && service.State().Source is { Length: > 0 } inUse
                     && (Calc.RosuHelper.Rework(inUse) is null || mode == 0) ? opts.CalculatorVersion : null,
             },
-            rank = Js.IsString(opts.Config["globalRankProvider"], out var grp) && grp == "osudaily"
-                ? CountryRanks.EstimateGlobalOsuDaily(db, stats.TotalPp, mode,
-                    Js.IsString(opts.Config["osuDailyApiKey"], out var odKey) ? odKey : null,
-                    () => opts.Events.Broadcast("country-rank", new { mode }),
-                    allowFetch: opts.Config["updateRankEstimates"] is not { ValueKind: JsonValueKind.False })
-                : grp == "osuv2"
-                ? OsuApiV2Ranks.Global(db, profileId, stats.TotalPp, mode,
-                    settings.Country,
-                    Js.IsString(opts.Config["osuApiV2ClientId"], out var v2Id) ? v2Id : null,
-                    Js.IsString(opts.Config["osuApiV2ClientSecret"], out var v2Secret) ? v2Secret : null,
-                    () => opts.Events.Broadcast("country-rank", new { mode }),
-                    allowFetch: opts.Config["updateRankEstimates"] is not { ValueKind: JsonValueKind.False })
-                : Ranks.Estimate(stats.TotalPp, mode),
-            countryRank = opts.Config["showCountryRank"] is { ValueKind: JsonValueKind.True }
-                && !(Js.IsString(opts.Config["countryRankProvider"], out var countryRankProvider) && countryRankProvider == "disabled")
-                ? Js.IsString(opts.Config["countryRankProvider"], out var countryProvider) && countryProvider == "osuv2"
-                  ? OsuApiV2Ranks.Country(db, profileId, settings.Country, stats.TotalPp, mode,
-                    settings.LinkedUserId,
-                    Js.IsString(opts.Config["osuApiV2ClientId"], out var countryId) ? countryId : null,
-                    Js.IsString(opts.Config["osuApiV2ClientSecret"], out var countrySecret) ? countrySecret : null,
-                    () => opts.Events.Broadcast("country-rank", new { country = settings.Country }),
-                    allowFetch: opts.Config["updateRankEstimates"] is not { ValueKind: JsonValueKind.False })
-                  : CountryRanks.Estimate(db, settings.Country, stats.TotalPp, mode,
-                    () => opts.Events.Broadcast("country-rank", new { country = settings.Country }),
-                    allowFetch: opts.Config["updateRankEstimates"] is not { ValueKind: JsonValueKind.False })
-                : null,
+            // osu!'s own ranking when asked for and answered, and the app's estimate otherwise.
+            rank = online?.Global is { } onlineRank ? new RankEstimate(onlineRank, OnlineRankSource) : Ranks.Estimate(stats.TotalPp, mode),
+            countryRank = online?.Country,
             // Players: what the page divides the rank by for its tier, as osu-web does (issue #30).
             rankSource = table is null ? null : new { table.Dump, table.Sampled, table.Players },
             imported = stats.BonusPpBorrowed ? Standing.Imported(db, profileId, mode) : null,

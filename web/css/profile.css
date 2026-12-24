@@ -387,7 +387,8 @@
   box-shadow: var(--box-shadow);
   color: hsl(var(--hsl-c1));
   text-shadow: none;
-  white-space: nowrap;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 20px));
   z-index: 20;
   opacity: 0;
   pointer-events: none;
@@ -425,6 +426,7 @@
   font-size: var(--fs-normal);
   font-weight: 700;
   color: hsl(var(--hsl-c1));
+  overflow-wrap: anywhere;
 }
 
 /*
@@ -558,7 +560,7 @@
   }
 
   .profile-info__info {
-    margin-left: 10px;
+    margin-left: 20px;
   }
 
   /* @flag-size-medium, and the country's name appears beside it only here. */
@@ -2305,6 +2307,33 @@ html.sticky-section-tabs {
   }
 }
 
+/*
+ * Settings -> Appearance, Show sections on one background off: each section on the page itself, 20px
+ * wider than the bands above. The tabs start where the links band above and the sections below start
+ * their text: the sections sit 10px further out until the window is too narrow for it, and the text
+ * inside them 10px further in, so the gutter follows, from 40px down to the page's 50px. A percentage
+ * in padding is of the window's width, scrollbar excepted.
+ */
+.separate-sections .user-profile-pages {
+  max-width: calc(var(--container) + 20px);
+  padding: 10px 0;
+  background-color: transparent;
+}
+
+.separate-sections .page-extra {
+  margin: 0 2px;
+}
+
+@media (min-width: 900px) {
+  .separate-sections :is(.page-mode, .profile-links) {
+    --gutter: clamp(40px, 50px - (100% - var(--container)) / 2, 50px);
+  }
+
+  .separate-sections .page-extra {
+    margin: 0 10px;
+  }
+}
+
 .title {
   width: max-content;
   max-width: 100%;
@@ -3603,7 +3632,7 @@ html.sticky-section-tabs {
 .export-mode .play-detail__menu,
 .export-mode .play-detail__grip,
 .export-mode #starRatingNotice,
-.export-mode [data-unfavorite],
+.export-mode :is([data-favorite], [data-unfavorite]),
 .export-mode [data-audio-play],
 .export-mode .beatmapset-panel__play-progress {
   display: none !important;
@@ -3948,8 +3977,7 @@ html.sticky-section-tabs {
  */
 .about {
   color: hsl(var(--hsl-c1));
-  font-family: "Inter", "Segoe UI Variable Text", "Segoe UI",
-    system-ui, "Helvetica Neue", Tahoma, Arial, sans-serif;
+  font-family: var(--font-about);
   cursor: text;
   border-radius: var(--radius-base);
   padding: 4px 6px;
@@ -4189,6 +4217,16 @@ html.sticky-section-tabs {
 
 .identity-image__preview--cover {
   height: 74px;
+}
+
+/* As the profile draws it, twice as wide as it is high. */
+.identity-image__preview--team {
+  width: 148px;
+  height: 74px;
+}
+
+.identity-image__preview--team.identity-image__preview--empty::after {
+  content: none;
 }
 
 /* An empty banner has no image to show, so it says what will be there instead. */
@@ -4977,6 +5015,10 @@ html.sticky-section-tabs {
   margin-top: 16px;
   border-top: 1px solid hsl(var(--hsl-b3));
   padding-top: 12px;
+}
+
+.osu-api .setting__hint a {
+  color: hsl(var(--hsl-l2));
 }
 
 .setting__hint {
@@ -8482,7 +8524,6 @@ body:has(#audioPlayer[data-audio-visible="1"]) .toasts {
 }
 
 .bbcode__notice {
-  margin: 10px 0;
   padding: 20px 15px;
   border: 2px solid hsl(var(--hsl-b1));
   border-radius: 4px;
@@ -8706,7 +8747,7 @@ s.bbcode-editor__glyph {
 /* ======================================================================== */
 
 .static-copy :is(#optionsBtn, .menu-wrap, .lang-wrap, #toggle, #updateBtn, #updateNudge, .quit-wrap, #stoppedNotice, #indexNotice, #importNotice, #favoritesNote,
-  #starRatingNotice, #aboutEdit, #aboutActions, #coverEdit, #coverToggle, .section-order, .play-detail__grip, .counting-note__actions, [data-unfavorite],
+  #starRatingNotice, #aboutEdit, #aboutActions, #coverEdit, #coverToggle, .section-order, .play-detail__grip, .counting-note__actions, [data-favorite], [data-unfavorite],
   [data-play-menu][data-context="card"], a[href*="/replay"], [data-pp-calc]) {
   display: none !important;
 }
@@ -8913,7 +8954,8 @@ s.bbcode-editor__glyph {
 }
 
 /* The group's heading already has the rule. */
-.settings-group + .share-option {
+.settings-group + .share-option,
+#importedRows .share-option:first-child {
   border-top: 0;
 }
 

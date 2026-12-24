@@ -488,7 +488,9 @@ const entry = JSON.parse(await evaluate(`(async () => {
     return JSON.stringify(out);
   }
   if (found) {
-    out.rowLooks = Boolean(found.querySelector('.pp-calc__thumb') && found.querySelector('.mode-icon'));
+    // A set's difficulties are under its header, which has the cover.
+    const foundLook = found.closest('.beatmap-pick-set')?.querySelector('[data-set-toggle]') ?? found;
+    out.rowLooks = Boolean(foundLook.querySelector('.pp-calc__thumb') && found.querySelector('.mode-icon'));
     found.click();
     // The first calculator request can include a cold osu! calculator startup. Give it up to
     // 30 seconds, then report a failed check below instead of dereferencing a missing count.
@@ -1435,7 +1437,8 @@ for (const [name, block] of Object.entries({
   section: column.section,
   footer: column.footer,
 })) {
-  check(`the ${name} is the page width, not the window`, block?.width, 1000);
+  // A section is 10px in from the column behind it on each side.
+  check(`the ${name} is the page width, not the window`, block?.width, name === 'section' ? 980 : 1000);
   check(
     `and the ${name} is centred, with the page background either side`,
     Math.abs(block.left - (column.viewport - block.right)) <= 1,
@@ -2271,7 +2274,7 @@ const ppCalc = JSON.parse(
     }
     const row = $('ppCalcResults').querySelector('[data-found]');
     out.rowFound = Boolean(row);
-    out.rowShows = Boolean(row.querySelector('.mode-icon')) && (row.querySelector('.pp-calc__mapper')?.textContent ?? '').trim().length > 0;
+    out.rowShows = Boolean(row.querySelector('.mode-icon')) && ((row.closest('.beatmap-pick-set') ?? row).querySelector('.pp-calc__mapper')?.textContent ?? '').trim().length > 0;
     out.rowStars = await until(() => row.querySelector('.beatmap-pick__stars .difficulty-badge'));
     row.click();
     await until(() => $('ppCalcResult').querySelector('.pp-calc__pp'));

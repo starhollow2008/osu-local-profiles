@@ -30,12 +30,14 @@ import {
   modGrid,
   modSettingsFields,
   modsForRequest,
+  nearEnd,
   readModSetting,
   remainderOf,
   REMAINDER,
   showSeedOnLeave,
   SLIDER_FIELDS,
   toggleMod,
+  toggleSet,
 } from './beatmap-pick.js';
 import { accuracyOf } from './pp-accuracy.js';
 import { closeOnBackdrop, hint, postJson } from './ui.js';
@@ -53,7 +55,9 @@ const ALSO_APART = [['DT', 'NC'], ['SD', 'PF']];
 let beatmap = null;
 let ruleset = 0;
 let found = [];
-let search = { q: '', more: false, loading: false };
+let search = { q: '', more: false, loading: false, next: 0 };
+/** The beatmapsets opened in the list, by id. */
+const openSets = new Set();
 /** The client the play was set on: 'stable' or 'lazer'. */
 let client = 'stable';
 /** The mods chosen: acronym -> its settings, which only a lazer play has. Classic is `classic`. */
@@ -83,7 +87,7 @@ export function openManual(added) {
   onAdded = added;
   beatmap = null;
   found = [];
-  search = { q: '', more: false, loading: false };
+  search = { q: '', more: false, loading: false, next: 0 };
   client = 'stable';
   mods = new Map();
   classic = false;
@@ -118,42 +122,49 @@ function renderFound(message) {
   hideTooltip();
   $('manualBeatmapResults').innerHTML =
     (message ? `<div class="setting__hint">${escapeHtml(message)}</div>` : '') +
-    foundRows(found) +
+    foundRows(found, openSets) +
     (search.more ? `<div class="setting__hint pp-calc__more">${escapeHtml(t('ppCalc.loadingMore'))}</div>` : '');
   $('manualBeatmapResults').hidden = false;
   void loadStars(found);
+  // Once whoever drew it is done loading.
+  setTimeout(fillList);
+}
+
+/** The next page, while the list ends on screen. */
+function fillList() {
+  if (nearEnd($('manualBeatmapResults'))) void loadMore();
 }
 
 async function loadMore() {
   if (!search.more || search.loading) return;
-  const q = search.q;
+  const asking = search;
   search.loading = true;
   try {
-    const d = await (await fetch(`/api/beatmaps/search?q=${encodeURIComponent(q)}&offset=${found.length}`)).json();
-    if (search.q !== q) return;
+    const d = await (await fetch(`/api/beatmaps/search?q=${encodeURIComponent(asking.q)}&offset=${asking.next}`)).json();
+    if (search !== asking) return;
     found = found.concat(d.beatmaps ?? []);
     search.more = d.more === true;
+    search.next = d.next;
     const top = $('manualBeatmapResults').scrollTop;
     renderFound(null);
     $('manualBeatmapResults').scrollTop = top;
   } catch (err) {
+    if (search !== asking) return;
     search.more = false;
     renderFound(err.message);
   } finally {
-    search.loading = false;
+    asking.loading = false;
   }
 }
 
-$('manualBeatmapResults').addEventListener('scroll', () => {
-  const list = $('manualBeatmapResults');
-  if (list.scrollTop + list.clientHeight >= list.scrollHeight - 60) void loadMore();
-}, { passive: true });
+$('manualBeatmapResults').addEventListener('scroll', fillList, { passive: true });
 
 $('manualBeatmapQuery').oninput = () => {
   clearTimeout(searchTimer);
   const q = $('manualBeatmapQuery').value.trim();
   found = [];
-  search = { q, more: false, loading: false };
+  search = { q, more: false, loading: false, next: 0 };
+  openSets.clear();
   if (!q) {
     $('manualBeatmapResults').hidden = true;
     return;
@@ -168,6 +179,7 @@ $('manualBeatmapQuery').oninput = () => {
       if (search.q !== q) return;
       found = d.beatmaps ?? [];
       search.more = d.more === true;
+      search.next = d.next;
       renderFound(found.length ? null : t('manual.noneFound'));
     } catch (err) {
       renderFound(err.message);
@@ -197,12 +209,8 @@ $('manualBeatmapQuery').onkeydown = async (e) => {
 };
 
 $('manualBeatmapResults').onclick = (e) => {
-  const toggle = e.target.closest('[data-set-toggle]');
-  if (toggle) {
-    const list = $(toggle.getAttribute('aria-controls'));
-    const open = toggle.getAttribute('aria-expanded') !== 'true';
-    toggle.setAttribute('aria-expanded', String(open));
-    list.hidden = !open;
+  if (toggleSet(e.target, openSets)) {
+    fillList();
     return;
   }
   const button = e.target.closest('[data-found]');

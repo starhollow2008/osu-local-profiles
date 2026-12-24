@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- **Country ranking, from osu! itself.** Connect the osu! API in **Settings → Tracking** with an
+  OAuth application of your own, and the profile shows where its pp places in your country. The
+  global rank can come from there too.
+  By [@cooperative3035](https://github.com/cooperative3035).
+
+- **Previous usernames and teams.** Both come from a linked osu! account and can be edited or
+  removed in Edit profile. The team icon can be your own picture.
+  By [@cooperative3035](https://github.com/cooperative3035).
+
+- **Beatmap search groups difficulties by beatmapset.** Both in the pp calculator and when entering
+  a score by hand.
+  By [@cooperative3035](https://github.com/cooperative3035).
+
+- **The pp calculator compares with a rosu-pp rework.** Once rosu-pp is built, pick a rework to see
+  its pp beside the result.
+  By [@cooperative3035](https://github.com/cooperative3035).
+
+- **Beatmaps can be favorited from any beatmap card.**
+  By [@cooperative3035](https://github.com/cooperative3035).
+
+- **The profile's sections share one background, as on osu!.** Turn off **Show sections on one
+  background** in **Settings → Appearance** for the old look. me! has its own font setting there too.
+  By [@cooperative3035](https://github.com/cooperative3035).
+
+- **Anything imported from osu! can be removed again.** **Settings → Profile** lists the scores,
+  medals, first places and mapped beatmaps copied from osu!, each with Remove. Removed scores can be
+  put back. Unlinking also removes the account's team icon, Ranked Play and Daily Challenge.
+
 - **Starting the app goes back to the tab you already have.** It no longer leaves a second tab
   open beside the old one. A tab reloaded while the app is stopped says so and comes back by
   itself.

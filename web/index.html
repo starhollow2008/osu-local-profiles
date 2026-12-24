@@ -272,8 +272,7 @@
           </div>
           <div class="value-display value-display--rank" id="countryRankBox">
             <div class="value-display__label" data-i18n="page.countryRanking">Country Ranking</div>
-            <div class="value-display__value" id="countryRank"
-                 title="Not shown: the offline player sample is far too thin to estimate a per-country rank" data-i18n-attr="title:countryRank.title">-</div>
+            <div class="value-display__value" id="countryRank">-</div>
           </div>
         </div>
         <!-- Ranked Play and Daily Challenge, from the linked osu! account. -->
@@ -323,8 +322,7 @@
           </div>
           <div class="value-display value-display--rank value-display--rank-small">
             <div class="value-display__label" data-i18n="page.countryRanking">Country Ranking</div>
-            <div class="value-display__value" id="v2CountryRank"
-                 title="Not shown: the offline player sample is far too thin to estimate a per-country rank" data-i18n-attr="title:countryRank.title">-</div>
+            <div class="value-display__value" id="v2CountryRank">-</div>
           </div>
         </div>
         <div class="profile-detail-stats-card__values profile-detail-stats-card__values--row">
@@ -1051,6 +1049,7 @@
               <label><input type="checkbox" value="followers"> <span data-i18n="profile.followers">Followers</span></label>
               <label><input type="checkbox" value="mappingFollowers"> <span data-i18n="profile.mappingFollowers">Mapper's followers</span></label>
               <label><input type="checkbox" value="replaysWatched"> <span data-i18n="stats.replaysWatched">Replays Watched by Others</span></label>
+              <label id="identityShowTeamRow"><input type="checkbox" id="identityShowTeam"> <span data-i18n="profileEdit.team">Team</span></label>
               <button type="button" id="identityRefresh" data-i18n="profileLinks.refresh">Refresh</button>
             </div>
 
@@ -1103,7 +1102,6 @@
               <label class="checkgroup__item"><input type="checkbox" data-import="aboutMe"> me!</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="profileHue"> Colour</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="profileLinks"> Profile links</label>
-              <label class="checkgroup__item"><input type="checkbox" data-import="team"> Team</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="favorites"> Favorite beatmaps</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="mappedBeatmaps"> Mapped beatmaps</label>
               <label class="checkgroup__item"><input type="checkbox" data-import="bestPerformances"> Best performances</label>
@@ -1133,6 +1131,11 @@
             </div>
             <div class="actions actions--inline">
               <button id="importGo" class="primary" type="button" data-i18n="importGo">Import</button>
+            </div>
+            <!-- What was copied before, filled in by renderImported: shown only when there is any. -->
+            <div id="importedList" hidden>
+              <h5 class="settings-group" data-i18n="imported.title">Copied from osu!</h5>
+              <div id="importedRows"></div>
             </div>
           </section>
           <section class="profile-section" id="sharedSection">
@@ -1236,6 +1239,18 @@
             <input type="file" id="customFontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
           </div>
           <div class="setting">
+            <label class="field">
+              <span data-i18n="installSettings.aboutFont">me! font</span>
+              <select id="aboutFontSetting">
+                <option value="inter" data-i18n="installSettings.fontInter">Inter (if installed)</option>
+                <option value="page" data-i18n="installSettings.fontPage">Same as the page</option>
+                <option value="nunito" data-i18n="installSettings.fontNunito">Nunito</option>
+                <option value="torus" data-i18n="installSettings.fontTorus">Torus (if installed)</option>
+                <option value="custom" id="aboutFontCustomOption" hidden></option>
+              </select>
+            </label>
+          </div>
+          <div class="setting">
             <div class="field field--colour">
               <span class="field__name"><span data-i18n="profileHue.profileColour">Profile colour</span> <span class="setting__scope" data-i18n="settings.thisProfile">This profile</span></span>
               <span class="setting__range setting__range--colour">
@@ -1299,6 +1314,12 @@
               <input type="checkbox" id="showOnlineStatsSetting">
             </label>
             <div class="setting__hint" data-i18n="installSettings.detailsHint">These three always show in Show more details.</div>
+          </div>
+          <div class="setting">
+            <label class="field">
+              <span data-i18n="installSettings.sectionColumn">Show sections on one background</span>
+              <input type="checkbox" id="sectionColumnSetting">
+            </label>
           </div>
           <div class="setting">
             <label class="field">
@@ -1438,35 +1459,27 @@
             </label>
             <div class="setting__hint" data-i18n="installSettings.otherClientModsHint">McOsu, neomod, Torii and Ritsu. A client found on this computer has its mods shown anyway.</div>
           </div>
-          <div class="setting">
-            <label class="field">
-              <span data-i18n="installSettings.globalRankProvider">Global ranking source</span>
-              <select id="globalRankProviderSetting">
-                <option value="official" data-i18n="installSettings.globalRankOfficial">Official osu! data dumps</option>
-                <option value="osudaily">osu!daily</option>
-                <option value="osuv2">osu! API v2</option>
-              </select>
-            </label>
-          </div>
-          <div class="setting">
-            <label class="field">
-              <span>Country ranking source</span>
-              <select id="countryRankProviderSetting">
-                <option value="disabled">Disabled</option>
-                <option value="osuworld">osu!world</option>
-                <option value="osuv2">osu! API v2</option>
-              </select>
-            </label>
-          </div>
-          <div class="setting" id="osuDailyApiKeyRow" hidden>
-            <label class="field field--wide">
-              <span data-i18n="installSettings.osuDailyApiKey">osu!daily API key</span>
-              <input type="password" id="osuDailyApiKeySetting" autocomplete="off" spellcheck="false" maxlength="128">
-            </label>
-          </div>
-          <div class="setting" id="osuApiV2CredentialsRow" hidden>
-            <label class="field"><span>osu! API v2 client ID</span><input type="text" id="osuApiV2ClientIdSetting" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="32"></label>
-            <label class="field"><span>osu! API v2 client secret</span><input type="password" id="osuApiV2ClientSecretSetting" autocomplete="new-password" spellcheck="false" maxlength="256"></label>
+          <!-- data/osu-api.json (dotnet/App/Clients/OsuApi.cs): the player's own OAuth application. -->
+          <h5 class="settings-group" data-i18n="osuApi.title">osu! API</h5>
+          <div class="setting osu-api">
+            <div class="setting__hint" data-i18n-html="osuApi.hint">Shows your country ranking. Create an OAuth application in your <a href="https://osu.ppy.sh/home/account/edit#oauth" target="_blank" rel="noopener">osu! account settings</a> and enter its details here.</div>
+            <div id="osuApiConnect">
+              <form class="identity-link" id="osuApiForm">
+                <input type="text" id="osuApiId" inputmode="numeric" maxlength="32" autocomplete="off" spellcheck="false" required placeholder="Client ID" aria-label="Client ID" data-i18n-attr="placeholder:osuApi.clientId;aria-label:osuApi.clientId">
+                <input type="password" id="osuApiSecret" maxlength="256" autocomplete="off" required placeholder="Client secret" aria-label="Client secret" data-i18n-attr="placeholder:osuApi.clientSecret;aria-label:osuApi.clientSecret">
+                <button type="submit" id="osuApiSave" data-i18n="osuApi.connect">Connect</button>
+              </form>
+            </div>
+            <div id="osuApiConnected" hidden>
+              <div class="identity-linked"><span id="osuApiState"></span> <button type="button" id="osuApiDisconnect" data-i18n="osuApi.disconnect">Disconnect</button></div>
+              <label class="field">
+                <span data-i18n="installSettings.globalRankSource">Global ranking source</span>
+                <select id="globalRankSourceSetting">
+                  <option value="dumps" data-i18n="installSettings.globalRankDumps">osu! data dumps</option>
+                  <option value="osu-api" data-i18n="osuApi.title">osu! API</option>
+                </select>
+              </label>
+            </div>
           </div>
 
           <h5 class="settings-group" data-i18n="foldersTitle">osu! folders</h5>
@@ -2044,7 +2057,7 @@
       </div>
     </div>
 
-    <label class="pp-calc__rework" id="ppCalcReworkWrap" hidden><span>Rework</span><select id="ppCalcRework"></select></label>
+    <label class="pp-calc__rework" id="ppCalcReworkWrap" hidden><span data-i18n="ppCalc.compareWith">Compare with</span><select id="ppCalcRework"></select></label>
 
     <div class="profile-hint" id="ppCalcHint">&nbsp;</div>
     <div class="actions">

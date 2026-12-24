@@ -149,8 +149,7 @@ What's deliberately not identical, and why. Anything else that looks wrong is a 
   page, as osu!'s is.
 - **The score card's Global Rank and "Watched" rows** are left out: both are facts about osu!'s
   leaderboards. The user card's online dot says whether the profile is tracking.
-- **Country rank** isn't shown: there's no honest way to estimate one (see
-  `docs/architecture.md`).
+- **Country rank** shows `-` until the player connects the osu! API (see `docs/architecture.md`).
 - **The app's own buttons** (tracking, language, Options, Quit) are at the right end of the bar
   above the cover, where osu-web has its user menu. Below the desktop breakpoint the bar stays
   for them, and the mode tabs are in `.header-nav-mobile` as osu-web's are.

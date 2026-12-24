@@ -35,12 +35,14 @@ import {
   modGrid,
   modSettingsFields,
   modsForRequest,
+  nearEnd,
   readModSetting,
   remainderOf,
   REMAINDER,
   showSeedOnLeave,
   SLIDER_FIELDS,
   toggleMod,
+  toggleSet,
 } from './beatmap-pick.js';
 import { accuracyOf, countsFromStatistics, judgementsForAccuracy, sliderMisses } from './pp-accuracy.js';
 import { closeOnBackdrop, hint, postJson } from './ui.js';
@@ -60,7 +62,9 @@ let ruleset = 0;
  * typed, `recent`: the beatmaps played most recently, suggested until something is.
  */
 let found = [];
-let search = { q: '', recent: false, more: false, loading: false };
+let search = { q: '', recent: false, more: false, loading: false, next: 0 };
+/** The beatmapsets opened in the list, by id. */
+const openSets = new Set();
 /** Chosen mods: acronym -> its settings. Classic is `classic`, not one of these. */
 let mods = new Map();
 /** osu! and taiko only: false scores the play as lazer does, without Classic. */
@@ -78,8 +82,9 @@ let calcTimer = 0;
 let searchTimer = 0;
 /** The mods that leave pp as it is, by ruleset, from the app's state (PpCalculation.NoPp). */
 let noPp = {};
-let rosuReworks = [];
-let selectedRework = '';
+/** The reworks to compare with, the one picked here ('' for none), and the one Settings prices with. */
+let reworks = [];
+let compareRework = '';
 let settingsRework = '';
 /** Set by a mod change: if the beatmap's judgements change with it, the play starts again. */
 let modsChanged = false;
@@ -113,16 +118,27 @@ export function setNoPpMods(list) {
   if (ppCalculatorOpen()) renderMods();
 }
 
-export function setRosuReworks(reworks, current = '') {
-  rosuReworks = reworks ?? [];
+/**
+ * The rosu-pp reworks built on this computer, newest last, and the one Settings prices with, which
+ * is not offered: the result is that already. Drawn again only when they change, so a list being
+ * chosen from is left open.
+ */
+export function setRosuReworks(list, current) {
+  const next = list ?? [];
+  if (next.join() === reworks.join() && (current ?? '') === settingsRework) return;
+  reworks = next;
   settingsRework = current ?? '';
-  const wrap = $('ppCalcReworkWrap');
-  const select = $('ppCalcRework');
-  wrap.hidden = rosuReworks.length === 0;
-  select.innerHTML = `<option value="">${current ? `Settings: rosu pp ${escapeHtml(current)}` : 'Settings: osu! pp'}</option>` + [...rosuReworks].reverse()
-    .map((r) => `<option value="${escapeHtml(r)}">rosu-pp ${escapeHtml(r)}</option>`).join('');
-  if (!selectedRework) selectedRework = settingsRework;
-  select.value = selectedRework === settingsRework ? '' : selectedRework;
+  const offered = reworks.filter((r) => r !== settingsRework).reverse();
+  if (!offered.includes(compareRework)) compareRework = '';
+  $('ppCalcRework').innerHTML = `<option value="">${escapeHtml(t('ppCalc.compareNone'))}</option>` +
+    offered.map((r) => `<option value="${escapeHtml(r)}">rosu-pp ${escapeHtml(r)}</option>`).join('');
+  $('ppCalcRework').value = compareRework;
+  renderReworks();
+}
+
+/** Only osu!standard has reworks to compare with. */
+function renderReworks() {
+  $('ppCalcReworkWrap').hidden = reworks.length === 0 || mode() !== 0;
 }
 
 /**
@@ -141,7 +157,7 @@ export function openPpCalculator(ruleset = 0, { fresh = false, searching = true 
   }
   beatmap = null;
   found = [];
-  search = { q: '', recent: false, more: false, loading: false };
+  search = { q: '', recent: false, more: false, loading: false, next: 0 };
   mods = new Map();
   classic = classicDefault;
   $('ppCalcClassicDefault').checked = classicDefault;
@@ -231,10 +247,17 @@ function renderFound(message) {
   const heading = message ?? (search.recent ? t('ppCalc.recentlyPlayed') : null);
   $('ppCalcResults').innerHTML =
     (heading ? `<div class="setting__hint">${escapeHtml(heading)}</div>` : '') +
-    foundRows(found) +
+    foundRows(found, openSets) +
     (search.more ? `<div class="setting__hint pp-calc__more">${escapeHtml(t('ppCalc.loadingMore'))}</div>` : '');
   $('ppCalcResults').hidden = false;
   void loadStars(found);
+  // Once whoever drew it is done loading.
+  setTimeout(fillList);
+}
+
+/** The next page, while the list ends on screen. */
+function fillList() {
+  if (nearEnd($('ppCalcResults'))) void loadMore();
 }
 
 /** The next page of the search, once the list is scrolled near its end. */
@@ -244,16 +267,18 @@ async function loadMore() {
   search.loading = true;
   try {
     const url = asking.recent
-      ? `/api/beatmaps/recent?offset=${found.length}`
-      : `/api/beatmaps/search?q=${encodeURIComponent(asking.q)}&offset=${found.length}`;
+      ? `/api/beatmaps/recent?offset=${asking.next}`
+      : `/api/beatmaps/search?q=${encodeURIComponent(asking.q)}&offset=${asking.next}`;
     const d = await (await fetch(url)).json();
     if (search !== asking) return;
     found = found.concat(d.beatmaps ?? []);
     search.more = d.more === true;
+    search.next = d.next;
     const top = $('ppCalcResults').scrollTop;
     renderFound(null);
     $('ppCalcResults').scrollTop = top;
   } catch (err) {
+    if (search !== asking) return;
     search.more = false;
     renderFound(err.message);
   } finally {
@@ -269,13 +294,15 @@ async function showRecent() {
   // Asked for afresh each time: what was played changes while the app runs. Not twice at once.
   if ($('ppCalcQuery').value.trim() || (search.recent && search.loading)) return;
   clearTimeout(searchTimer);
-  const asking = (search = { q: '', recent: true, more: false, loading: true });
+  const asking = (search = { q: '', recent: true, more: false, loading: true, next: 0 });
   found = [];
+  openSets.clear();
   try {
     const d = await (await fetch('/api/beatmaps/recent')).json();
     if (search !== asking) return;
     found = d.beatmaps ?? [];
     asking.more = d.more === true;
+    asking.next = d.next;
     if (found.length) renderFound(null);
     else $('ppCalcResults').hidden = true;
   } catch {
@@ -288,10 +315,7 @@ async function showRecent() {
 
 $('ppCalcQuery').addEventListener('focus', () => void showRecent());
 
-$('ppCalcResults').addEventListener('scroll', () => {
-  const list = $('ppCalcResults');
-  if (list.scrollTop + list.clientHeight >= list.scrollHeight - 60) void loadMore();
-}, { passive: true });
+$('ppCalcResults').addEventListener('scroll', fillList, { passive: true });
 
 /** The rulesets the beatmap can be played in, left to right as osu! orders them, the one chosen lit. */
 function renderModes(modes, selected) {
@@ -301,7 +325,10 @@ function renderModes(modes, selected) {
   renderModeState();
 }
 
-const renderModeState = () => markMode($('ppCalcModes'), ruleset);
+const renderModeState = () => {
+  markMode($('ppCalcModes'), ruleset);
+  renderReworks();
+};
 
 // Another ruleset: its own mods, and a perfect play on the beatmap as that ruleset converts it.
 $('ppCalcModes').onclick = (e) => {
@@ -331,7 +358,7 @@ async function choose(chosen, play = null) {
   clearTimeout(searchTimer);
   // The recent beatmaps, or a search, still on their way would show their list under this one (issue
   // #33). A search already answered stays, for Change to show again.
-  if (search.recent || search.loading) search = { q: $('ppCalcQuery').value.trim(), recent: false, more: false, loading: false };
+  if (search.recent || search.loading) search = { q: $('ppCalcQuery').value.trim(), recent: false, more: false, loading: false, next: 0 };
   $('ppCalcResults').hidden = true;
   $('ppCalcFind').hidden = true;
   $('ppCalcChosen').innerHTML = `${beatmapLine(chosen)}
@@ -359,7 +386,8 @@ $('ppCalcQuery').oninput = () => {
   clearTimeout(searchTimer);
   const q = $('ppCalcQuery').value.trim();
   found = [];
-  search = { q, recent: false, more: false, loading: false };
+  search = { q, recent: false, more: false, loading: false, next: 0 };
+  openSets.clear();
   if (!q) {
     $('ppCalcResults').hidden = true;
     void showRecent();
@@ -378,6 +406,7 @@ $('ppCalcQuery').oninput = () => {
       if (search !== asking) return;
       found = d.beatmaps ?? [];
       search.more = d.more === true;
+      search.next = d.next;
       renderFound(found.length ? null : t('manual.noneFound'));
     } catch (err) {
       if (search === asking) renderFound(err.message);
@@ -415,12 +444,8 @@ function showChosen() {
 }
 
 $('ppCalcResults').onclick = (e) => {
-  const toggle = e.target.closest('[data-set-toggle]');
-  if (toggle) {
-    const list = $(toggle.getAttribute('aria-controls'));
-    const open = toggle.getAttribute('aria-expanded') !== 'true';
-    toggle.setAttribute('aria-expanded', String(open));
-    list.hidden = !open;
+  if (toggleSet(e.target, openSets)) {
+    fillList();
     return;
   }
   const button = e.target.closest('[data-found]');
@@ -694,7 +719,7 @@ async function calculate(fresh) {
       counts: fresh ? null : typedCounts(),
       combo: comboCounts(mode()) ? $('ppCalcCombo').value : '',
       score: mode() === 0 && classic ? $('ppCalcScore').value : '',
-      rework: mode() === 0 ? selectedRework : '',
+      rework: mode() === 0 ? compareRework : '',
     }, t('ppCalc.failed'));
     if (mine !== asked) return;
     perfect = d.perfect ?? null;
@@ -750,7 +775,7 @@ function renderResult(d) {
     .join('');
   $('ppCalcResult').innerHTML = `
     <div class="pp-calc__pp">${fmt(d.pp, 2)}<span>pp</span></div>
-    ${d.reworkDelta == null || selectedRework === settingsRework ? '' : `<div class="pp-calc__rework-delta">rosu-pp ${escapeHtml(d.rework)}: ${fmt(d.reworkPp, 2)}pp <span class="pp-calc__rework-change pp-calc__rework-change--${d.reworkDelta > 0 ? 'up' : d.reworkDelta < 0 ? 'down' : 'same'}">(${d.reworkDelta > 0 ? '+' : ''}${fmt(d.reworkDelta, 2)})</span></div>`}
+    ${d.reworkDelta == null ? '' : `<div class="pp-calc__rework-delta">rosu-pp ${escapeHtml(d.rework)}: ${fmt(d.reworkPp, 2)}pp <span class="pp-calc__rework-change pp-calc__rework-change--${d.reworkDelta > 0 ? 'up' : d.reworkDelta < 0 ? 'down' : 'same'}">(${d.reworkDelta > 0 ? '+' : ''}${fmt(d.reworkDelta, 2)})</span></div>`}
     <div class="pp-calc__facts">
       ${gradeBadge(d.rank)}
       <span>${fmt(d.stars, 2)}★</span>
@@ -764,7 +789,7 @@ function renderResult(d) {
 }
 
 $('ppCalcRework').onchange = () => {
-  selectedRework = $('ppCalcRework').value || settingsRework;
+  compareRework = $('ppCalcRework').value;
   if (beatmap && ppCalculatorOpen()) void calculate(false);
 };
 

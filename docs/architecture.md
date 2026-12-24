@@ -799,17 +799,18 @@ curve is under 25 days old, and none with `updateRankEstimates` off. A failure k
 as they were and tries again the next day. `--check-only` decodes a sample block, so a trimmed
 package that lost the decoder fails its build.
 
-Country rank remains off by default. When enabled, the local provider uses osu!world's sampled
-regional leaderboard; osu!daily supplies only a global estimate. The optional osu! API v2 provider
-uses the public performance rankings endpoint for both global and country estimates, following its
-cursor pagination and caching results in `kv`. Since the global list is capped at 10,000 users, a
-profile with a country uses the country-filtered rows' `global_rank` values to estimate deeper
-global ranks while its PP is covered by that country list. For a country rank below the list cap, a
-linked osu! account can supply its exact `statistics.country_rank` through the public user endpoint
-when its country and PP match the local profile; other ranks beyond the cap cannot be read from API
-v2. Its client credentials are install settings; without
-credentials or while offline, the cached result (if any) is used and no rank is shown until a fetch
-succeeds.
+Country rank comes only from osu! API v2, once the player connects it with an OAuth application of
+their own (**Settings -> Tracking -> osu! API**, `Clients/OsuApi.cs`). The ID and secret are kept in
+`data/osu-api.json`, never in a backup and never sent to the page. `Calc/OnlineRanks.cs` finds where
+the profile's pp would place in its country's performance ranking with a binary search over the
+list's pages, in the background, and keeps the answer in `kv` (`onlineRank:<profile>:<mode>`) until
+the pp or country changes or a day passes. Each list stops at 10,000 players. Past that, a linked
+account at the same pp has the rank osu! gives it, and otherwise the page shows `-` and why. A failure
+waits five minutes, doubling to an hour.
+
+`globalRankSource: "osu-api"` takes the global rank from there too: from the global list, or past it
+between the global ranks of the profile's neighbours in its country's list. With neither, it is the
+app's own estimate.
 
 ## Watchers: never pass an unresolved path
 

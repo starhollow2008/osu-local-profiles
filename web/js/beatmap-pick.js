@@ -146,44 +146,77 @@ export function beatmapLine(b) {
     ${starsSlot(b.md5)}`;
 }
 
-/** Search results grouped by beatmapset; each expanded difficulty remains individually selectable. */
-export function foundRows(found) {
+/** Difficulties easiest first; one whose rating is still on its way goes last, by name. */
+function byStars(a, b) {
+  const starsA = starsKnown.get(a.md5) ?? Infinity;
+  const starsB = starsKnown.get(b.md5) ?? Infinity;
+  return starsA === starsB ? a.name.localeCompare(b.name) : starsA - starsB;
+}
+
+/** A difficulty's own name; the whole title for one that has none. */
+const difficultyName = (b) => b.version || original(b.title, b.titleOriginal);
+
+const modeSlot = (b) =>
+  `<span class="pp-calc__beatmap-mode" data-tooltip="${escapeHtml(MODE_NAMES[b.mode])}">${modeIcon(b.mode)}</span>`;
+
+/**
+ * Search results grouped by beatmapset, each difficulty in it still picked by its place in `found`
+ * (`data-found`). One never uploaded has no set, so it is a row of its own. `open` holds the sets
+ * opened so far, which stay open when the list is drawn again with more in it.
+ */
+export function foundRows(found, open = new Set()) {
   const groups = new Map();
   found.forEach((b, i) => {
-    const key = b.beatmapsetId == null ? `map-${i}` : `set-${b.beatmapsetId}`;
+    const key = Number(b.beatmapsetId) > 0 ? String(b.beatmapsetId) : `map-${i}`;
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push([b, i]);
+    groups.get(key).push({ b, i, md5: b.md5, name: difficultyName(b) });
   });
-  return [...groups.entries()].map(([key, maps]) => {
-    maps.sort(([a], [b]) => (starsKnown.get(a.md5) ?? Number.POSITIVE_INFINITY) - (starsKnown.get(b.md5) ?? Number.POSITIVE_INFINITY));
-    const [first] = maps[0];
-    const fullTitle = original(first.title, first.titleOriginal);
-    const difficultyName = (b) => {
-      const name = original(b.title, b.titleOriginal);
-      return name.match(/\s+\[([^\]]+)\]$/)?.[1] ?? name;
-    };
-    const setTitle = fullTitle.replace(/\s+\[[^\]]+\]$/, '');
-    const headerId = `beatmapset-${escapeHtml(key)}`;
+  return [...groups].map(([key, maps]) => {
+    const { b: first, i: at } = maps[0];
     if (maps.length === 1) {
-      const [b, i] = maps[0];
-      return `<button type="button" class="manual-beatmap pp-calc__beatmap beatmap-pick-set__single" data-found="${i}" style="${coverVars(b, 'card')}">
-        ${beatmapLine(b)}
-        <span class="pp-calc__beatmap-mode" data-tooltip="${escapeHtml(MODE_NAMES[b.mode])}">${modeIcon(b.mode)}</span>
+      return `<button type="button" class="manual-beatmap pp-calc__beatmap" data-found="${at}" style="${coverVars(first, 'card')}">
+        ${beatmapLine(first)}
+        ${modeSlot(first)}
       </button>`;
     }
+    const expanded = open.has(key);
+    const thumb = coverVars(first, 'list');
     return `<section class="beatmap-pick-set">
-      <button type="button" class="manual-beatmap pp-calc__beatmap beatmap-pick-set__header" aria-expanded="false" aria-controls="${headerId}" data-set-toggle="${escapeHtml(key)}" style="${coverVars(first, 'card')}">
-        <span class="beatmapset-cover pp-calc__thumb"${coverVars(first, 'list') ? ` style="${coverVars(first, 'list')}"` : ''}></span>
-        <span class="pp-calc__name"><span class="u-ellipsis">${escapeHtml(setTitle)}</span>${first.creator ? `<span class="pp-calc__mapper u-ellipsis">${escapeHtml(t('beatmap.mappedBy', { mapper: first.creator }))}</span>` : ''}</span>
-        <span class="beatmap-pick-set__count" aria-label="${maps.length} difficulties">${maps.length}</span>
+      <button type="button" class="manual-beatmap pp-calc__beatmap beatmap-pick-set__header" aria-expanded="${expanded}" data-set-toggle="${key}" style="${coverVars(first, 'card')}">
+        <span class="beatmapset-cover pp-calc__thumb"${thumb ? ` style="${thumb}"` : ''}></span>
+        <span class="pp-calc__name">
+          <span class="u-ellipsis">${escapeHtml(original(first.setTitle ?? first.title, first.setTitleOriginal))}</span>
+          ${first.creator ? `<span class="pp-calc__mapper u-ellipsis">${escapeHtml(t('beatmap.mappedBy', { mapper: first.creator }))}</span>` : ''}
+        </span>
+        <span class="beatmap-pick-set__count" aria-label="${escapeHtml(t('ppCalc.difficulties', { n: maps.length }))}">${maps.length}</span>
       </button>
-      <div class="beatmap-pick-set__difficulties" id="${headerId}" hidden>${maps.map(([b, i]) => `<button type="button" class="manual-beatmap pp-calc__beatmap beatmap-pick-set__difficulty" data-found="${i}">
-        ${starsSlot(b.md5)}<span class="pp-calc__name"><span class="u-ellipsis">${escapeHtml(difficultyName(b))}</span></span>
-        <span class="pp-calc__beatmap-mode" data-tooltip="${escapeHtml(MODE_NAMES[b.mode])}">${modeIcon(b.mode)}</span>
-      </button>`).join('')}</div>
+      <div class="beatmap-pick-set__difficulties"${expanded ? '' : ' hidden'}>${maps
+        .sort(byStars)
+        .map(({ b, i, name }) => `<button type="button" class="manual-beatmap pp-calc__beatmap beatmap-pick-set__difficulty" data-found="${i}">
+          ${starsSlot(b.md5)}<span class="pp-calc__name"><span class="u-ellipsis">${escapeHtml(name)}</span></span>
+          ${modeSlot(b)}
+        </button>`)
+        .join('')}</div>
     </section>`;
   }).join('');
 }
+
+/** Open or close the set whose header was pressed, remembered in `open`. False when none was. */
+export function toggleSet(target, open) {
+  const header = target.closest('[data-set-toggle]');
+  if (!header) return false;
+  const key = header.dataset.setToggle;
+  if (!open.delete(key)) open.add(key);
+  header.setAttribute('aria-expanded', String(open.has(key)));
+  header.nextElementSibling.hidden = !open.has(key);
+  return true;
+}
+
+/**
+ * Whether a list is scrolled near its end, so its next page is due. A list too short to scroll
+ * always is, and one not on screen never.
+ */
+export const nearEnd = (list) => list.clientHeight > 0 && list.scrollTop + list.clientHeight >= list.scrollHeight - 60;
 
 /** Show every star rating known in the rows on the page. */
 function showStars() {
@@ -191,22 +224,18 @@ function showStars() {
     const stars = starsKnown.get(slot.dataset.starsFor);
     if (stars != null && !slot.firstElementChild) slot.innerHTML = difficultyBadge(stars);
   }
-  sortDifficultyRows();
+  for (const list of document.querySelectorAll('.beatmap-pick-set__difficulties')) sortDifficulties(list);
 }
 
-/** Keep expanded set rows in ascending star order as ratings arrive from the calculator. */
-function sortDifficultyRows() {
-  for (const list of document.querySelectorAll('.beatmap-pick-set__difficulties')) {
-    const rows = [...list.children];
-    rows.sort((a, b) => {
-      const md5a = a.querySelector('[data-stars-for]')?.dataset.starsFor;
-      const md5b = b.querySelector('[data-stars-for]')?.dataset.starsFor;
-      const starsA = starsKnown.get(md5a) ?? Number.POSITIVE_INFINITY;
-      const starsB = starsKnown.get(md5b) ?? Number.POSITIVE_INFINITY;
-      return starsA - starsB || a.textContent.localeCompare(b.textContent);
-    });
-    for (const row of rows) list.append(row);
-  }
+/** A set's rows in star order as the ratings arrive. Moved only when out of order: a moved row loses the keyboard. */
+function sortDifficulties(list) {
+  const rows = [...list.children].map((row) => ({
+    row,
+    md5: row.querySelector('[data-stars-for]').dataset.starsFor,
+    name: row.querySelector('.pp-calc__name').textContent,
+  }));
+  const sorted = [...rows].sort(byStars);
+  if (sorted.some((r, i) => r !== rows[i])) list.append(...sorted.map((r) => r.row));
 }
 
 /** How many star ratings one request asks for: the first rows fill in quickly, the rest after. */
